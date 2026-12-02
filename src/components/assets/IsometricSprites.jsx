@@ -480,33 +480,251 @@ export function PetSprite({ petId }) {
   );
 }
 
-export function StaffSprite({ role }) {
+export function StaffSprite({ role, fur }) {
   const isMaid = role === 'Maid';
+  const isWaiter = role === 'Waiter';
+  const tunicFill = isMaid ? '#4F6D4E' : isWaiter ? '#C86D51' : '#7C3AED';
+  const headFill = fur || (isMaid ? '#FDE68A' : isWaiter ? '#D99B52' : '#D6D3D1');
+
   return (
-    <svg width="60" height="72" viewBox="0 0 60 72" className="overflow-visible animate-float-slow">
-      <ellipse cx="30" cy="64" rx="14" ry="6" fill="#78350F" fillOpacity="0.22" />
+    <svg width="64" height="74" viewBox="0 0 64 74" className="overflow-visible animate-float-slow">
+      <ellipse cx="32" cy="66" rx="14" ry="6" fill="#4A3525" fillOpacity="0.24" />
       {/* Apron / Tunic */}
       <path
-        d="M19 42 C19 34, 41 34, 41 42 L43 60 L17 60 Z"
-        fill={isMaid ? '#10B981' : '#7C3AED'}
-        stroke="#451A03"
-        strokeWidth="2"
+        d="M20 43 C20 35, 44 35, 44 43 L46 62 L18 62 Z"
+        fill={tunicFill}
+        stroke="#4A3525"
+        strokeWidth="2.2"
       />
-      <rect x="24" y="42" width="12" height="16" rx="3" fill="#FFFBEB" stroke="#78350F" strokeWidth="1.4" />
+      <rect x="26" y="43" width="12" height="17" rx="3" fill="#FFFBEB" stroke="#4A3525" strokeWidth="1.5" />
       {/* Critter Head */}
-      <circle cx="30" cy="26" r="11" fill={isMaid ? '#FDE68A' : '#D6D3D1'} stroke="#451A03" strokeWidth="2" />
+      <circle cx="32" cy="27" r="11" fill={headFill} stroke="#4A3525" strokeWidth="2.2" />
       {/* Ears */}
-      <circle cx="21" cy="17" r="4" fill={isMaid ? '#F59E0B' : '#78716C'} stroke="#451A03" strokeWidth="1.8" />
-      <circle cx="39" cy="17" r="4" fill={isMaid ? '#F59E0B' : '#78716C'} stroke="#451A03" strokeWidth="1.8" />
-      {/* Eyes */}
-      <circle cx="26" cy="26" r="1.7" fill="#451A03" />
-      <circle cx="34" cy="26" r="1.7" fill="#451A03" />
-      {/* Hat / Headpiece */}
-      {isMaid ? (
-        <path d="M21 17 Q30 10 39 17 Z" fill="#FFFBEB" stroke="#451A03" strokeWidth="1.6" />
-      ) : (
-        <rect x="23" y="11" width="14" height="6" rx="2" fill="#F59E0B" stroke="#451A03" strokeWidth="1.6" />
+      <circle cx="23" cy="18" r="4" fill={headFill} stroke="#4A3525" strokeWidth="1.8" />
+      <circle cx="41" cy="18" r="4" fill={headFill} stroke="#4A3525" strokeWidth="1.8" />
+      {/* Eyes & Smile */}
+      <circle cx="28" cy="27" r="1.7" fill="#4A3525" />
+      <circle cx="36" cy="27" r="1.7" fill="#4A3525" />
+      <path d="M30 30 Q32 32 34 30" fill="none" stroke="#4A3525" strokeWidth="1.4" strokeLinecap="round" />
+
+      {/* Role Hat & Prop */}
+      {isMaid && (
+        <g>
+          <path d="M23 18 Q32 10 41 18 Z" fill="#FFFBEB" stroke="#4A3525" strokeWidth="1.8" />
+          {/* Feather Duster */}
+          <line x1="47" y1="36" x2="54" y2="54" stroke="#78350F" strokeWidth="2.5" strokeLinecap="round" />
+          <ellipse cx="46" cy="34" rx="5.5" ry="4" fill="#FDE68A" stroke="#4A3525" strokeWidth="1.5" />
+        </g>
       )}
+      {isWaiter && (
+        <g>
+          <path d="M29 36 L35 36 L32 39 Z" fill="#C86D51" stroke="#4A3525" strokeWidth="1.2" />
+          {/* Serving Tray + Cloche */}
+          <ellipse cx="50" cy="43" rx="10" ry="4" fill="#D99B52" stroke="#4A3525" strokeWidth="1.8" />
+          <path d="M44 43 C44 35, 56 35, 56 43 Z" fill="#FFFBEB" stroke="#4A3525" strokeWidth="1.5" />
+        </g>
+      )}
+      {!isMaid && !isWaiter && (
+        <rect x="24" y="12" width="16" height="6" rx="2" fill="#D99B52" stroke="#4A3525" strokeWidth="1.8" />
+      )}
+    </svg>
+  );
+}
+
+export function CustomerCritterSprite({ critterId = 'squirrel', isSeated = false }) {
+  const palette = {
+    squirrel: { fur: '#D97706', belly: '#FEF3C7', ears: 'round' },
+    owl: { fur: '#78716C', belly: '#FFFBEB', ears: 'tuft' },
+    hedgehog: { fur: '#92400E', belly: '#FDE68A', ears: 'round' },
+    fox: { fur: '#EA580C', belly: '#FFFBEB', ears: 'pointed' },
+    doe: { fur: '#B45309', belly: '#FEF3C7', ears: 'long' },
+  }[critterId] || { fur: '#D97706', belly: '#FEF3C7', ears: 'round' };
+
+  return (
+    <svg
+      width="56"
+      height="64"
+      viewBox="0 0 56 64"
+      className={`overflow-visible ${isSeated ? '' : 'animate-float-slow'}`}
+    >
+      <ellipse cx="28" cy="56" rx="13" ry="5.5" fill="#4A3525" fillOpacity="0.22" />
+      {/* Body */}
+      <ellipse cx="28" cy="44" rx="11" ry="10" fill={palette.fur} stroke="#4A3525" strokeWidth="2" />
+      <ellipse cx="28" cy="46" rx="6.5" ry="6.5" fill={palette.belly} />
+      {/* Ears */}
+      {palette.ears === 'pointed' ? (
+        <>
+          <polygon points="18,22 15,9 24,17" fill={palette.fur} stroke="#4A3525" strokeWidth="1.8" />
+          <polygon points="38,22 41,9 32,17" fill={palette.fur} stroke="#4A3525" strokeWidth="1.8" />
+        </>
+      ) : palette.ears === 'long' ? (
+        <>
+          <ellipse cx="18" cy="15" rx="3.5" ry="7" transform="rotate(-18 18 15)" fill={palette.fur} stroke="#4A3525" strokeWidth="1.8" />
+          <ellipse cx="38" cy="15" rx="3.5" ry="7" transform="rotate(18 38 15)" fill={palette.fur} stroke="#4A3525" strokeWidth="1.8" />
+        </>
+      ) : (
+        <>
+          <circle cx="19" cy="18" r="4.2" fill={palette.fur} stroke="#4A3525" strokeWidth="1.8" />
+          <circle cx="37" cy="18" r="4.2" fill={palette.fur} stroke="#4A3525" strokeWidth="1.8" />
+        </>
+      )}
+      {/* Head */}
+      <circle cx="28" cy="27" r="10.5" fill={palette.fur} stroke="#4A3525" strokeWidth="2" />
+      <ellipse cx="28" cy="30" rx="6.5" ry="4.5" fill={palette.belly} />
+      <circle cx="24" cy="25.5" r="1.7" fill="#4A3525" />
+      <circle cx="32" cy="25.5" r="1.7" fill="#4A3525" />
+      <circle cx="28" cy="28.5" r="1.5" fill="#4A3525" />
+      <ellipse cx="21.5" cy="28.5" rx="2" ry="1.1" fill="#FB7185" opacity="0.65" />
+      <ellipse cx="34.5" cy="28.5" rx="2" ry="1.1" fill="#FB7185" opacity="0.65" />
+    </svg>
+  );
+}
+
+export function StaffPortrait({ member, size = 56 }) {
+  const role = member?.role || 'Maid';
+  const fur = member?.fur || '#FDE68A';
+  const badgeColor = role === 'Maid' ? '#4F6D4E' : role === 'Waiter' ? '#C86D51' : '#7C3AED';
+  return (
+    <svg width={size} height={size} viewBox="0 0 64 64" className="shrink-0">
+      <circle cx="32" cy="32" r="29" fill="#F3EAD8" stroke="#4A3525" strokeWidth="3" />
+      <path d="M16 56 C18 42, 46 42, 48 56 Z" fill={badgeColor} stroke="#4A3525" strokeWidth="2.2" />
+      <circle cx="21" cy="22" r="5" fill={fur} stroke="#4A3525" strokeWidth="2.2" />
+      <circle cx="43" cy="22" r="5" fill={fur} stroke="#4A3525" strokeWidth="2.2" />
+      <circle cx="32" cy="31" r="13" fill={fur} stroke="#4A3525" strokeWidth="2.4" />
+      <circle cx="27" cy="30" r="2" fill="#4A3525" />
+      <circle cx="37" cy="30" r="2" fill="#4A3525" />
+      <ellipse cx="24" cy="34" rx="2.3" ry="1.3" fill="#FB7185" opacity="0.7" />
+      <ellipse cx="40" cy="34" rx="2.3" ry="1.3" fill="#FB7185" opacity="0.7" />
+      <path d="M29 35 Q32 38 35 35" fill="none" stroke="#4A3525" strokeWidth="1.8" strokeLinecap="round" />
+      {role === 'Maid' && (
+        <path d="M21 20 Q32 10 43 20 Z" fill="#FFFBEB" stroke="#4A3525" strokeWidth="2" />
+      )}
+      {role === 'Cashier' && (
+        <rect x="23" y="13" width="18" height="7" rx="3" fill="#D99B52" stroke="#4A3525" strokeWidth="2" />
+      )}
+      {role === 'Waiter' && (
+        <path d="M28 45 L36 45 L32 49 Z" fill="#FFFBEB" stroke="#4A3525" strokeWidth="1.6" />
+      )}
+    </svg>
+  );
+}
+
+export function MarketKeeperMascot() {
+  return (
+    <svg width="108" height="114" viewBox="0 0 108 114" className="overflow-visible animate-float-slow">
+      <ellipse cx="54" cy="105" rx="30" ry="7" fill="#4A3525" fillOpacity="0.2" />
+      {/* Merchant Apron Body */}
+      <path d="M30 62 C30 48, 78 48, 78 62 L82 100 L26 100 Z" fill="#8EA276" stroke="#4A3525" strokeWidth="3" />
+      <rect x="38" y="64" width="32" height="34" rx="6" fill="#FFFBEB" stroke="#4A3525" strokeWidth="2.2" />
+      {/* Raccoon Ears */}
+      <polygon points="32,32 25,14 43,23" fill="#92400E" stroke="#4A3525" strokeWidth="2.6" />
+      <polygon points="76,32 83,14 65,23" fill="#92400E" stroke="#4A3525" strokeWidth="2.6" />
+      {/* Head */}
+      <ellipse cx="54" cy="40" rx="23" ry="19" fill="#D99B52" stroke="#4A3525" strokeWidth="2.8" />
+      {/* Bandit Mask */}
+      <ellipse cx="43" cy="39" rx="7" ry="5.5" fill="#4A3525" opacity="0.82" />
+      <ellipse cx="65" cy="39" rx="7" ry="5.5" fill="#4A3525" opacity="0.82" />
+      <circle cx="43" cy="39" r="2.2" fill="#FFFBEB" />
+      <circle cx="65" cy="39" r="2.2" fill="#FFFBEB" />
+      {/* Snout */}
+      <ellipse cx="54" cy="47" rx="9" ry="6" fill="#FFFBEB" stroke="#4A3525" strokeWidth="1.8" />
+      <circle cx="54" cy="45" r="2.4" fill="#4A3525" />
+      {/* Merchant Straw Hat */}
+      <ellipse cx="54" cy="22" rx="26" ry="6" fill="#FDE68A" stroke="#4A3525" strokeWidth="2.4" />
+      <path d="M38 22 C39 10, 69 10, 70 22 Z" fill="#F59E0B" stroke="#4A3525" strokeWidth="2.4" />
+      {/* Coin Pouch */}
+      <circle cx="80" cy="78" r="10" fill="#F59E0B" stroke="#4A3525" strokeWidth="2.2" />
+      <text x="76" y="82" fontSize="11" fontWeight="bold" fill="#4A3525">G</text>
+    </svg>
+  );
+}
+
+export function HearthCookingPotSvg({ simmering = false }) {
+  return (
+    <svg width="210" height="190" viewBox="0 0 210 190" className="overflow-visible">
+      {/* Warm Hearth Shadow & Glow */}
+      <ellipse cx="105" cy="166" rx="74" ry="16" fill="#4A3525" fillOpacity="0.22" />
+      <ellipse cx="105" cy="152" rx="54" ry="14" fill="#EA580C" fillOpacity={simmering ? '0.45' : '0.28'} />
+
+      {/* Wooden Hearth Logs */}
+      <g>
+        <rect x="44" y="144" width="122" height="18" rx="8" fill="#78350F" stroke="#4A3525" strokeWidth="2.8" />
+        <rect x="60" y="136" width="90" height="16" rx="7" fill="#92400E" stroke="#4A3525" strokeWidth="2.6" />
+        <circle cx="48" cy="153" r="7" fill="#D99B52" stroke="#4A3525" strokeWidth="2.2" />
+        <circle cx="162" cy="153" r="7" fill="#D99B52" stroke="#4A3525" strokeWidth="2.2" />
+        {/* Ember Flames */}
+        <path
+          d="M80 144 Q86 124 94 142 Q104 118 114 142 Q122 124 130 144 Z"
+          fill="#F59E0B"
+          stroke="#C86D51"
+          strokeWidth="2"
+        />
+      </g>
+
+      {/* Clay Cooking Pot */}
+      <ellipse cx="62" cy="96" rx="10" ry="7" fill="#C86D51" stroke="#4A3525" strokeWidth="2.8" />
+      <ellipse cx="148" cy="96" rx="10" ry="7" fill="#C86D51" stroke="#4A3525" strokeWidth="2.8" />
+      <path
+        d="M54 78 C50 132, 74 146, 105 146 C136 146, 160 132, 156 78 Z"
+        fill="#C86D51"
+        stroke="#4A3525"
+        strokeWidth="3.2"
+      />
+      {/* Highlight Stripe */}
+      <path d="M68 92 C68 118, 80 132, 92 136" fill="none" stroke="#FDBA74" strokeWidth="4" strokeLinecap="round" opacity="0.6" />
+      {/* Pot Rim & Broth */}
+      <ellipse cx="105" cy="78" rx="52" ry="15" fill="#9A3412" stroke="#4A3525" strokeWidth="3" />
+      <ellipse cx="105" cy="79" rx="44" ry="10.5" fill="#FDE68A" />
+      <circle cx="92" cy="78" r="4" fill="#F59E0B" />
+      <circle cx="116" cy="81" r="3.5" fill="#FB7185" />
+      <circle cx="106" cy="75" r="2.8" fill="#FFFBEB" />
+
+      {/* Floating Wooden Lid */}
+      <g className="animate-float-slow">
+        <ellipse cx="105" cy="48" rx="46" ry="12" fill="#D99B52" stroke="#4A3525" strokeWidth="2.8" />
+        <path d="M64 46 C72 26, 138 26, 146 46 Z" fill="#F59E0B" stroke="#4A3525" strokeWidth="2.8" />
+        <circle cx="105" cy="24" r="7" fill="#78350F" stroke="#4A3525" strokeWidth="2.4" />
+      </g>
+    </svg>
+  );
+}
+
+export function AlchemyAnvilCauldronSvg({ brewing = false }) {
+  return (
+    <svg width="210" height="190" viewBox="0 0 210 190" className="overflow-visible">
+      {/* Arcane Stone Base & Aura */}
+      <ellipse cx="105" cy="166" rx="74" ry="16" fill="#4A3525" fillOpacity="0.22" />
+      <ellipse cx="105" cy="150" rx="56" ry="14" fill="#7C3AED" fillOpacity={brewing ? '0.35' : '0.18'} />
+
+      {/* Heavy Forge Anvil Pedestal */}
+      <path d="M70 156 L78 128 L132 128 L140 156 Z" fill="#57534E" stroke="#4A3525" strokeWidth="3" strokeLinejoin="round" />
+      <path
+        d="M44 106 L166 106 L152 130 L58 130 Z"
+        fill="#78716C"
+        stroke="#4A3525"
+        strokeWidth="3"
+        strokeLinejoin="round"
+      />
+      {/* Glowing Carved Rune on Anvil */}
+      <text x="98" y="123" fontSize="14" fontWeight="bold" fill="#DDD6FE">
+        ᛟ
+      </text>
+
+      {/* Alchemy Cauldron Perched on Anvil */}
+      <path
+        d="M64 62 C60 104, 78 114, 105 114 C132 114, 150 104, 146 62 Z"
+        fill="#4C1D95"
+        stroke="#4A3525"
+        strokeWidth="3.2"
+      />
+      <ellipse cx="105" cy="62" rx="42" ry="12" fill="#6D28D9" stroke="#4A3525" strokeWidth="3" />
+      <ellipse cx="105" cy="63" rx="34" ry="8.5" fill="#A78BFA" />
+      {/* Floating Arcane Sparks */}
+      <g className="animate-float-slow">
+        <circle cx="88" cy="40" r="5" fill="#C4B5FD" stroke="#4C1D95" strokeWidth="1.5" />
+        <circle cx="118" cy="30" r="6.5" fill="#FDE68A" stroke="#78350F" strokeWidth="1.5" />
+        <circle cx="104" cy="46" r="3.8" fill="#34D399" />
+      </g>
     </svg>
   );
 }

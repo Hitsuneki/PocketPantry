@@ -109,9 +109,21 @@ export default function TasksDrawer() {
                   </div>
 
                   <div className="mt-2.5 flex items-center justify-between">
-                    <span className="flex items-center gap-1 text-[11px] font-extrabold text-amber-900">
-                      <Sparkles className="h-3.5 w-3.5 text-[#F59E0B]" />
-                      +{task.rewardGold}G • +{task.rewardXp} XP • +{task.rewardRep} Rep
+                    <span className="flex flex-col gap-0.5 text-[11px] font-extrabold text-amber-900">
+                      <span className="flex items-center gap-1">
+                        <Sparkles className="h-3.5 w-3.5 text-[#F59E0B]" />
+                        +{task.rewardGold}G • +{task.rewardXp} XP • +{task.rewardRep} Rep
+                      </span>
+                      {task.rewardItems?.length > 0 && (
+                        <span className="pl-4 text-[10px] font-bold text-emerald-800">
+                          {task.rewardItems.map((item) => {
+                            const owned = [...state.inventory.seeds, ...state.inventory.runes].find(
+                              (entry) => entry.id === item.id
+                            );
+                            return `+${item.qty} ${owned?.name || item.id.replaceAll('_', ' ')}`;
+                          }).join(' • ')}
+                        </span>
+                      )}
                     </span>
 
                     {task.claimed ? (
