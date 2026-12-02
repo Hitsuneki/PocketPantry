@@ -17,7 +17,7 @@ export default function ApplianceModal({ target, onClose }) {
     bonuses,
     upgradeAppliance,
     startApplianceJob,
-    collectApplianceJob,
+    collectApplianceBatch,
   } = useGame();
 
   const [pickingSlotIdx, setPickingSlotIdx] = useState(null);
@@ -165,10 +165,10 @@ export default function ApplianceModal({ target, onClose }) {
                 {isDone ? (
                   <button
                     type="button"
-                    onClick={() => collectApplianceJob(target.row, target.col, idx)}
+                    onClick={() => collectApplianceBatch(target, idx)}
                     className="mt-2 w-full animate-bounce cursor-pointer rounded-xl border-2 border-b-4 border-amber-950 bg-[#10B981] px-2 py-1.5 text-xs font-extrabold text-white shadow-sm hover:bg-emerald-600"
                   >
-                    Collect / Serve
+                    Collect Batch
                   </button>
                 ) : (
                   <div className="mt-2">
@@ -244,6 +244,10 @@ export default function ApplianceModal({ target, onClose }) {
                               </span>
                             );
                           })}
+                        </div>
+                        <div className="mt-1 text-[10px] font-extrabold text-[#4A3525]">
+                          Yield: ×{recipe.batchYield} • Sell: {recipe.unitPrice}g ea
+                          {' • '}{recipe.xpPerUnit} XP / {recipe.repPerUnit} Rep per unit
                         </div>
                       </div>
                     </div>

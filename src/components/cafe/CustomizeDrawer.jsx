@@ -1,9 +1,20 @@
-import { Armchair, Check, Eraser, Flame, Grid, Layers, PawPrint, RotateCw, Users, X } from 'lucide-react';
+import {
+  Archive,
+  Armchair,
+  Check,
+  Eraser,
+  Flame,
+  Grid,
+  Layers,
+  PawPrint,
+  RotateCw,
+  Users,
+  X,
+} from 'lucide-react';
 import {
   FLOOR_SWATCHES,
   PLACEABLE_CATALOG,
   WALL_SWATCHES,
-  getStaffUpgradeCost,
 } from '../../data/seedData';
 import { useGame } from '../../context/useGame';
 
@@ -12,11 +23,12 @@ const TABS = [
   { id: 'walls', label: 'Walls', icon: Layers },
   { id: 'furniture', label: 'Furniture', icon: Armchair },
   { id: 'appliances', label: 'Appliances', icon: Flame },
+  { id: 'stash', label: 'Stash', icon: Archive },
   { id: 'pets', label: 'Pets', icon: PawPrint },
   { id: 'staff', label: 'Staff', icon: Users },
 ];
 
-export default function CustomizeDrawer() {
+export default function CustomizeDrawer({ onOpenStaffModal }) {
   const {
     state,
     toggleCustomize,
@@ -24,26 +36,27 @@ export default function CustomizeDrawer() {
     setWallSwatch,
     rotateBrushFacing,
     equipPet,
-    upgradeStaff,
   } = useGame();
 
   if (!state.customizeOpen) return null;
 
-  const { tab, itemId, facing } = state.selectedTool;
+  const { tab, itemId, stashId, facing } = state.selectedTool;
   const furnitureItems = Object.values(PLACEABLE_CATALOG).filter(
     (c) => c.category === 'furniture'
   );
   const applianceItems = Object.values(PLACEABLE_CATALOG).filter(
     (c) => c.category === 'appliance'
   );
+  const stashItems = state.stash || [];
 
   return (
-    <aside className="pointer-events-auto fixed bottom-20 right-4 z-40 w-[390px] max-w-[calc(100vw-2rem)] rounded-3xl border-2 border-b-4 border-amber-900 bg-[#FFFBEB]/95 p-4 shadow-2xl backdrop-blur-sm">
-      <div className="flex items-center justify-between border-b-2 border-amber-900/15 pb-2.5">
+    <aside className="pointer-events-auto fixed bottom-20 right-4 z-40 w-[400px] max-w-[calc(100vw-2rem)] rounded-3xl border-2 border-b-4 border-[#4A3525] bg-[#FFFBEB]/95 p-4 shadow-2xl backdrop-blur-sm">
+      <div className="flex items-center justify-between border-b-2 border-[#4A3525]/15 pb-2.5">
         <div>
-          <h2 className="font-display text-lg font-bold text-amber-950">Café Decorator</h2>
+          <h2 className="font-display text-lg font-bold text-[#4A3525]">Café Decorator</h2>
           <p className="text-[11px] font-bold text-amber-800">
-            Click tiles to place or paint • Press <kbd className="rounded border border-amber-900/40 bg-[#FEF3C7] px-1">R</kbd> to rotate
+            Click tiles to place or paint • Press{' '}
+            <kbd className="rounded border border-[#4A3525]/40 bg-[#F3EAD8] px-1">R</kbd> to rotate
           </p>
         </div>
         <div className="flex items-center gap-1.5">
@@ -51,7 +64,7 @@ export default function CustomizeDrawer() {
             type="button"
             onClick={rotateBrushFacing}
             title="Rotate Brush (R)"
-            className="flex cursor-pointer items-center gap-1 rounded-xl border-2 border-amber-900 bg-[#FDE68A] px-2 py-1 text-xs font-extrabold text-amber-950 hover:bg-[#F59E0B]"
+            className="flex cursor-pointer items-center gap-1 rounded-xl border-2 border-[#4A3525] bg-[#FDE68A] px-2 py-1 text-xs font-extrabold text-[#4A3525] hover:bg-[#D99B52]"
           >
             <RotateCw className="h-3.5 w-3.5" />
             <span>{facing}</span>
@@ -59,15 +72,15 @@ export default function CustomizeDrawer() {
           <button
             type="button"
             onClick={() => toggleCustomize(false)}
-            className="cursor-pointer rounded-xl border-2 border-amber-900 bg-[#FEF3C7] p-1 text-amber-900 hover:bg-[#FDE68A]"
+            className="cursor-pointer rounded-xl border-2 border-[#4A3525] bg-[#F3EAD8] p-1 text-[#4A3525] hover:bg-[#FDE68A]"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
       </div>
 
-      {/* 6 Drawer Tabs */}
-      <div className="mt-3 grid grid-cols-3 gap-1.5 rounded-2xl border-2 border-amber-900/25 bg-[#FEF3C7] p-1">
+      {/* 7 Drawer Tabs */}
+      <div className="mt-3 grid grid-cols-4 gap-1 rounded-2xl border-2 border-[#4A3525]/25 bg-[#F3EAD8] p-1">
         {TABS.map(({ id, label, icon: Icon }) => {
           const active = tab === id;
           return (
@@ -81,17 +94,19 @@ export default function CustomizeDrawer() {
                   setSelectedTool({ tab: id, itemId: 'chair' });
                 } else if (id === 'appliances') {
                   setSelectedTool({ tab: id, itemId: 'oven' });
+                } else if (id === 'stash') {
+                  setSelectedTool({ tab: id, stashId: stashItems[0]?.stashId || null });
                 } else {
                   setSelectedTool({ tab: id });
                 }
               }}
-              className={`flex cursor-pointer items-center justify-center gap-1 rounded-xl px-2 py-1.5 text-xs font-extrabold transition ${
+              className={`flex cursor-pointer items-center justify-center gap-1 rounded-xl px-1.5 py-1.5 text-[11px] font-extrabold transition ${
                 active
-                  ? 'border-2 border-amber-900 bg-[#10B981] text-white shadow-sm'
-                  : 'text-amber-900 hover:bg-[#FFFBEB]/70'
+                  ? 'border-2 border-[#4A3525] bg-[#4F6D4E] text-white shadow-sm'
+                  : 'text-[#4A3525] hover:bg-[#FFFBEB]/70'
               }`}
             >
-              <Icon className="h-3.5 w-3.5" />
+              <Icon className="h-3.5 w-3.5 shrink-0" />
               <span>{label}</span>
             </button>
           );
@@ -110,19 +125,19 @@ export default function CustomizeDrawer() {
                 onClick={() => setSelectedTool({ tab: 'floors', itemId: swatch.id })}
                 className={`flex w-full cursor-pointer items-center justify-between rounded-2xl border-2 p-2.5 text-left transition ${
                   active
-                    ? 'border-amber-900 bg-[#FDE68A]'
-                    : 'border-amber-900/35 bg-[#FEF3C7]/70 hover:bg-[#FEF3C7]'
+                    ? 'border-[#4A3525] bg-[#FDE68A]'
+                    : 'border-[#4A3525]/35 bg-[#F3EAD8]/70 hover:bg-[#F3EAD8]'
                 }`}
               >
                 <div className="flex items-center gap-2.5">
                   <div
-                    className="h-8 w-8 rounded-xl border-2 border-amber-900"
+                    className="h-8 w-8 rounded-xl border-2 border-[#4A3525]"
                     style={{
                       background: `linear-gradient(135deg, ${swatch.light} 50%, ${swatch.mid} 50%)`,
                     }}
                   />
                   <div>
-                    <div className="font-display text-sm font-bold text-amber-950">
+                    <div className="font-display text-sm font-bold text-[#4A3525]">
                       {swatch.name}
                     </div>
                     <div className="text-[11px] font-semibold text-amber-800">
@@ -145,23 +160,23 @@ export default function CustomizeDrawer() {
                 onClick={() => setWallSwatch(swatch.id)}
                 className={`flex w-full cursor-pointer items-center justify-between rounded-2xl border-2 p-2.5 text-left transition ${
                   active
-                    ? 'border-amber-900 bg-[#FDE68A]'
-                    : 'border-amber-900/35 bg-[#FEF3C7]/70 hover:bg-[#FEF3C7]'
+                    ? 'border-[#4A3525] bg-[#FDE68A]'
+                    : 'border-[#4A3525]/35 bg-[#F3EAD8]/70 hover:bg-[#F3EAD8]'
                 }`}
               >
                 <div className="flex items-center gap-2.5">
                   <div
-                    className="h-8 w-8 rounded-xl border-2 border-amber-900"
+                    className="h-8 w-8 rounded-xl border-2 border-[#4A3525]"
                     style={{
                       background: `linear-gradient(180deg, ${swatch.top} 55%, ${swatch.bottom} 55%)`,
                     }}
                   />
-                  <div className="font-display text-sm font-bold text-amber-950">
+                  <div className="font-display text-sm font-bold text-[#4A3525]">
                     {swatch.name}
                   </div>
                 </div>
                 {active && (
-                  <span className="rounded-lg bg-[#10B981] px-2 py-0.5 text-[10px] font-extrabold text-white">
+                  <span className="rounded-lg bg-[#4F6D4E] px-2 py-0.5 text-[10px] font-extrabold text-white">
                     Active
                   </span>
                 )}
@@ -180,17 +195,17 @@ export default function CustomizeDrawer() {
                   onClick={() => setSelectedTool({ tab, itemId: item.id })}
                   className={`flex w-full cursor-pointer items-center justify-between gap-2 rounded-2xl border-2 p-2.5 text-left transition ${
                     active
-                      ? 'border-amber-900 bg-[#FDE68A]'
-                      : 'border-amber-900/35 bg-[#FEF3C7]/70 hover:bg-[#FEF3C7]'
+                      ? 'border-[#4A3525] bg-[#FDE68A]'
+                      : 'border-[#4A3525]/35 bg-[#F3EAD8]/70 hover:bg-[#F3EAD8]'
                   }`}
                 >
                   <div>
-                    <div className="font-display text-sm font-bold text-amber-950">
+                    <div className="font-display text-sm font-bold text-[#4A3525]">
                       {item.name}
                     </div>
-                    <p className="text-[11px] text-amber-900/80">{item.description}</p>
+                    <p className="text-[11px] text-[#4A3525]/80">{item.description}</p>
                   </div>
-                  <span className="shrink-0 rounded-xl border border-amber-900 bg-[#FFFBEB] px-2 py-1 text-xs font-extrabold text-amber-950">
+                  <span className="shrink-0 rounded-xl border border-[#4A3525] bg-[#FFFBEB] px-2 py-1 text-xs font-extrabold text-[#4A3525]">
                     {item.cost}G
                   </span>
                 </button>
@@ -203,21 +218,82 @@ export default function CustomizeDrawer() {
               className={`flex w-full cursor-pointer items-center justify-between rounded-2xl border-2 p-2.5 text-left transition ${
                 itemId === 'eraser'
                   ? 'border-rose-900 bg-rose-100'
-                  : 'border-amber-900/35 bg-[#FFFBEB] hover:bg-rose-50'
+                  : 'border-[#4A3525]/35 bg-[#FFFBEB] hover:bg-rose-50'
               }`}
             >
               <div className="flex items-center gap-2">
                 <Eraser className="h-4 w-4 text-[#F43F5E]" />
                 <div>
-                  <div className="font-display text-sm font-bold text-amber-950">
-                    Store / Remove Item
+                  <div className="font-display text-sm font-bold text-[#4A3525]">
+                    Move Item to Stash
                   </div>
-                  <p className="text-[11px] text-amber-900/80">
-                    Click any placed item to store it (50% Gold refund)
+                  <p className="text-[11px] text-[#4A3525]/80">
+                    Stores placed furniture & upgraded appliances safely in Stash
                   </p>
                 </div>
               </div>
             </button>
+          </>
+        )}
+
+        {tab === 'stash' && (
+          <>
+            {stashItems.length === 0 ? (
+              <div className="rounded-2xl border-2 border-dashed border-[#4A3525]/30 bg-[#F3EAD8]/60 p-5 text-center">
+                <Archive className="mx-auto h-6 w-6 text-[#4A3525]/60" />
+                <p className="mt-1 font-display text-sm font-bold text-[#4A3525]">
+                  Your Stash is empty
+                </p>
+                <p className="mt-0.5 text-[11px] text-[#4A3525]/75">
+                  Use &quot;Move Item to Stash&quot; in Furniture or Appliances to store items while keeping their upgrades.
+                </p>
+              </div>
+            ) : (
+              stashItems.map((entry) => {
+                const catalog = PLACEABLE_CATALOG[entry.objectType];
+                const active = stashId === entry.stashId;
+                const appState = entry.applianceState;
+                return (
+                  <button
+                    key={entry.stashId}
+                    type="button"
+                    onClick={() =>
+                      setSelectedTool({
+                        tab: 'stash',
+                        stashId: entry.stashId,
+                        facing: entry.facing || 'S',
+                      })
+                    }
+                    className={`flex w-full cursor-pointer items-center justify-between gap-2 rounded-2xl border-2 p-2.5 text-left transition ${
+                      active
+                        ? 'border-[#4A3525] bg-[#FDE68A]'
+                        : 'border-[#4A3525]/35 bg-[#F3EAD8]/75 hover:bg-[#F3EAD8]'
+                    }`}
+                  >
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <span className="font-display text-sm font-bold text-[#4A3525]">
+                          {catalog?.name || entry.objectType}
+                        </span>
+                        {appState && (
+                          <span className="rounded-full border border-[#4A3525] bg-[#8EA276] px-2 py-0.5 text-[10px] font-extrabold text-white">
+                            Lv.{appState.level} · {appState.slots.length} Slots
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-[11px] text-[#4A3525]/80">
+                        Click an empty floor tile to place for free
+                      </p>
+                    </div>
+                    {active && (
+                      <span className="rounded-lg bg-[#4F6D4E] px-2 py-0.5 text-[10px] font-extrabold text-white">
+                        Selected
+                      </span>
+                    )}
+                  </button>
+                );
+              })
+            )}
           </>
         )}
 
@@ -230,19 +306,19 @@ export default function CustomizeDrawer() {
                 className={`flex items-center justify-between gap-2 rounded-2xl border-2 p-3 ${
                   isEquipped
                     ? 'border-emerald-700 bg-emerald-50'
-                    : 'border-amber-900/35 bg-[#FEF3C7]/75'
+                    : 'border-[#4A3525]/35 bg-[#F3EAD8]/75'
                 }`}
               >
                 <div>
                   <div className="flex items-center gap-2">
-                    <span className="font-display text-sm font-bold text-amber-950">
+                    <span className="font-display text-sm font-bold text-[#4A3525]">
                       {pet.name}
                     </span>
-                    <span className="rounded-full bg-[#FDE68A] px-2 py-0.5 text-[10px] font-extrabold text-amber-950">
+                    <span className="rounded-full bg-[#FDE68A] px-2 py-0.5 text-[10px] font-extrabold text-[#4A3525]">
                       {pet.bonusLabel}
                     </span>
                   </div>
-                  <p className="mt-0.5 text-[11px] text-amber-900/85">{pet.bio}</p>
+                  <p className="mt-0.5 text-[11px] text-[#4A3525]/85">{pet.bio}</p>
                 </div>
 
                 <button
@@ -252,7 +328,7 @@ export default function CustomizeDrawer() {
                   className={`shrink-0 rounded-xl border-2 px-3 py-1.5 text-xs font-extrabold transition ${
                     isEquipped
                       ? 'cursor-default border-emerald-700/30 bg-emerald-200 text-emerald-950'
-                      : 'cursor-pointer border-b-4 border-amber-900 bg-[#10B981] text-white hover:bg-emerald-600'
+                      : 'cursor-pointer border-b-4 border-[#4A3525] bg-[#4F6D4E] text-white hover:bg-emerald-700'
                   }`}
                 >
                   {isEquipped ? 'Active' : pet.unlocked ? 'Equip' : `Adopt (${pet.cost}G)`}
@@ -261,42 +337,46 @@ export default function CustomizeDrawer() {
             );
           })}
 
-        {tab === 'staff' &&
-          Object.values(state.staff).map((member) => {
-            const cost = getStaffUpgradeCost(member);
-            const canAfford = state.player.gold >= cost;
-            return (
-              <div
-                key={member.id}
-                className="flex items-center justify-between gap-2 rounded-2xl border-2 border-amber-900/35 bg-[#FEF3C7]/80 p-3"
-              >
-                <div>
-                  <div className="flex items-center gap-2">
-                    <span className="font-display text-sm font-bold text-amber-950">
-                      {member.name}
-                    </span>
-                    <span className="rounded-full border border-amber-900/30 bg-[#FFFBEB] px-2 py-0.5 text-[10px] font-extrabold text-[#7C3AED]">
-                      {member.hired ? `${member.role} Lv.${member.level}` : `${member.role} (Unhired)`}
-                    </span>
-                  </div>
-                  <p className="mt-0.5 text-[11px] text-amber-900/85">{member.description}</p>
-                </div>
-
+        {tab === 'staff' && (
+          <div className="space-y-2.5">
+            <div className="rounded-2xl border-2 border-[#4A3525]/30 bg-[#F3EAD8] p-3">
+              <div className="font-display text-sm font-bold text-[#4A3525]">
+                Shift Board & Roster
+              </div>
+              <p className="mt-0.5 text-[11px] text-[#4A3525]/80">
+                Assign your Maid, Cashier, and Waiter on the dedicated Staff Management Clipboard.
+              </p>
+              {onOpenStaffModal && (
                 <button
                   type="button"
-                  disabled={!canAfford}
-                  onClick={() => upgradeStaff(member.id)}
-                  className={`shrink-0 rounded-xl border-2 px-3 py-1.5 text-xs font-extrabold transition ${
-                    canAfford
-                      ? 'cursor-pointer border-b-4 border-amber-900 bg-[#F59E0B] text-amber-950 hover:bg-amber-400'
-                      : 'cursor-not-allowed border-amber-900/20 bg-[#FFFBEB] text-amber-800/50'
-                  }`}
+                  onClick={onOpenStaffModal}
+                  className="mt-2.5 w-full cursor-pointer rounded-xl border-2 border-b-4 border-[#4A3525] bg-[#D99B52] px-3 py-2 text-xs font-extrabold text-[#4A3525] hover:bg-amber-400"
                 >
-                  {member.hired ? `Upgrade (${cost}G)` : `Hire (${cost}G)`}
+                  Open Staff Management Board
                 </button>
+              )}
+            </div>
+
+            {(state.staffRoster || []).slice(0, 3).map((member) => (
+              <div
+                key={member.id}
+                className="flex items-center justify-between rounded-2xl border-2 border-[#4A3525]/30 bg-[#FFFBEB] px-3 py-2"
+              >
+                <div>
+                  <span className="font-display text-xs font-bold text-[#4A3525]">
+                    {member.name}
+                  </span>
+                  <span className="ml-2 rounded-md bg-[#F3EAD8] px-1.5 py-0.5 text-[10px] font-bold text-[#4A3525]">
+                    {member.role} • {member.hired ? member.status : 'Unhired'}
+                  </span>
+                </div>
+                <span className="text-[11px] font-extrabold text-[#4F6D4E]">
+                  Lv.{member.level}
+                </span>
               </div>
-            );
-          })}
+            ))}
+          </div>
+        )}
       </div>
     </aside>
   );

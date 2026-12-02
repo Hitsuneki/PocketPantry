@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Paintbrush } from 'lucide-react';
 import { GameProvider } from './context/GameContext';
 import { useGame } from './context/useGame';
@@ -6,31 +7,28 @@ import TopRightBar from './components/hud/TopRightBar';
 import TasksDrawer from './components/hud/TasksDrawer';
 import BottomLeft from './components/hud/BottomLeft';
 import ModeBar from './components/hud/ModeBar';
-import PlaceholderStation from './components/hud/PlaceholderStation';
 import CafeViewport from './components/cafe/CafeViewport';
 import CustomizeDrawer from './components/cafe/CustomizeDrawer';
+import ForageView from './components/stations/ForageView';
+import CookView from './components/stations/CookView';
+import ApothecaryView from './components/stations/ApothecaryView';
+import StaffModal from './components/hud/StaffModal';
+import MarketModal from './components/hud/MarketModal';
 
 function MasterGameShell() {
-  const { state, toast, setActiveMode, toggleCustomize } = useGame();
+  const { state, toast, toggleCustomize } = useGame();
+  const [utilityModal, setUtilityModal] = useState(null); // 'market' | 'staff' | null
 
-  const handleCustomizeClick = () => {
-    if (state.activeMode !== 'Cafe') {
-      setActiveMode('Cafe');
-      toggleCustomize(true);
-    } else {
-      toggleCustomize();
-    }
-  };
+  const isCafeMode = state.activeMode === 'Cafe';
 
   return (
-    <div className="relative h-screen w-screen overflow-hidden bg-[#FEF3C7] text-amber-950">
+    <div className="relative h-screen w-screen overflow-hidden bg-[#FEF3C7] text-[#4A3525]">
       {/* Main Viewport Layer */}
-      <main className="h-full w-full">
-        {state.activeMode === 'Cafe' ? (
-          <CafeViewport />
-        ) : (
-          <PlaceholderStation mode={state.activeMode} />
-        )}
+      <main className="h-full w-full overflow-hidden">
+        {state.activeMode === 'Cafe' && <CafeViewport />}
+        {state.activeMode === 'Forage' && <ForageView />}
+        {state.activeMode === 'Cook' && <CookView />}
+        {state.activeMode === 'Apothecary' && <ApothecaryView />}
       </main>
 
       {/* Persistent Master HUD Shell */}
@@ -40,9 +38,12 @@ function MasterGameShell() {
           <ProfileCard />
         </div>
 
-        {/* Top-Right: Mail + Settings */}
+        {/* Top-Right: Market, Staff, Mail, Settings */}
         <div className="absolute right-4 top-4">
-          <TopRightBar />
+          <TopRightBar
+            onOpenMarket={() => setUtilityModal('market')}
+            onOpenStaff={() => setUtilityModal('staff')}
+          />
         </div>
 
         {/* Middle-Left: Tasks Drawer */}
@@ -60,37 +61,51 @@ function MasterGameShell() {
           <ModeBar />
         </div>
 
-        {/* Bottom-Right: Prominent Emerald-Green Customize Trigger */}
-        <div className="pointer-events-auto absolute bottom-4 right-4">
-          <button
-            type="button"
-            onClick={handleCustomizeClick}
-            className={`flex cursor-pointer items-center gap-2 rounded-3xl border-2 border-b-4 border-amber-950 px-5 py-3 text-sm font-extrabold text-white shadow-xl transition hover:-translate-y-0.5 ${
-              state.customizeOpen && state.activeMode === 'Cafe'
-                ? 'bg-emerald-700 ring-4 ring-emerald-300/60'
-                : 'bg-[#10B981] hover:bg-emerald-600'
-            }`}
-          >
-            <Paintbrush className="h-5 w-5" />
-            <span className="font-display">Customize</span>
-          </button>
-        </div>
+        {/* Bottom-Right: Customize Button — ONLY visible in Café Mode */}
+        {isCafeMode && (
+          <div className="pointer-events-auto absolute bottom-4 right-4">
+            <button
+              type="button"
+              onClick={() => toggleCustomize()}
+              className={`flex cursor-pointer items-center gap-2 rounded-3xl border-2 border-b-4 border-[#4A3525] px-5 py-3 text-sm font-extrabold text-white shadow-xl transition hover:-translate-y-0.5 ${
+                state.customizeOpen
+                  ? 'bg-[#4F6D4E] ring-4 ring-emerald-300/60'
+                  : 'bg-[#8EA276] hover:bg-[#4F6D4E]'
+              }`}
+            >
+              <Paintbrush className="h-5 w-5" />
+              <span className="font-display">Customize</span>
+            </button>
+          </div>
+        )}
 
         {/* Customize Drawer */}
-        {state.activeMode === 'Cafe' && <CustomizeDrawer />}
+        {isCafeMode && (
+          <CustomizeDrawer
+            onOpenStaffModal={() => setUtilityModal('staff')}
+          />
+        )}
+
+        {/* Market & Staff Modals */}
+        {utilityModal === 'market' && (
+          <MarketModal onClose={() => setUtilityModal(null)} />
+        )}
+        {utilityModal === 'staff' && (
+          <StaffModal onClose={() => setUtilityModal(null)} />
+        )}
 
         {/* Floating Feedback Toast */}
         {toast && (
           <div className="pointer-events-none absolute bottom-20 left-1/2 z-50 -translate-x-1/2">
             <div
-              className={`rounded-full border-2 border-b-4 border-amber-950 px-4 py-2 text-xs font-extrabold shadow-xl ${
+              className={`rounded-full border-2 border-b-4 border-[#4A3525] px-4 py-2 text-xs font-extrabold shadow-xl ${
                 toast.tone === 'rose'
                   ? 'bg-[#F43F5E] text-white'
                   : toast.tone === 'emerald'
-                    ? 'bg-[#10B981] text-white'
+                    ? 'bg-[#4F6D4E] text-white'
                     : toast.tone === 'violet'
                       ? 'bg-[#7C3AED] text-white'
-                      : 'bg-[#FDE68A] text-amber-950'
+                      : 'bg-[#FDE68A] text-[#4A3525]'
               }`}
             >
               {toast.message}
