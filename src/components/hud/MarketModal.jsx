@@ -13,7 +13,7 @@ export default function MarketModal({ onClose }) {
   const {
     state,
     now,
-    bonuses,
+    storageInfo,
     buyMarketItem,
     refreshMarket,
     instantRestockMarketSlot,
@@ -23,6 +23,8 @@ export default function MarketModal({ onClose }) {
   const market = state.market;
   if (!market) return null;
 
+  const { capacities, usage } = storageInfo;
+  const isStorageFull = usage.totalUsed >= capacities.total;
   const globalRemainingMs = Math.max(0, (market.nextGlobalRestockAt || now) - now);
   const refreshCost = market.refreshCost || 50;
 
@@ -42,9 +44,15 @@ export default function MarketModal({ onClose }) {
               <span className="font-display text-2xl font-extrabold tracking-wider text-[#C86D51]">
                 MARKET
               </span>
-              <span className="flex items-center gap-1 rounded-full border border-[#4A3525]/40 bg-[#F3EAD8] px-2.5 py-0.5 text-xs font-extrabold text-[#4A3525]">
+              <span
+                className={`flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-extrabold ${
+                  isStorageFull
+                    ? 'border-rose-700 bg-rose-100 text-rose-800'
+                    : 'border-[#4A3525]/40 bg-[#F3EAD8] text-[#4A3525]'
+                }`}
+              >
                 <Package className="h-3.5 w-3.5 text-[#4F6D4E]" />
-                {bonuses.satchelCount}/{market.storageCap}
+                {usage.totalUsed}/{capacities.total}
               </span>
             </div>
 

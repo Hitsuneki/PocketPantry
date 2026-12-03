@@ -344,7 +344,7 @@ export default function CustomizeDrawer({ onOpenStaffModal }) {
                 Shift Board & Roster
               </div>
               <p className="mt-0.5 text-[11px] text-[#4A3525]/80">
-                Assign your Maid, Cashier, and Waiter on the dedicated Staff Management Clipboard.
+                Assign your Maid, Cashier, Waiter, and Chef on the dedicated Staff Management Clipboard.
               </p>
               {onOpenStaffModal && (
                 <button
@@ -357,7 +357,7 @@ export default function CustomizeDrawer({ onOpenStaffModal }) {
               )}
             </div>
 
-            {(state.staffRoster || []).slice(0, 3).map((member) => (
+            {(state.staffRoster || []).map((member) => (
               <div
                 key={member.id}
                 className="flex items-center justify-between rounded-2xl border-2 border-[#4A3525]/30 bg-[#FFFBEB] px-3 py-2"
