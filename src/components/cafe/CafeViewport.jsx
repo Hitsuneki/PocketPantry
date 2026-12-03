@@ -268,13 +268,16 @@ export default function CafeViewport() {
   // Active assigned staff sprites from Staff Roster & Slots
   const activeShiftStaff = useMemo(() => {
     const slots = state.staffSlots || {};
-    const ids = [slots.maid, slots.cashier, slots.waiter, slots.bonusUnlocked ? slots.bonus : null].filter(Boolean);
+    const ids = [slots.maid, slots.cashier, slots.waiter, slots.chef, slots.bonusUnlocked ? slots.bonus : null].filter(Boolean);
     return (state.staffRoster || []).filter(
       (m) => m.hired && ids.includes(m.id) && m.status !== 'Resting'
     );
   }, [state.staffRoster, state.staffSlots]);
 
   const effectiveScale = Math.max(0.48, Math.min(1.5, fitScale * userZoom));
+  const floorCutaway =
+    state.customizeOpen && state.selectedTool?.tab === 'floors';
+  const counterCount = (state.grid || []).flat().filter((cell) => cell.objectType === 'counter').length;
   const stashSelection =
     state.customizeOpen && state.selectedTool.tab === 'stash' && state.selectedTool.stashId
       ? (state.stash || []).find((s) => s.stashId === state.selectedTool.stashId)
@@ -314,6 +317,12 @@ export default function CafeViewport() {
               </span>
             )}
           </div>
+
+          {counterCount === 0 && (
+            <div className="rounded-full border-2 border-[#4A3525] bg-[#F43F5E] px-3 py-1.5 text-xs font-extrabold text-white shadow-md">
+              Missing Counter — Checkout Disabled!
+            </div>
+          )}
 
           {/* Wall Cutaway Toggle */}
           <button
@@ -536,7 +545,9 @@ export default function CafeViewport() {
               type="button"
               onClick={() => cleanSparkle(sp.id)}
               title="Tap to sweep sparkle (+Gold & Reputation)"
-              className="animate-sparkle absolute flex h-8 w-8 -translate-x-1/2 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border border-[#4A3525]/40 bg-[#FFFBEB]/90 text-[#F59E0B] shadow-md hover:scale-110"
+              className={`animate-sparkle absolute flex h-8 w-8 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-[#4A3525]/40 bg-[#FFFBEB]/90 text-[#F59E0B] shadow-md ${
+                floorCutaway ? 'pointer-events-none opacity-20' : 'cursor-pointer hover:scale-110'
+              }`}
               style={{
                 left: `${x}px`,
                 top: `${y + TILE_H / 2}px`,
@@ -577,9 +588,9 @@ export default function CafeViewport() {
               <div
                 key={`obj-${row}-${col}`}
                 onClick={() => handleTileClick(row, col)}
-                className={`absolute cursor-pointer transition-transform ${
-                  isSelected ? 'scale-105' : ''
-                }`}
+                className={`absolute transition-transform ${
+                  floorCutaway ? 'pointer-events-none opacity-20' : 'cursor-pointer'
+                } ${isSelected ? 'scale-105' : ''}`}
                 style={{
                   left: `${x}px`,
                   top: `${y + TILE_H / 2}px`,
@@ -635,7 +646,9 @@ export default function CafeViewport() {
           return (
             <div
               key={cust.id}
-              className="absolute transition-all duration-700"
+              className={`absolute transition-all duration-700 ${
+                floorCutaway ? 'pointer-events-none opacity-20' : ''
+              }`}
               style={{
                 left: `${pos.x}px`,
                 top: `${pos.y + TILE_H / 2}px`,
@@ -664,7 +677,11 @@ export default function CafeViewport() {
 
               {cust.state === 'paying' && (
                 <div className="pointer-events-none absolute -top-7 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full border-2 border-[#4A3525] bg-[#FDE68A] px-2 py-0.5 text-[10px] font-extrabold text-[#4A3525] shadow-md">
-                  {bonuses.hasActiveCashier ? 'Checking out...' : 'Ready to pay'}
+                  {counterCount === 0
+                    ? 'No Counter! Place a Counter'
+                    : bonuses.hasActiveCashier
+                      ? 'Checking out...'
+                      : 'Ready to pay'}
                 </div>
               )}
 
@@ -672,8 +689,11 @@ export default function CafeViewport() {
               {isPaying && (
                 <button
                   type="button"
-                  onClick={() => checkoutCustomer(cust.id)}
-                  className="absolute -top-7 left-1/2 flex -translate-x-1/2 animate-bounce cursor-pointer items-center gap-1 whitespace-nowrap rounded-full border-2 border-[#4A3525] bg-[#F59E0B] px-2.5 py-0.5 text-[10px] font-extrabold text-[#4A3525] shadow-md hover:bg-amber-400"
+                  onClick={() => counterCount > 0 && checkoutCustomer(cust.id)}
+                  disabled={counterCount === 0}
+                  className={`absolute -top-7 left-1/2 flex -translate-x-1/2 animate-bounce items-center gap-1 whitespace-nowrap rounded-full border-2 border-[#4A3525] px-2.5 py-0.5 text-[10px] font-extrabold text-[#4A3525] shadow-md ${
+                    counterCount === 0 ? 'cursor-not-allowed bg-[#F43F5E] text-white' : 'cursor-pointer bg-[#F59E0B] hover:bg-amber-400'
+                  }`}
                 >
                   <Coins className="h-3 w-3" />
                   <span>{bonuses.hasActiveCashier ? 'Checking Out...' : 'Collect!'}</span>
@@ -686,7 +706,7 @@ export default function CafeViewport() {
         {/* 7. Active Pet */}
         {equippedPet && petTile && (
           <div
-            className="pointer-events-none absolute"
+            className={`pointer-events-none absolute ${floorCutaway ? 'opacity-20' : 'opacity-100'}`}
             style={{
               left: `${getTileScreenPos(petTile.row, petTile.col).x}px`,
               top: `${getTileScreenPos(petTile.row, petTile.col).y + TILE_H / 2}px`,
@@ -704,7 +724,7 @@ export default function CafeViewport() {
           return (
             <div
               key={member.id}
-              className="pointer-events-none absolute transition-all duration-700"
+              className={`pointer-events-none absolute transition-all duration-700 ${floorCutaway ? 'opacity-20' : 'opacity-100'}`}
               style={{
                 left: `${pos.x}px`,
                 top: `${pos.y + TILE_H / 2}px`,

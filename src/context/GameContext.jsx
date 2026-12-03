@@ -15,6 +15,7 @@ import {
   getStaffUpgradeCost,
 } from '../data/seedData';
 import { APOTHECARY_FORMULAS, WILD_RUNE } from '../data/apothecary';
+import { INGREDIENT_CATALOG, SPOIL_DURATION_MS, STORAGE_CONTAINERS } from '../data/catalog';
 import { COOK_RECIPES, sortItemIds } from '../data/recipes';
 import { evaluateCafeSeating, isChairValid } from '../utils/seatingValidator';
 import { playSfx } from '../utils/soundFx';
@@ -23,42 +24,12 @@ import { GameContext } from './useGame';
 const STORAGE_KEY = 'pocket_pantry_milestone1_v1';
 const WILD_FORAGE_COOLDOWN_MS = 60_000;
 const HARVEST_CROPS = {
-  honeyberry: {
-    name: 'Honeyberry',
-    icon: '🫐',
-    rarity: 'Common',
-    category: 'Sweet',
-  },
-  golden_wheat: {
-    name: 'Golden Wheat',
-    icon: '🌾',
-    rarity: 'Common',
-    category: 'Earthy',
-  },
-  starlight_mint: {
-    name: 'Starlight Mint',
-    icon: '🌿',
-    rarity: 'Uncommon',
-    category: 'Herbal',
-  },
-  starflower: {
-    name: 'Starflower',
-    icon: '🌼',
-    rarity: 'Rare',
-    category: 'Magical',
-  },
-  mooncap: {
-    name: 'Mooncap Mushroom',
-    icon: '🍄',
-    rarity: 'Rare',
-    category: 'Earthy',
-  },
-  sunstone_fruit: {
-    name: 'Sunstone Fruit',
-    icon: '🍊',
-    rarity: 'Rare',
-    category: 'Sweet',
-  },
+  honeyberry: INGREDIENT_CATALOG.honeyberry,
+  golden_wheat: INGREDIENT_CATALOG.golden_wheat,
+  starlight_mint: INGREDIENT_CATALOG.starlight_mint,
+  starflower: INGREDIENT_CATALOG.starflower,
+  mooncap: INGREDIENT_CATALOG.mooncap,
+  sunstone_fruit: INGREDIENT_CATALOG.sunstone_fruit,
 };
 
 function mergeSavedItems(defaultItems, savedItems = []) {
@@ -71,6 +42,74 @@ function mergeSavedItems(defaultItems, savedItems = []) {
   return merged.concat(savedItems.filter((item) => !defaultIds.has(item.id)));
 }
 
+const MAX_STAFF_LEVEL = 30;
+const STAFF_XP_PER_LEVEL = 100;
+
+function getStorageCapacity(grid) {
+  let fridge = 0;
+  let basket = 0;
+  let pantry = 0;
+  (grid || []).forEach((row) =>
+    row.forEach((cell) => {
+      const def = STORAGE_CONTAINERS[cell.objectType];
+      if (!def) return;
+      if (def.storageKey === 'fridge') fridge += def.capacity;
+      if (def.storageKey === 'basket') basket += def.capacity;
+      if (def.storageKey === 'pantry') pantry += def.capacity;
+    })
+  );
+  return { fridge, basket, pantry, dry: basket + pantry, total: fridge + basket + pantry };
+}
+
+function countStorageUsage(inventory) {
+  const ingredients = inventory?.ingredients || [];
+  const spoiled = inventory?.spoiled || [];
+
+  const sumByStorage = (list, target) =>
+    list.filter((item) => item.storage === target).reduce((sum, item) => sum + (item.qty || 0), 0);
+
+  const fridge = sumByStorage(ingredients, 'fridge') + sumByStorage(spoiled, 'fridge');
+  const basket = sumByStorage(ingredients, 'basket') + sumByStorage(spoiled, 'basket');
+  const pantry = sumByStorage(ingredients, 'pantry') + sumByStorage(spoiled, 'pantry');
+  const satchel =
+    ingredients
+      .filter((item) => !['fridge', 'basket', 'pantry'].includes(item.storage))
+      .reduce((sum, item) => sum + (item.qty || 0), 0) +
+    spoiled
+      .filter((item) => !['fridge', 'basket', 'pantry'].includes(item.storage))
+      .reduce((sum, item) => sum + (item.qty || 0), 0);
+  const spoiledTotal = spoiled.reduce((sum, item) => sum + (item.qty || 0), 0);
+
+  return {
+    satchel,
+    fridge,
+    basket,
+    pantry,
+    dry: basket + pantry,
+    spoiled: spoiledTotal,
+    totalUsed: fridge + basket + pantry + satchel,
+  };
+}
+
+function applyStaffXpAndLevel(member, addedXp) {
+  const baseStamina = member.baseStamina || 100;
+  let level = Math.min(MAX_STAFF_LEVEL, Math.max(1, member.level || 1));
+  let staffXp = (member.staffXp || 0) + addedXp;
+  while (level < MAX_STAFF_LEVEL && staffXp >= STAFF_XP_PER_LEVEL) {
+    staffXp -= STAFF_XP_PER_LEVEL;
+    level += 1;
+  }
+  const maxStamina = Math.round(baseStamina * (1 + (level - 1) * 0.01));
+  return {
+    ...member,
+    level,
+    staffXp,
+    baseStamina,
+    maxStamina,
+    stamina: Math.min(maxStamina, member.stamina ?? maxStamina),
+  };
+}
+
 function migrateSavedState(parsed) {
   const initial = createInitialGameState();
   const savedInventory = parsed.inventory || {};
@@ -81,13 +120,44 @@ function migrateSavedState(parsed) {
   const savedRoster = Array.isArray(parsed.staffRoster) ? parsed.staffRoster : null;
   const savedMarket = parsed.market || {};
 
+  const recoveredSpoiled = Array.isArray(savedInventory.spoiled) ? [...savedInventory.spoiled] : [];
+  const rawIngredients = mergeSavedItems(initial.inventory.ingredients, savedInventory.ingredients);
+  const cleanedIngredients = rawIngredients.map((item) => {
+    const cat = INGREDIENT_CATALOG[item.id];
+    const base = cat ? { ...cat, ...item, name: cat.name, icon: cat.icon, requiresCold: cat.requiresCold } : item;
+    if (item.storage === 'spoiled' || item.name === 'Spoiled Food') {
+      if ((item.qty || 0) > 0) {
+        recoveredSpoiled.push({
+          id: `spoiled_${item.id}_migrated`,
+          originalId: item.id,
+          name: `Spoiled ${cat?.name || 'Food'}`,
+          icon: '🦠',
+          qty: item.qty,
+          storage: 'basket',
+        });
+      }
+      return {
+        ...base,
+        qty: 0,
+        storage: cat?.requiresCold ? 'basket' : 'pantry',
+        freshness: 100,
+        expiresAt: null,
+      };
+    }
+    return {
+      ...base,
+      requiresCold: cat ? cat.requiresCold : Boolean(item.requiresCold),
+    };
+  });
+
   return {
     ...initial,
     ...parsed,
     inventory: {
       ...initial.inventory,
       ...savedInventory,
-      ingredients: mergeSavedItems(initial.inventory.ingredients, savedInventory.ingredients),
+      ingredients: cleanedIngredients,
+      spoiled: recoveredSpoiled,
       seeds: mergeSavedItems(initial.inventory.seeds, savedInventory.seeds),
       runes: mergeSavedItems(initial.inventory.runes, savedInventory.runes),
     },
@@ -112,12 +182,21 @@ function migrateSavedState(parsed) {
             ])
           )
         : {},
-    staffRoster: savedRoster
+    staffRoster: (savedRoster
       ? initial.staffRoster.map((def) => {
           const found = savedRoster.find((s) => s.id === def.id);
           return found ? { ...def, ...found } : def;
         })
-      : initial.staffRoster,
+      : initial.staffRoster).map((member) => {
+        const level = Math.min(MAX_STAFF_LEVEL, Math.max(1, Number(member.level) || 1));
+        const baseStamina = member.baseStamina || 100;
+        return {
+          ...member,
+          level,
+          baseStamina,
+          maxStamina: Math.round(baseStamina * (1 + (level - 1) * 0.01)),
+        };
+      }),
     staffSlots: {
       ...initial.staffSlots,
       ...(parsed.staffSlots || {}),
@@ -188,25 +267,93 @@ function consumeInventoryItems(inventory, itemIds) {
   return next;
 }
 
-function addInventoryItems(inventory, rewards = []) {
+function pickStorageForNewItem(inventory, grid, requiresCold, qty) {
+  if (!grid) return requiresCold ? 'basket' : 'pantry';
+  const cap = getStorageCapacity(grid);
+  const usage = countStorageUsage(inventory);
+  if (requiresCold) {
+    if (usage.fridge + qty <= cap.fridge) return 'fridge';
+    if (usage.basket + qty <= cap.basket) return 'basket';
+    if (usage.pantry + qty <= cap.pantry) return 'pantry';
+    return 'satchel';
+  }
+  if (usage.pantry + qty <= cap.pantry) return 'pantry';
+  if (usage.basket + qty <= cap.basket) return 'basket';
+  if (usage.fridge + qty <= cap.fridge) return 'fridge';
+  return 'satchel';
+}
+
+function hasStorageSpaceForRewards(inventory, grid, rewards = []) {
+  const incomingQty = rewards
+    .filter((r) => r.type === 'ingredient')
+    .reduce((sum, r) => sum + (r.qty || 0), 0);
+  if (incomingQty <= 0) return true;
+  const cap = getStorageCapacity(grid);
+  const usage = countStorageUsage(inventory);
+  return usage.totalUsed + incomingQty <= cap.total;
+}
+
+function addInventoryItems(inventory, rewards = [], grid = null) {
+  const nowTs = Date.now();
   const next = {
     ...inventory,
     ingredients: [...inventory.ingredients],
+    spoiled: [...(inventory.spoiled || [])],
     seeds: [...inventory.seeds],
     runes: [...inventory.runes],
   };
   rewards.forEach((reward) => {
     const collection = reward.type === 'ingredient' ? 'ingredients' : `${reward.type}s`;
     if (!next[collection]) return;
+    const cat = reward.type === 'ingredient' ? INGREDIENT_CATALOG[reward.id] : null;
+    const requiresCold = cat ? cat.requiresCold : Boolean(reward.requiresCold);
     const existing = next[collection].find((item) => item.id === reward.id);
+
     if (existing) {
+      let nextStorage = existing.storage;
+      if (reward.type === 'ingredient' && (existing.qty || 0) === 0 && grid) {
+        nextStorage = pickStorageForNewItem(next, grid, requiresCold, reward.qty);
+      }
+      const nextExpiresAt =
+        reward.type === 'ingredient' && requiresCold && nextStorage !== 'fridge'
+          ? existing.expiresAt || nowTs + SPOIL_DURATION_MS
+          : reward.type === 'ingredient' && nextStorage === 'fridge'
+            ? null
+            : existing.expiresAt ?? null;
       next[collection] = next[collection].map((item) =>
-        item.id === reward.id ? { ...item, qty: item.qty + reward.qty } : item
+        item.id === reward.id
+          ? {
+              ...item,
+              name: cat?.name || item.name,
+              icon: cat?.icon || item.icon,
+              requiresCold,
+              qty: item.qty + reward.qty,
+              storage: nextStorage,
+              freshness: nextStorage === 'fridge' ? 100 : item.freshness ?? 100,
+              expiresAt: nextExpiresAt,
+            }
+          : item
       );
     } else {
       const { type: itemType, qty, ...item } = reward;
       if (!['ingredient', 'seed', 'rune'].includes(itemType)) return;
-      next[collection] = [...next[collection], { ...item, qty }];
+      if (itemType === 'ingredient') {
+        const storage = pickStorageForNewItem(next, grid, requiresCold, qty);
+        next[collection] = [
+          ...next[collection],
+          {
+            ...(cat || {}),
+            ...item,
+            requiresCold,
+            qty,
+            storage,
+            freshness: 100,
+            expiresAt: requiresCold && storage !== 'fridge' ? nowTs + SPOIL_DURATION_MS : null,
+          },
+        ];
+      } else {
+        next[collection] = [...next[collection], { ...item, qty }];
+      }
     }
   });
   return next;
@@ -409,6 +556,7 @@ function getAssignedStaffIds(staffSlots) {
     staffSlots.maid,
     staffSlots.cashier,
     staffSlots.waiter,
+    staffSlots.chef,
     staffSlots.bonusUnlocked ? staffSlots.bonus : null,
   ].filter(Boolean);
 }
@@ -517,6 +665,41 @@ export function GameProvider({ children }) {
         let nextPopups = (prev.floatingPopups || []).filter((p) => p.expiresAt > tickNow);
         let nextMarket = prev.market;
 
+        let nextInventory = prev.inventory;
+        const activePerishables = (nextInventory.ingredients || []).filter(
+          (item) => (item.qty || 0) > 0 && item.requiresCold && item.storage !== 'fridge'
+        );
+        if (activePerishables.length > 0) {
+          let newSpoiled = [...(nextInventory.spoiled || [])];
+          const updatedIngredients = nextInventory.ingredients.map((item) => {
+            if ((item.qty || 0) <= 0 || !item.requiresCold || item.storage === 'fridge') return item;
+            if (!item.expiresAt) {
+              return { ...item, expiresAt: tickNow + SPOIL_DURATION_MS, freshness: 100 };
+            }
+            const remaining = item.expiresAt - tickNow;
+            if (remaining <= 0) {
+              newSpoiled.push({
+                id: `spoiled_${item.id}_${tickNow}`,
+                originalId: item.id,
+                name: `Spoiled ${item.name}`,
+                icon: '🦠',
+                qty: item.qty,
+                storage: item.storage || 'basket',
+              });
+              return { ...item, qty: 0, freshness: 100, expiresAt: null };
+            }
+            return {
+              ...item,
+              freshness: Math.max(0, Math.round((remaining / SPOIL_DURATION_MS) * 100)),
+            };
+          });
+          nextInventory = {
+            ...nextInventory,
+            ingredients: updatedIngredients,
+            spoiled: newSpoiled,
+          };
+        }
+
         const addPopup = (row, col, text, tone = 'emerald') => {
           nextPopups = [
             ...nextPopups.slice(-7),
@@ -534,14 +717,17 @@ export function GameProvider({ children }) {
         const addStaffTips = (staffId, tipAmount, nextStatus, tile) => {
           nextRoster = nextRoster.map((m) =>
             m.id === staffId
-              ? {
-                  ...m,
-                  status: nextStatus,
-                  tile: tile || m.tile,
-                  tasksCompleted: m.tasksCompleted + 1,
-                  tipsEarned: Math.min(m.tipsCap, m.tipsEarned + tipAmount),
-                  stamina: Math.max(15, m.stamina - 2),
-                }
+              ? applyStaffXpAndLevel(
+                  {
+                    ...m,
+                    status: nextStatus,
+                    tile: tile || m.tile,
+                    tasksCompleted: m.tasksCompleted + 1,
+                    tipsEarned: Math.min(m.tipsCap, m.tipsEarned + tipAmount),
+                    stamina: Math.max(15, m.stamina - 2),
+                  },
+                  12
+                )
               : m
           );
         };
@@ -604,6 +790,7 @@ export function GameProvider({ children }) {
 
         // 3) Advance Existing Customers
         const counterSpot = findCounterQueueTile(nextGrid);
+        const counterCount = nextGrid.flat().filter((cell) => cell.objectType === 'counter').length;
         const validChairs = findAllValidChairs(nextGrid);
         const updatedCustomers = [];
 
@@ -653,8 +840,9 @@ export function GameProvider({ children }) {
               updatedCustomers.push({
                 ...cust,
                 state: 'queuing_counter',
-                targetRow: counterSpot.row,
-                targetCol: counterSpot.col,
+                targetRow: counterSpot?.row ?? cust.row,
+                targetCol: counterSpot?.col ?? cust.col,
+                thought: counterCount === 0 ? 'No Counter! Place a Counter to collect payment' : cust.thought,
               });
             } else {
               updatedCustomers.push(cust);
@@ -663,6 +851,15 @@ export function GameProvider({ children }) {
           }
 
           if (cust.state === 'queuing_counter') {
+            if (!counterSpot || counterCount === 0) {
+              updatedCustomers.push({
+                ...cust,
+                state: 'paying',
+                payingAt: tickNow,
+                thought: 'No Counter! Place a Counter to collect payment',
+              });
+              continue;
+            }
             const nextPos = stepToward(cust.row, cust.col, counterSpot.row, counterSpot.col);
             if (nextPos.row === counterSpot.row && nextPos.col === counterSpot.col) {
               updatedCustomers.push({
@@ -805,7 +1002,7 @@ export function GameProvider({ children }) {
         }
 
         // 5c) Cashier Auto-Checkout at Counter
-        if (activeCashiers.length > 0) {
+        if (counterCount > 0 && activeCashiers.length > 0) {
           const cashier = activeCashiers[0];
           const payingGuest = nextCustomers.find((c) => c.state === 'paying');
           if (payingGuest) {
@@ -831,6 +1028,7 @@ export function GameProvider({ children }) {
           ...prev,
           player: nextPlayer,
           grid: nextGrid,
+          inventory: nextInventory,
           sparkles: nextSparkles,
           stats: nextStats,
           cafeStock: nextCafeStock,
@@ -964,6 +1162,31 @@ export function GameProvider({ children }) {
             : r
         );
 
+        let nextInventory = prev.inventory;
+        const containerDef = STORAGE_CONTAINERS[cell.objectType];
+        if (containerDef) {
+          const nextCaps = getStorageCapacity(nextGrid);
+          const bucketKey = containerDef.storageKey;
+          const maxForBucket = nextCaps[bucketKey];
+          let keptCount = 0;
+          const nowTs = Date.now();
+          nextInventory = {
+            ...prev.inventory,
+            ingredients: (prev.inventory.ingredients || []).map((ing) => {
+              if (ing.storage !== bucketKey || (ing.qty || 0) <= 0) return ing;
+              if (keptCount + ing.qty <= maxForBucket) {
+                keptCount += ing.qty;
+                return ing;
+              }
+              return {
+                ...ing,
+                storage: 'satchel',
+                expiresAt: ing.requiresCold ? ing.expiresAt || nowTs + SPOIL_DURATION_MS : null,
+              };
+            }),
+          };
+        }
+
         playSfx('pop', prev.settings);
         const lvLabel = stashedEntry.applianceState ? ` (Lv.${stashedEntry.applianceState.level})` : '';
         pushToast(`Moved ${catalogItem?.name || 'item'}${lvLabel} to Stash!`, 'amber');
@@ -971,6 +1194,7 @@ export function GameProvider({ children }) {
         return {
           ...prev,
           grid: nextGrid,
+          inventory: nextInventory,
           stash: [stashedEntry, ...(prev.stash || [])],
         };
       });
@@ -1158,14 +1382,14 @@ export function GameProvider({ children }) {
           return used > 0 ? { ...item, qty: item.qty - used } : item;
         });
 
-        const activeCashiers = getActiveStaffForRole(
+        const activeChefs = getActiveStaffForRole(
           prev.staffRoster || [],
           prev.staffSlots || {},
-          'Cashier'
+          'Chef'
         );
-        const cashier = activeCashiers[0];
-        const speedPct = cashier
-          ? Math.min(50, (cashier.speedBonusPct || 15) + (cashier.level - 1) * 5)
+        const chef = activeChefs[0];
+        const speedPct = chef
+          ? Math.min(30, (chef.cookBonusPct || 2) + (chef.level - 1) * 0.5)
           : 0;
         const effectiveDurationMs = Math.max(
           3000,
@@ -1200,6 +1424,23 @@ export function GameProvider({ children }) {
 
         playSfx('cook', prev.settings);
 
+        const nextRoster = chef
+          ? (prev.staffRoster || []).map((m) =>
+              m.id === chef.id
+                ? applyStaffXpAndLevel(
+                    {
+                      ...m,
+                      status: 'Working',
+                      tasksCompleted: m.tasksCompleted + 1,
+                      tipsEarned: Math.min(m.tipsCap, m.tipsEarned + 4),
+                      stamina: Math.max(15, m.stamina - 2),
+                    },
+                    12
+                  )
+                : m
+            )
+          : prev.staffRoster;
+
         return {
           ...prev,
           inventory: {
@@ -1207,6 +1448,7 @@ export function GameProvider({ children }) {
             ingredients: nextIngredients,
           },
           grid: nextGrid,
+          staffRoster: nextRoster,
           stats: {
             ...prev.stats,
             jobsStarted: prev.stats.jobsStarted + 1,
@@ -1326,6 +1568,10 @@ export function GameProvider({ children }) {
       setState((prev) => {
         const member = (prev.staffRoster || []).find((m) => m.id === staffId);
         if (!member) return prev;
+        if (member.hired && member.level >= MAX_STAFF_LEVEL) {
+          pushToast(`${member.name} is already at Max Lv. ${MAX_STAFF_LEVEL}!`, 'amber');
+          return prev;
+        }
         const cost = getStaffUpgradeCost(member);
         if (prev.player.gold < cost) {
           playSfx('error', prev.settings);
@@ -1336,7 +1582,7 @@ export function GameProvider({ children }) {
           return prev;
         }
 
-        const nextLevel = member.hired ? member.level + 1 : 1;
+        const nextLevel = member.hired ? Math.min(MAX_STAFF_LEVEL, member.level + 1) : 1;
         const roleSlotKey = member.role.toLowerCase();
         const shouldAutoAssign =
           !member.hired && prev.staffSlots && !prev.staffSlots[roleSlotKey];
@@ -1358,8 +1604,12 @@ export function GameProvider({ children }) {
                   ...m,
                   hired: true,
                   level: nextLevel,
+                  staffXp: (m.staffXp || 0) + (member.hired ? 25 : 0),
                   status: shouldAutoAssign ? 'Working' : m.status,
                   capacity: m.capacity + (member.hired ? 1 : 0),
+                  baseStamina: m.baseStamina || m.maxStamina || 100,
+                  maxStamina: Math.round((m.baseStamina || m.maxStamina || 100) * (1 + (nextLevel - 1) * 0.01)),
+                  stamina: Math.round((m.baseStamina || m.maxStamina || 100) * (1 + (nextLevel - 1) * 0.01)),
                 }
               : m
           ),
@@ -1385,7 +1635,7 @@ export function GameProvider({ children }) {
 
         const nextSlots = { ...prev.staffSlots };
         // Remove staffId from any previous slot so one critter isn't duplicated
-        ['maid', 'cashier', 'waiter', 'bonus'].forEach((k) => {
+        ['maid', 'cashier', 'waiter', 'chef', 'bonus'].forEach((k) => {
           if (nextSlots[k] === staffId) nextSlots[k] = null;
         });
         nextSlots[slotKey] = staffId;
@@ -1542,6 +1792,11 @@ export function GameProvider({ children }) {
           (c) => c.id === customerId && c.state === 'paying'
         );
         if (!guest) return prev;
+        const hasCounter = prev.grid.flat().some((cell) => cell.objectType === 'counter');
+        if (!hasCounter) {
+          pushToast('Missing Counter — checkout disabled!', 'rose');
+          return prev;
+        }
         const purchase = getCustomerPurchaseDetails(guest, prev.recipes);
         const pet = prev.pets.find((p) => p.id === prev.equippedPetId);
         const petGoldPct = pet?.bonusType === 'gold' ? pet.bonusPct : 0;
@@ -1644,14 +1899,7 @@ export function GameProvider({ children }) {
           pushToast(`Need ${slot.price} Gold to buy ${slot.name}!`, 'rose');
           return prev;
         }
-        const currentTotal = countSatchelItems(prev.inventory);
-        if (currentTotal + slot.bundleQty > (prev.market?.storageCap || 500)) {
-          playSfx('error', prev.settings);
-          pushToast('Satchel storage is full!', 'rose');
-          return prev;
-        }
-
-        const nextInventory = addInventoryItems(prev.inventory, [
+        const rewards = [
           {
             type: slot.itemType,
             id: slot.itemId,
@@ -1659,7 +1907,19 @@ export function GameProvider({ children }) {
             icon: slot.icon,
             qty: slot.bundleQty,
           },
-        ]);
+        ];
+        if (!hasStorageSpaceForRewards(prev.inventory, prev.grid, rewards)) {
+          const cap = getStorageCapacity(prev.grid);
+          const usage = countStorageUsage(prev.inventory);
+          playSfx('error', prev.settings);
+          pushToast(
+            `Storage full (${usage.totalUsed}/${cap.total})! Place storage or compost spoiled food.`,
+            'rose'
+          );
+          return prev;
+        }
+
+        const nextInventory = addInventoryItems(prev.inventory, rewards, prev.grid);
 
         const nextStock = slot.stock - 1;
         const nextShelf = shelf.map((s) =>
@@ -1856,7 +2116,17 @@ export function GameProvider({ children }) {
           qty: quantity,
           harvested: true,
         };
-        let nextInventory = addInventoryItems(prev.inventory, [harvest]);
+        if (!hasStorageSpaceForRewards(prev.inventory, prev.grid, [harvest])) {
+          const cap = getStorageCapacity(prev.grid);
+          const usage = countStorageUsage(prev.inventory);
+          playSfx('error', prev.settings);
+          pushToast(
+            `Storage full (${usage.totalUsed}/${cap.total})! Place storage or compost spoiled food.`,
+            'rose'
+          );
+          return prev;
+        }
+        let nextInventory = addInventoryItems(prev.inventory, [harvest], prev.grid);
         nextInventory = {
           ...nextInventory,
           ingredients: nextInventory.ingredients.map((item) =>
@@ -1905,26 +2175,30 @@ export function GameProvider({ children }) {
       ];
       const seed = prev.inventory.seeds.find((item) => item.id === seedId);
       const crop = HARVEST_CROPS[ingredientId];
-      let nextInventory = addInventoryItems(prev.inventory, [
-        { type: 'seed', ...seed, qty: 1 },
-        {
-          type: 'ingredient',
-          id: ingredientId,
-          ...crop,
-          qty: 1 + Math.floor(Math.random() * 2),
-          harvested: true,
-        },
-      ]);
+      const ingQty = 1 + Math.floor(Math.random() * 2);
+      const ingReward = {
+        type: 'ingredient',
+        id: ingredientId,
+        ...crop,
+        qty: ingQty,
+        harvested: true,
+      };
+      const canStoreIng = hasStorageSpaceForRewards(prev.inventory, prev.grid, [ingReward]);
+      const rewards = [{ type: 'seed', ...seed, qty: 1 }];
+      if (canStoreIng) rewards.push(ingReward);
+      let nextInventory = addInventoryItems(prev.inventory, rewards, prev.grid);
       const foundRune = Math.random() < 0.2;
       if (foundRune) {
         nextInventory = addInventoryItems(nextInventory, [
           { type: 'rune', ...prev.inventory.runes.find((item) => item.id === 'rune_verdant'), qty: 1 },
-        ]);
+        ], prev.grid);
       }
 
       pushToast(
-        `Foraged a seed pouch and wild ${crop.name}${foundRune ? ' with a base rune!' : '.'}`,
-        foundRune ? 'violet' : 'emerald'
+        canStoreIng
+          ? `Foraged a seed pouch and wild ${crop.name}${foundRune ? ' with a base rune!' : '.'}`
+          : `Foraged a seed pouch! (Storage full — ${crop.name} left in thicket)`,
+        foundRune ? 'violet' : canStoreIng ? 'emerald' : 'amber'
       );
       return {
         ...prev,
@@ -2056,7 +2330,20 @@ export function GameProvider({ children }) {
         );
         const consumed = consumeInventoryItems(prev.inventory, inputIds);
         const output = { ...formula.output, type: formula.output.type, qty: 1 };
-        const nextInventory = addInventoryItems(consumed, [output]);
+        if (
+          output.type === 'ingredient' &&
+          !hasStorageSpaceForRewards(consumed, prev.grid, [output])
+        ) {
+          const cap = getStorageCapacity(prev.grid);
+          const usage = countStorageUsage(consumed);
+          playSfx('error', prev.settings);
+          pushToast(
+            `Storage full (${usage.totalUsed}/${cap.total})! Place storage or compost spoiled food.`,
+            'rose'
+          );
+          return prev;
+        }
+        const nextInventory = addInventoryItems(consumed, [output], prev.grid);
         const outputLabel = formula.output.name;
         playSfx('upgrade', prev.settings);
         pushToast(`Synthesis complete: ${outputLabel}!`, 'violet');
@@ -2193,6 +2480,105 @@ export function GameProvider({ children }) {
     [pushToast]
   );
 
+  const moveIngredientStorage = useCallback(
+    (ingredientId, targetStorage) => {
+      setState((prev) => {
+        const item = (prev.inventory.ingredients || []).find((entry) => entry.id === ingredientId);
+        if (!item || item.qty < 1 || item.storage === targetStorage) return prev;
+        const capacities = getStorageCapacity(prev.grid);
+        const usage = countStorageUsage(prev.inventory);
+        const quantity = item.qty;
+
+        if (targetStorage === 'fridge') {
+          if (capacities.fridge <= 0) {
+            playSfx('error', prev.settings);
+            pushToast('Place a Refrigerator in Customize Mode first!', 'rose');
+            return prev;
+          }
+          if (usage.fridge + quantity > capacities.fridge) {
+            playSfx('error', prev.settings);
+            pushToast(`Refrigerator is full (${usage.fridge}/${capacities.fridge})!`, 'rose');
+            return prev;
+          }
+        } else if (targetStorage === 'basket') {
+          if (capacities.basket <= 0) {
+            playSfx('error', prev.settings);
+            pushToast('Place a Woven Basket in Customize Mode first!', 'rose');
+            return prev;
+          }
+          if (usage.basket + quantity > capacities.basket) {
+            playSfx('error', prev.settings);
+            pushToast(`Woven Basket is full (${usage.basket}/${capacities.basket})!`, 'rose');
+            return prev;
+          }
+        } else if (targetStorage === 'pantry') {
+          if (capacities.pantry <= 0) {
+            playSfx('error', prev.settings);
+            pushToast('Place a Pantry Crate in Customize Mode first!', 'rose');
+            return prev;
+          }
+          if (usage.pantry + quantity > capacities.pantry) {
+            playSfx('error', prev.settings);
+            pushToast(`Pantry Crate is full (${usage.pantry}/${capacities.pantry})!`, 'rose');
+            return prev;
+          }
+        }
+
+        const nowTs = Date.now();
+        playSfx('pop', prev.settings);
+        const label =
+          targetStorage === 'fridge'
+            ? 'Refrigerator'
+            : targetStorage === 'basket'
+              ? 'Woven Basket'
+              : targetStorage === 'pantry'
+                ? 'Pantry Crate'
+                : 'Satchel';
+        pushToast(`Moved ${item.name} x${quantity} to ${label}`, 'emerald');
+
+        return {
+          ...prev,
+          inventory: {
+            ...prev.inventory,
+            ingredients: prev.inventory.ingredients.map((entry) => {
+              if (entry.id !== ingredientId) return entry;
+              const nextExpiresAt =
+                targetStorage === 'fridge'
+                  ? null
+                  : entry.requiresCold
+                    ? entry.expiresAt || nowTs + SPOIL_DURATION_MS
+                    : null;
+              return {
+                ...entry,
+                storage: targetStorage,
+                freshness: targetStorage === 'fridge' ? 100 : entry.freshness ?? 100,
+                expiresAt: nextExpiresAt,
+              };
+            }),
+          },
+        };
+      });
+    },
+    [pushToast]
+  );
+
+  const compostSpoiledFood = useCallback(() => {
+    setState((prev) => {
+      const spoiledList = prev.inventory.spoiled || [];
+      const freedCount = spoiledList.reduce((sum, item) => sum + (item.qty || 0), 0);
+      if (freedCount <= 0) return prev;
+      playSfx('sparkle', prev.settings);
+      pushToast(`Composted ${freedCount} spoiled items — freed ${freedCount} storage slots!`, 'emerald');
+      return {
+        ...prev,
+        inventory: {
+          ...prev.inventory,
+          spoiled: [],
+        },
+      };
+    });
+  }, [pushToast]);
+
   const restockIngredient = useCallback(
     (ingId) => {
       setState((prev) => {
@@ -2202,6 +2588,19 @@ export function GameProvider({ children }) {
           pushToast(`Need ${cost} Gold for a pantry crate!`, 'rose');
           return prev;
         }
+        const cat = INGREDIENT_CATALOG[ingId];
+        const reward = { type: 'ingredient', id: ingId, ...(cat || {}), qty: 3 };
+        if (!hasStorageSpaceForRewards(prev.inventory, prev.grid, [reward])) {
+          const cap = getStorageCapacity(prev.grid);
+          const usage = countStorageUsage(prev.inventory);
+          playSfx('error', prev.settings);
+          pushToast(
+            `Storage full (${usage.totalUsed}/${cap.total})! Place storage or compost spoiled food.`,
+            'rose'
+          );
+          return prev;
+        }
+        const nextInventory = addInventoryItems(prev.inventory, [reward], prev.grid);
         playSfx('pop', prev.settings);
         pushToast('Restocked +3 ingredients from Market Caravan!', 'emerald');
         return {
@@ -2210,12 +2609,7 @@ export function GameProvider({ children }) {
             ...prev.player,
             gold: prev.player.gold - cost,
           },
-          inventory: {
-            ...prev.inventory,
-            ingredients: prev.inventory.ingredients.map((i) =>
-              i.id === ingId ? { ...i, qty: i.qty + 3 } : i
-            ),
-          },
+          inventory: nextInventory,
         };
       });
     },
@@ -2322,6 +2716,14 @@ export function GameProvider({ children }) {
     [seating.activeSeats, state.stats, state.player.reputation, state.player.level]
   );
 
+  const storageInfo = useMemo(
+    () => ({
+      capacities: getStorageCapacity(state.grid),
+      usage: countStorageUsage(state.inventory),
+    }),
+    [state.grid, state.inventory]
+  );
+
   const value = {
     state,
     now,
@@ -2329,6 +2731,7 @@ export function GameProvider({ children }) {
     lastPlacedKey,
     seating,
     bonuses,
+    storageInfo,
     pushToast,
     placeTileObject,
     placeStashedItem,
@@ -2368,6 +2771,8 @@ export function GameProvider({ children }) {
     claimMailGift,
     claimMailAttachment,
     unlockRecipe,
+    moveIngredientStorage,
+    compostSpoiledFood,
     restockIngredient,
     setActiveMode,
     toggleWallCutaway,

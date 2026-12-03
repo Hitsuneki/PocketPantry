@@ -228,6 +228,12 @@ export function IsoObjectSprite({ type, facing = 'S', isCooking = false, isReady
       return <ChairSprite facing={facing} />;
     case 'counter':
       return <CounterSprite facing={facing} />;
+    case 'refrigerator':
+      return <RefrigeratorSprite facing={facing} />;
+    case 'woven_basket':
+      return <WovenBasketSprite />;
+    case 'pantry_crate':
+      return <PantryCrateSprite facing={facing} />;
     case 'oven':
       return <OvenSprite facing={facing} isCooking={isCooking} isReady={isReady} />;
     case 'coffee_machine':
@@ -345,6 +351,74 @@ function CounterSprite({ facing }) {
       {showFrontTop && (
         <circle cx="29" cy="54" r="2.2" fill="#FDE68A" stroke="#451A03" strokeWidth="1.2" />
       )}
+    </svg>
+  );
+}
+
+function RefrigeratorSprite({ facing }) {
+  const doorRight = facing === 'E' || facing === 'N';
+  return (
+    <svg width="88" height="96" viewBox="0 0 88 96" className="overflow-visible pointer-events-none">
+      <ellipse cx="44" cy="72" rx="26" ry="13" fill="#4A3525" fillOpacity="0.22" />
+      {/* Tall Chilled Cream-Mint Refrigerator Body */}
+      <polygon points="18,22 44,35 44,74 18,61" fill="#E0F2FE" stroke="#4A3525" strokeWidth="2.2" strokeLinejoin="round" />
+      <polygon points="44,35 70,22 70,61 44,74" fill="#BAE6FD" stroke="#4A3525" strokeWidth="2.2" strokeLinejoin="round" />
+      <polygon points="44,9 70,22 44,35 18,22" fill="#FFFBEB" stroke="#4A3525" strokeWidth="2.2" strokeLinejoin="round" />
+      {/* Freezer Seam & Door Handles */}
+      {doorRight ? (
+        <>
+          <line x1="44" y1="50" x2="70" y2="37" stroke="#4A3525" strokeWidth="1.8" />
+          <line x1="50" y1="35" x2="50" y2="42" stroke="#D99B52" strokeWidth="3" strokeLinecap="round" />
+          <line x1="50" y1="52" x2="50" y2="62" stroke="#D99B52" strokeWidth="3" strokeLinecap="round" />
+        </>
+      ) : (
+        <>
+          <line x1="18" y1="37" x2="44" y2="50" stroke="#4A3525" strokeWidth="1.8" />
+          <line x1="38" y1="35" x2="38" y2="42" stroke="#D99B52" strokeWidth="3" strokeLinecap="round" />
+          <line x1="38" y1="52" x2="38" y2="62" stroke="#D99B52" strokeWidth="3" strokeLinecap="round" />
+        </>
+      )}
+      {/* Snowflake Badge */}
+      <circle cx="44" cy="22" r="4.5" fill="#38BDF8" stroke="#4A3525" strokeWidth="1.4" />
+    </svg>
+  );
+}
+
+function WovenBasketSprite() {
+  return (
+    <svg width="88" height="84" viewBox="0 0 88 84" className="overflow-visible pointer-events-none">
+      <ellipse cx="44" cy="65" rx="23" ry="11.5" fill="#4A3525" fillOpacity="0.22" />
+      {/* Woven Basket Tub */}
+      <path d="M22 44 C22 64, 66 64, 66 44 Z" fill="#D99B52" stroke="#4A3525" strokeWidth="2.2" />
+      <ellipse cx="44" cy="44" rx="22" ry="10.5" fill="#FDE68A" stroke="#4A3525" strokeWidth="2.2" />
+      {/* Weave Lines */}
+      <path d="M26 51 Q44 59 62 51" fill="none" stroke="#92400E" strokeWidth="1.6" />
+      <path d="M29 56 Q44 63 59 56" fill="none" stroke="#92400E" strokeWidth="1.5" />
+      {/* Cozy Fresh Goods Peeking Out */}
+      <circle cx="37" cy="43" r="5" fill="#FB7185" stroke="#4A3525" strokeWidth="1.5" />
+      <circle cx="48" cy="41" r="5.5" fill="#8EA276" stroke="#4A3525" strokeWidth="1.5" />
+      <circle cx="43" cy="46" r="4.5" fill="#F59E0B" stroke="#4A3525" strokeWidth="1.5" />
+      {/* Arch Handle */}
+      <path d="M24 43 C24 22, 64 22, 64 43" fill="none" stroke="#92400E" strokeWidth="3.2" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+function PantryCrateSprite({ facing }) {
+  const labelRight = facing === 'E' || facing === 'N';
+  return (
+    <svg width="88" height="86" viewBox="0 0 88 86" className="overflow-visible pointer-events-none">
+      <ellipse cx="44" cy="66" rx="25" ry="12.5" fill="#4A3525" fillOpacity="0.22" />
+      {/* Wooden Dry Crate */}
+      <polygon points="18,38 44,51 44,71 18,58" fill="#D99B52" stroke="#4A3525" strokeWidth="2.2" strokeLinejoin="round" />
+      <polygon points="44,51 70,38 70,58 44,71" fill="#B45309" stroke="#4A3525" strokeWidth="2.2" strokeLinejoin="round" />
+      <polygon points="44,25 70,38 44,51 18,38" fill="#FDE68A" stroke="#4A3525" strokeWidth="2.2" strokeLinejoin="round" />
+      {/* Slat Braces */}
+      <line x1="18" y1="48" x2="44" y2="61" stroke="#78350F" strokeWidth="2" />
+      <line x1="44" y1="61" x2="70" y2="48" stroke="#78350F" strokeWidth="2" />
+      {/* Flour / Herb Jars on Top */}
+      <rect x={labelRight ? '46' : '32'} y="28" width="9" height="10" rx="3" fill="#FFFBEB" stroke="#4A3525" strokeWidth="1.6" />
+      <circle cx={labelRight ? '50.5' : '36.5'} cy="28" r="3" fill="#8EA276" stroke="#4A3525" strokeWidth="1.4" />
     </svg>
   );
 }
@@ -483,7 +557,8 @@ export function PetSprite({ petId }) {
 export function StaffSprite({ role, fur }) {
   const isMaid = role === 'Maid';
   const isWaiter = role === 'Waiter';
-  const tunicFill = isMaid ? '#4F6D4E' : isWaiter ? '#C86D51' : '#7C3AED';
+  const isChef = role === 'Chef';
+  const tunicFill = isMaid ? '#4F6D4E' : isWaiter ? '#C86D51' : isChef ? '#D99B52' : '#7C3AED';
   const headFill = fur || (isMaid ? '#FDE68A' : isWaiter ? '#D99B52' : '#D6D3D1');
 
   return (
@@ -524,7 +599,17 @@ export function StaffSprite({ role, fur }) {
           <path d="M44 43 C44 35, 56 35, 56 43 Z" fill="#FFFBEB" stroke="#4A3525" strokeWidth="1.5" />
         </g>
       )}
-      {!isMaid && !isWaiter && (
+      {isChef && (
+        <g>
+          {/* Tall Chef Toque */}
+          <path d="M23 18 C20 8, 44 8, 41 18 Z" fill="#FFFBEB" stroke="#4A3525" strokeWidth="1.8" />
+          <rect x="24" y="15" width="16" height="4" rx="1.5" fill="#FFFBEB" stroke="#4A3525" strokeWidth="1.4" />
+          {/* Wooden Spoon */}
+          <line x1="48" y1="36" x2="53" y2="54" stroke="#78350F" strokeWidth="2.4" strokeLinecap="round" />
+          <ellipse cx="48" cy="34" rx="4" ry="5" fill="#D99B52" stroke="#4A3525" strokeWidth="1.4" />
+        </g>
+      )}
+      {!isMaid && !isWaiter && !isChef && (
         <rect x="24" y="12" width="16" height="6" rx="2" fill="#D99B52" stroke="#4A3525" strokeWidth="1.8" />
       )}
     </svg>
@@ -583,7 +668,8 @@ export function CustomerCritterSprite({ critterId = 'squirrel', isSeated = false
 export function StaffPortrait({ member, size = 56 }) {
   const role = member?.role || 'Maid';
   const fur = member?.fur || '#FDE68A';
-  const badgeColor = role === 'Maid' ? '#4F6D4E' : role === 'Waiter' ? '#C86D51' : '#7C3AED';
+  const badgeColor =
+    role === 'Maid' ? '#4F6D4E' : role === 'Waiter' ? '#C86D51' : role === 'Chef' ? '#D99B52' : '#7C3AED';
   return (
     <svg width={size} height={size} viewBox="0 0 64 64" className="shrink-0">
       <circle cx="32" cy="32" r="29" fill="#F3EAD8" stroke="#4A3525" strokeWidth="3" />
@@ -598,6 +684,12 @@ export function StaffPortrait({ member, size = 56 }) {
       <path d="M29 35 Q32 38 35 35" fill="none" stroke="#4A3525" strokeWidth="1.8" strokeLinecap="round" />
       {role === 'Maid' && (
         <path d="M21 20 Q32 10 43 20 Z" fill="#FFFBEB" stroke="#4A3525" strokeWidth="2" />
+      )}
+      {role === 'Chef' && (
+        <g>
+          <path d="M21 20 C18 8, 46 8, 43 20 Z" fill="#FFFBEB" stroke="#4A3525" strokeWidth="2" />
+          <rect x="22" y="17" width="20" height="4" rx="1.5" fill="#FFFBEB" stroke="#4A3525" strokeWidth="1.6" />
+        </g>
       )}
       {role === 'Cashier' && (
         <rect x="23" y="13" width="18" height="7" rx="3" fill="#D99B52" stroke="#4A3525" strokeWidth="2" />

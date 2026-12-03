@@ -1,4 +1,5 @@
 import { toCafeRecipe, COOK_RECIPES } from './recipes';
+import { INGREDIENT_CATALOG, SPOIL_DURATION_MS } from './catalog';
 
 export const GRID_SIZE = 12;
 export const WALL_HEIGHT = 7;
@@ -110,6 +111,27 @@ export const PLACEABLE_CATALOG = {
     cost: 45,
     description: 'Cozy display counter for serving warm treats and greeting guests.',
   },
+  refrigerator: {
+    id: 'refrigerator',
+    name: 'Refrigerator',
+    category: 'furniture',
+    cost: 180,
+    description: 'Chilled storage for perishable ingredients. Capacity: 30 items.',
+  },
+  woven_basket: {
+    id: 'woven_basket',
+    name: 'Woven Basket',
+    category: 'furniture',
+    cost: 70,
+    description: 'Room-temperature storage for food. Capacity: 20 items.',
+  },
+  pantry_crate: {
+    id: 'pantry_crate',
+    name: 'Pantry Crate',
+    category: 'furniture',
+    cost: 90,
+    description: 'Dry storage for shelf-stable goods. Capacity: 25 items.',
+  },
   oven: {
     id: 'oven',
     name: 'Hearthstone Oven',
@@ -139,14 +161,15 @@ export const RECIPES = COOK_RECIPES.map(toCafeRecipe);
 
 export const INVENTORY_ITEMS = {
   ingredients: [
-    { id: 'honeyberry', name: 'Honeyberry', icon: '🫐', qty: 8, rarity: 'Common', category: 'Sweet' },
-    { id: 'golden_wheat', name: 'Golden Wheat', icon: '🌾', qty: 10, rarity: 'Common', category: 'Earthy' },
-    { id: 'butter_pat', name: 'Clover Butter', icon: '🧈', qty: 8, rarity: 'Common', category: 'Creamy' },
-    { id: 'roasted_beans', name: 'Acorn Coffee Beans', icon: '🫘', qty: 7, rarity: 'Common', category: 'Earthy' },
-    { id: 'oat_milk', name: 'Velvet Oat Milk', icon: '🥛', qty: 8, rarity: 'Common', category: 'Creamy' },
-    { id: 'cinnamon_sugar', name: 'Cinnamon Sugar', icon: '✨', qty: 7, rarity: 'Uncommon', category: 'Sweet' },
-    { id: 'starlight_mint', name: 'Starlight Mint', icon: '🌿', qty: 6, rarity: 'Uncommon', category: 'Herbal' },
+    { ...INGREDIENT_CATALOG.honeyberry, qty: 8, freshness: 100, expiresAt: Date.now() + SPOIL_DURATION_MS, storage: 'basket' },
+    { ...INGREDIENT_CATALOG.golden_wheat, qty: 10, freshness: 100, expiresAt: null, storage: 'pantry' },
+    { ...INGREDIENT_CATALOG.butter_pat, qty: 8, freshness: 100, expiresAt: Date.now() + SPOIL_DURATION_MS, storage: 'basket' },
+    { ...INGREDIENT_CATALOG.roasted_beans, qty: 7, freshness: 100, expiresAt: null, storage: 'pantry' },
+    { ...INGREDIENT_CATALOG.oat_milk, qty: 8, freshness: 100, expiresAt: null, storage: 'fridge' },
+    { ...INGREDIENT_CATALOG.cinnamon_sugar, qty: 7, freshness: 100, expiresAt: null, storage: 'pantry' },
+    { ...INGREDIENT_CATALOG.starlight_mint, qty: 6, freshness: 100, expiresAt: null, storage: 'satchel' },
   ],
+  spoiled: [],
   seeds: [
     { id: 'seed_honeyberry', name: 'Honeyberry Sprout', icon: '🌱', qty: 5, note: 'A sweet, hardy berry for the garden.', ingredientId: 'honeyberry', growSeconds: 30 },
     { id: 'seed_wheat', name: 'Golden Wheat Seed', icon: '🌾', qty: 6, note: 'Golden grain ready for a sunny plot.', ingredientId: 'golden_wheat', growSeconds: 25 },
@@ -343,12 +366,35 @@ export const INITIAL_STAFF_ROSTER = [
     tile: { row: 3, col: 6 },
     description: 'Carries generous trays across the dining floor for hefty Gold tips.',
   },
+  {
+    id: 'staff_sage',
+    code: 'PP-07',
+    name: 'Sage the Sous',
+    role: 'Chef',
+    species: 'Copper Fox',
+    fur: '#C86D51',
+    hired: false,
+    level: 1,
+    hireCost: 160,
+    upgradeBaseCost: 155,
+    status: 'Resting',
+    stamina: 100,
+    maxStamina: 100,
+    capacity: 3,
+    tasksCompleted: 0,
+    tipsEarned: 0,
+    tipsCap: 150,
+    cookBonusPct: 2,
+    tile: { row: 1, col: 5 },
+    description: 'Reduces cook time across every oven, brewer, and warmer.',
+  },
 ];
 
 export const INITIAL_STAFF_SLOTS = {
   maid: 'staff_pip',
   cashier: null,
   waiter: 'staff_finch',
+  chef: null,
   bonus: null,
   bonusUnlocked: false,
   bonusUnlockCost: 450,
@@ -802,10 +848,13 @@ export function createStarterGrid() {
     };
   };
 
-  // Kitchen line near top-left wall
+  // Kitchen line & storage units near top-left wall
+  place(1, 1, 'refrigerator', 'S');
   place(1, 2, 'oven', 'S', 1);
   place(1, 3, 'coffee_machine', 'S', 1);
   place(1, 4, 'microwave', 'S', 1);
+  place(1, 6, 'pantry_crate', 'S');
+  place(2, 1, 'woven_basket', 'S');
   place(2, 2, 'counter', 'S');
   place(2, 3, 'counter', 'S');
   place(2, 5, 'counter', 'W');

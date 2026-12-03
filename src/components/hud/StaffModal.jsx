@@ -18,6 +18,7 @@ const SHIFT_SLOTS = [
   { key: 'maid', label: 'Maid Pedestal', roleHint: 'Maid' },
   { key: 'cashier', label: 'Cashier Pedestal', roleHint: 'Cashier' },
   { key: 'waiter', label: 'Server / Waiter', roleHint: 'Waiter' },
+  { key: 'chef', label: 'Chef Station', roleHint: 'Chef' },
   { key: 'bonus', label: 'Bonus Shift', roleHint: 'Any Role' },
 ];
 
@@ -25,6 +26,7 @@ const ROLE_BADGE_COLORS = {
   Maid: 'bg-[#4F6D4E] text-white',
   Cashier: 'bg-[#7C3AED] text-white',
   Waiter: 'bg-[#C86D51] text-white',
+  Chef: 'bg-[#D99B52] text-[#4A3525]',
 };
 
 export default function StaffModal({ onClose }) {
@@ -45,7 +47,7 @@ export default function StaffModal({ onClose }) {
   const selectedMember = roster.find((m) => m.id === selectedId) || roster[0];
   if (!selectedMember) return null;
 
-  const assignedSlotKey = ['maid', 'cashier', 'waiter', 'bonus'].find(
+  const assignedSlotKey = ['maid', 'cashier', 'waiter', 'chef', 'bonus'].find(
     (k) => slots[k] === selectedMember.id
   );
   const upgradeCost = selectedMember.hired
@@ -75,7 +77,7 @@ export default function StaffModal({ onClose }) {
                 Staff Management Clipboard
               </h2>
               <p className="text-xs font-bold text-[#4A3525]/75">
-                Assign your Maid, Cashier & Waiter shifts for full café automation
+                Assign your Maid, Cashier, Waiter & Chef shifts for full café automation
               </p>
             </div>
           </div>
@@ -100,11 +102,11 @@ export default function StaffModal({ onClose }) {
                   Working Staff • Active Shifts
                 </h3>
                 <span className="rounded-full border border-[#4A3525]/30 bg-[#F3EAD8] px-2.5 py-0.5 text-[11px] font-extrabold text-[#4F6D4E]">
-                  {['maid', 'cashier', 'waiter', 'bonus'].filter((k) => slots[k]).length} On Shift
+                  {['maid', 'cashier', 'waiter', 'chef', 'bonus'].filter((k) => slots[k]).length} On Shift
                 </span>
               </div>
 
-              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-5">
                 {SHIFT_SLOTS.map((slot) => {
                   const isLockedBonus = slot.key === 'bonus' && !slots.bonusUnlocked;
                   const memberId = slots[slot.key];
@@ -197,7 +199,7 @@ export default function StaffModal({ onClose }) {
               <div className="cozy-scroll flex gap-2.5 overflow-x-auto pb-1">
                 {roster.map((member) => {
                   const selected = selectedMember.id === member.id;
-                  const onShift = ['maid', 'cashier', 'waiter', 'bonus'].some(
+                  const onShift = ['maid', 'cashier', 'waiter', 'chef', 'bonus'].some(
                     (k) => slots[k] === member.id
                   );
 
@@ -268,15 +270,31 @@ export default function StaffModal({ onClose }) {
                   <h3 className="mt-1 truncate font-display text-lg font-bold text-[#4A3525]">
                     {selectedMember.name}
                   </h3>
-                  <p className="text-[11px] font-bold text-[#4A3525]/75">
-                    {selectedMember.species} • Tier Lv.{selectedMember.level}
-                  </p>
+                  <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] font-bold text-[#4A3525]/75">
+                    <span>
+                      {selectedMember.species} • Lv.{selectedMember.level} / 30
+                    </span>
+                    {selectedMember.level >= 30 ? (
+                      <span className="rounded-full border border-[#4A3525] bg-[#D99B52] px-1.5 py-0.2 text-[9px] font-extrabold text-[#4A3525]">
+                        MAX LV. 30
+                      </span>
+                    ) : (
+                      <span className="rounded-full bg-[#F3EAD8] px-1.5 py-0.2 text-[9px] font-extrabold text-[#4F6D4E]">
+                        XP {selectedMember.staffXp || 0}/100
+                      </span>
+                    )}
+                  </div>
                 </div>
               </div>
 
               <p className="mt-2.5 text-xs leading-relaxed text-[#4A3525]/85">
                 {selectedMember.description}
               </p>
+              {selectedMember.role === 'Chef' && (
+                <div className="mt-2 rounded-xl border-2 border-[#D99B52] bg-[#FEF3C7] px-3 py-2 text-xs font-extrabold text-[#4A3525]">
+                  Cook Speed Bonus: -{(2 + (selectedMember.level - 1) * 0.5).toFixed(1)}%
+                </div>
+              )}
 
               {/* Tips / Incentives Bar */}
               <div className="mt-3 rounded-xl border-2 border-[#4A3525]/25 bg-[#F3EAD8] p-2.5">
@@ -320,6 +338,9 @@ export default function StaffModal({ onClose }) {
                       className="h-full rounded-full bg-[#4F6D4E]"
                       style={{ width: `${staminaPct}%` }}
                     />
+                  </div>
+                  <div className="mt-1 text-[9px] font-extrabold text-[#4F6D4E]">
+                    +{Math.max(0, (selectedMember.level - 1))}% Endurance
                   </div>
                 </div>
 
@@ -386,16 +407,16 @@ export default function StaffModal({ onClose }) {
                   <div className="grid grid-cols-2 gap-2">
                     <button
                       type="button"
-                      disabled={!canAfford}
+                      disabled={!canAfford || selectedMember.level >= 30}
                       onClick={() => upgradeStaffMember(selectedMember.id)}
                       className={`flex items-center justify-center gap-1 rounded-xl border-2 border-[#4A3525] px-2.5 py-2 text-xs font-extrabold transition ${
-                        canAfford
+                        canAfford && selectedMember.level < 30
                           ? 'cursor-pointer border-b-4 bg-[#D99B52] text-[#4A3525] hover:bg-amber-400'
                           : 'cursor-not-allowed bg-stone-200 text-stone-500'
                       }`}
                     >
                       <ArrowUpCircle className="h-3.5 w-3.5" />
-                      <span>Upgrade ({upgradeCost}G)</span>
+                      <span>{selectedMember.level >= 30 ? 'MAX LV. 30' : `Upgrade (${upgradeCost}G)`}</span>
                     </button>
 
                     <button
