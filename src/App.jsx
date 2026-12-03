@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Paintbrush } from 'lucide-react';
-import { GameProvider } from './context/GameContext';
+import { GameProvider, getLegacyGameState, migrateSavedState } from './context/GameContext';
 import { useGame } from './context/useGame';
 import ProfileCard from './components/hud/ProfileCard';
 import TopRightBar from './components/hud/TopRightBar';
@@ -130,8 +130,11 @@ export default function App() {
     try {
       await api.get('/auth/me.php');
       const response = await api.get('/state/load_game.php');
-      if (response.game) {
-        const starter = createInitialGameState();
+      if (response.game?.stateSnapshot) {
+        setInitialGameState(migrateSavedState(response.game.stateSnapshot));
+      } else if (response.game) {
+        const legacyState = getLegacyGameState();
+        const starter = legacyState || createInitialGameState();
         const tiles = starter.grid.map((row) => row.map((cell) => ({ ...cell })));
         for (const tile of response.game.tiles || []) {
           const row = Number(tile.row_index);
@@ -145,7 +148,7 @@ export default function App() {
             };
           }
         }
-        const stock = {};
+        const stock = { ...(starter.cafeStock || {}) };
         for (const entry of response.game.shelfStock || []) {
           const recipe = starter.recipes.find((item) => item.id === entry.recipe_id);
           if (recipe) stock[entry.recipe_id] = Number(entry.quantity) || 0;
@@ -222,11 +225,11 @@ export default function App() {
           player: {
             ...starter.player,
             name: response.game.profile.display_name || starter.player.name,
-            level: Number(response.game.profile.level) || 1,
-            xp: Number(response.game.profile.xp) || 0,
+            level: legacyState?.player.level ?? (Number(response.game.profile.level) || 1),
+            xp: legacyState?.player.xp ?? (Number(response.game.profile.xp) || 0),
             xpToNext: Number(response.game.profile.xp_to_next) || 100,
-            gold: Number(response.game.profile.gold) || 0,
-            reputation: Number(response.game.profile.reputation) || 0,
+            gold: legacyState?.player.gold ?? (Number(response.game.profile.gold) || 0),
+            reputation: legacyState?.player.reputation ?? (Number(response.game.profile.reputation) || 0),
           },
         });
       } else {

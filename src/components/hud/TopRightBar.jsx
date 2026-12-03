@@ -22,6 +22,7 @@ export default function TopRightBar({ onOpenMarket, onOpenStaff, onLogout }) {
     updateSettings,
     resetDemoState,
     pushToast,
+    saveGameState,
   } = useGame();
 
   const [openPanel, setOpenPanel] = useState(null); // 'mail' | 'settings' | null
@@ -276,7 +277,11 @@ export default function TopRightBar({ onOpenMarket, onOpenStaff, onLogout }) {
                     if (!confirmLogout) {
                       setConfirmLogout(true);
                     } else {
-                      api.post('/auth/logout.php')
+                      saveGameState()
+                        .catch((error) => {
+                          pushToast(error.message || 'Could not save game state before logout.', 'rose');
+                        })
+                        .then(() => api.post('/auth/logout.php'))
                         .then(() => {
                           setConfirmLogout(false);
                           setOpenPanel(null);

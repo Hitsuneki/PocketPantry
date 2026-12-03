@@ -9,6 +9,11 @@ try {
     $uid = (int)$_SESSION['user_id'];
     $pdo = db();
 
+    $snapshot = $pdo->prepare('SELECT state_json FROM player_game_saves WHERE user_id = :uid');
+    $snapshot->execute(['uid' => $uid]);
+    $snapshotJson = $snapshot->fetchColumn();
+    $stateSnapshot = is_string($snapshotJson) ? json_decode($snapshotJson, true, 512, JSON_THROW_ON_ERROR) : null;
+
     $profile = $pdo->prepare('SELECT cafe_name AS display_name, level, xp, 100 AS xp_to_next, gold, reputation, cleanliness, active_pet_id FROM player_profiles WHERE user_id = :uid');
     $profile->execute(['uid' => $uid]);
     $profileRow = $profile->fetch() ?: [];
@@ -48,6 +53,7 @@ try {
     jsonSuccess([
         'game' => [
             'profile' => $profileRow,
+            'stateSnapshot' => is_array($stateSnapshot) ? $stateSnapshot : null,
             'tiles' => $tileRows,
             'wallSwatch' => $wallSwatch,
             'appliances' => $applianceRows,

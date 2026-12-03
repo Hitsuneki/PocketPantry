@@ -111,7 +111,7 @@ function applyStaffXpAndLevel(member, addedXp) {
   };
 }
 
-function migrateSavedState(parsed) {
+export function migrateSavedState(parsed) {
   const initial = createInitialGameState();
   const savedInventory = parsed.inventory || {};
   const savedRecipes = parsed.recipes || [];
@@ -537,19 +537,23 @@ function applyProgression(player, addedGold, addedXp, addedRep) {
   };
 }
 
-function loadSavedState() {
-  if (typeof window === 'undefined') return createInitialGameState();
+export function getLegacyGameState() {
+  if (typeof window === 'undefined') return null;
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (!raw) return createInitialGameState();
+    if (!raw) return null;
     const parsed = JSON.parse(raw);
     if (!parsed || !Array.isArray(parsed.grid) || parsed.grid.length !== GRID_SIZE) {
-      return createInitialGameState();
+      return null;
     }
     return migrateSavedState(parsed);
   } catch {
-    return createInitialGameState();
+    return null;
   }
+}
+
+function loadSavedState() {
+  return getLegacyGameState() || createInitialGameState();
 }
 
 function getAssignedStaffIds(staffSlots) {
@@ -615,16 +619,35 @@ function countSatchelItems(inventory) {
   return sum(inventory.ingredients) + sum(inventory.seeds) + sum(inventory.runes);
 }
 
+function getPersistentGameState(state) {
+  return {
+    ...state,
+    customers: [],
+    floatingPopups: [],
+    lastCookResult: null,
+    lastApothecaryResult: null,
+  };
+}
+
 export function GameProvider({ children, initialState }) {
   const [state, setState] = useState(() => initialState || loadSavedState());
   const [now, setNow] = useState(() => Date.now());
   const [toast, setToast] = useState(null);
   const [lastPlacedKey, setLastPlacedKey] = useState(null);
   const lastMaidCleanAtRef = useRef(0);
+  const lastPersistedStateRef = useRef('');
 
   const pushToast = useCallback((message, tone = 'amber') => {
     setToast({ id: Date.now(), message, tone });
   }, []);
+
+  const saveGameState = useCallback((keepalive = false) => {
+    return api.post(
+      '/state/save_game.php',
+      { state: getPersistentGameState(state) },
+      { keepalive }
+    );
+  }, [state]);
 
   // Auto-dismiss toast
   useEffect(() => {
@@ -643,6 +666,35 @@ export function GameProvider({ children, initialState }) {
       // Ignore storage quota errors in restricted environments
     }
   }, [state]);
+
+  useEffect(() => {
+    const persistentState = getPersistentGameState(state);
+    const serializedState = JSON.stringify(persistentState);
+    if (serializedState === lastPersistedStateRef.current) return undefined;
+
+    const save = (keepalive = false) => {
+      saveGameState(keepalive)
+        .then(() => {
+          lastPersistedStateRef.current = serializedState;
+        })
+        .catch((error) => {
+          lastPersistedStateRef.current = '';
+          if (keepalive) {
+            console.error('Could not save game state before leaving:', error);
+          } else {
+            pushToast(error.message || 'Could not save game state.', 'rose');
+          }
+        });
+    };
+
+    const timer = setTimeout(() => save(), 500);
+    const onPageHide = () => save(true);
+    window.addEventListener('pagehide', onPageHide);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener('pagehide', onPageHide);
+    };
+  }, [pushToast, saveGameState, state]);
 
   // 1-second live tick for cooking countdowns & market restock display
   useEffect(() => {
@@ -2743,6 +2795,7 @@ export function GameProvider({ children, initialState }) {
     bonuses,
     storageInfo,
     pushToast,
+    saveGameState,
     placeTileObject,
     placeStashedItem,
     removeTileObject,
