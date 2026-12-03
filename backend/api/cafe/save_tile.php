@@ -5,6 +5,7 @@ require_once __DIR__ . '/../../middleware/auth_guard.php';
 require_once __DIR__ . '/../../config/database.php';
 require_once __DIR__ . '/../../helpers/response.php';
 require_once __DIR__ . '/../../helpers/validator.php';
+$gameCatalog = require __DIR__ . '/../../config/game_catalog.php';
 
 if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') jsonError('Method not allowed.', 405);
 $body = json_decode((string)file_get_contents('php://input'), true);
@@ -18,12 +19,9 @@ $swatch = cleanString($body['floorSwatch'] ?? '', 50);
 if ($row === null || $col === null || !in_array($action, ['place','move','rotate','remove','floor','wall'], true)) jsonError('Invalid tile action.', 400);
 if (!in_array($facing, ['N','S','E','W'], true)) jsonError('Invalid facing.', 400);
 
-$placeableObjects = [
-    'table', 'chair', 'counter', 'oven', 'coffee_machine', 'microwave',
-    'refrigerator', 'woven_basket', 'pantry_crate',
-];
-$floorSwatches = ['honey_oak', 'cream_checker', 'moss_flagstone', 'terracotta_tile', 'amethyst_mosaic'];
-$wallSwatches = ['parchment_wainscot', 'sage_cottage', 'berry_blossom', 'twilight_stucco'];
+$placeableObjects = $gameCatalog['placeable_objects'];
+$floorSwatches = $gameCatalog['floor_swatches'];
+$wallSwatches = $gameCatalog['wall_swatches'];
 $gridType = $action === 'wall' ? 'wall' : 'floor';
 if ($gridType === 'wall' && $row > 6) jsonError('Invalid wall tile coordinates.', 400);
 if (in_array($action, ['place', 'move'], true) && !in_array($object, $placeableObjects, true)) {

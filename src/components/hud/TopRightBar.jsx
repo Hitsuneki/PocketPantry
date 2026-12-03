@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import {
+  ArrowLeft,
   Briefcase,
   Gift,
   LogOut,
@@ -20,7 +21,7 @@ import { useBgm } from '../../context/useBgm';
 import { useGame } from '../../context/useGame';
 import { api } from '../../services/api';
 
-export default function TopRightBar({ onOpenMarket, onOpenStaff, onLogout }) {
+export default function TopRightBar({ onOpenMarket, onOpenStaff, onLogout, customizationMode = false }) {
   const {
     state,
     markMailRead,
@@ -29,6 +30,7 @@ export default function TopRightBar({ onOpenMarket, onOpenStaff, onLogout }) {
     resetDemoState,
     pushToast,
     saveGameState,
+    toggleCustomize,
   } = useGame();
   const {
     enabled: bgmEnabled,
@@ -59,39 +61,61 @@ export default function TopRightBar({ onOpenMarket, onOpenStaff, onLogout }) {
   const unreadCount = state.mail.filter((m) => !m.read || !m.giftClaimed).length;
   const tipsReady = (state.staffRoster || []).some((m) => m.tipsEarned > 0);
 
+  const exitCustomization = () => {
+    saveGameState()
+      .then(() => toggleCustomize(false))
+      .catch((error) => {
+        pushToast(error.message || 'Could not save your café layout.', 'rose');
+        toggleCustomize(false);
+      });
+  };
+
   return (
     <>
       <div className="pointer-events-auto flex items-center gap-2">
-        {/* Market Quick Trigger */}
-        <button
-          type="button"
-          onClick={() => {
-            setOpenPanel(null);
-            onOpenMarket?.();
-          }}
-          aria-label="Open Market"
-          className="flex h-12 cursor-pointer items-center gap-1.5 rounded-2xl border-2 border-b-4 border-[#4A3525] bg-[#FFFBEB] px-3 text-[#4A3525] shadow-md transition hover:-translate-y-0.5 hover:bg-[#FDE68A]"
-        >
-          <Store className="h-5 w-5 text-[#C86D51]" />
-          <span className="hidden font-display text-xs font-bold sm:inline">Market</span>
-        </button>
+        {!customizationMode && (
+          <>
+            <button
+              type="button"
+              onClick={() => {
+                setOpenPanel(null);
+                onOpenMarket?.();
+              }}
+              aria-label="Open Market"
+              className="flex h-12 cursor-pointer items-center gap-1.5 rounded-2xl border-2 border-b-4 border-[#4A3525] bg-[#FFFBEB] px-3 text-[#4A3525] shadow-md transition hover:-translate-y-0.5 hover:bg-[#FDE68A]"
+            >
+              <Store className="h-5 w-5 text-[#C86D51]" />
+              <span className="hidden font-display text-xs font-bold sm:inline">Market</span>
+            </button>
 
-        {/* Staff Management Quick Trigger */}
-        <button
-          type="button"
-          onClick={() => {
-            setOpenPanel(null);
-            onOpenStaff?.();
-          }}
-          aria-label="Open Staff Management"
-          className="relative flex h-12 cursor-pointer items-center gap-1.5 rounded-2xl border-2 border-b-4 border-[#4A3525] bg-[#FFFBEB] px-3 text-[#4A3525] shadow-md transition hover:-translate-y-0.5 hover:bg-[#FDE68A]"
-        >
-          <Briefcase className="h-5 w-5 text-[#4F6D4E]" />
-          <span className="hidden font-display text-xs font-bold sm:inline">Staff</span>
-          {tipsReady && (
-            <span className="absolute -right-1 -top-1 h-3 w-3 rounded-full border-2 border-[#4A3525] bg-[#D99B52]" />
-          )}
-        </button>
+            <button
+              type="button"
+              onClick={() => {
+                setOpenPanel(null);
+                onOpenStaff?.();
+              }}
+              aria-label="Open Staff Management"
+              className="relative flex h-12 cursor-pointer items-center gap-1.5 rounded-2xl border-2 border-b-4 border-[#4A3525] bg-[#FFFBEB] px-3 text-[#4A3525] shadow-md transition hover:-translate-y-0.5 hover:bg-[#FDE68A]"
+            >
+              <Briefcase className="h-5 w-5 text-[#4F6D4E]" />
+              <span className="hidden font-display text-xs font-bold sm:inline">Staff</span>
+              {tipsReady && (
+                <span className="absolute -right-1 -top-1 h-3 w-3 rounded-full border-2 border-[#4A3525] bg-[#D99B52]" />
+              )}
+            </button>
+          </>
+        )}
+
+        {customizationMode && (
+          <button
+            type="button"
+            onClick={exitCustomization}
+            className="flex h-12 cursor-pointer items-center gap-1 rounded-2xl border-2 border-b-4 border-[#4A3525] bg-[#4F6D4E] px-3 text-xs font-extrabold text-white shadow-md transition hover:bg-[#36513B]"
+          >
+            <ArrowLeft className="h-4 w-4" />
+            <span>Back to Café</span>
+          </button>
+        )}
 
         {/* Mail Button (positioned immediately to the left of Settings) */}
         <button

@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { ArrowUpCircle, Clock, Flame, Plus, Sparkles, X } from 'lucide-react';
 import { PLACEABLE_CATALOG, getApplianceUpgradeCost } from '../../data/seedData';
+import { CUSTOMIZATION_THEMES, THEMED_PLACEABLE_ITEMS } from '../../data/cafeCustomizationCatalog';
+import { getApplianceAssetUrl } from '../../data/cafeAssetManifest';
 import { useGame } from '../../context/useGame';
 
 function formatRemaining(ms) {
@@ -27,6 +29,17 @@ export default function ApplianceModal({ target, onClose }) {
   if (!cell || !cell.applianceState) return null;
 
   const catalog = PLACEABLE_CATALOG[cell.objectType];
+  const themedVariant = THEMED_PLACEABLE_ITEMS.find(
+    (item) => item.variant_id === cell.variant_id
+  );
+  const themeName = CUSTOMIZATION_THEMES.find(
+    (theme) => theme.id === cell.theme_id
+  )?.name;
+  const applianceAssetUrl = getApplianceAssetUrl(
+    cell.objectType,
+    cell.theme_id || 'cozy_cartoon',
+    cell.facing
+  );
   const { level, slots } = cell.applianceState;
   const upgradeCost = getApplianceUpgradeCost(level);
   const canAffordUpgrade = state.player.gold >= upgradeCost && level < 6;
@@ -44,13 +57,22 @@ export default function ApplianceModal({ target, onClose }) {
         {/* Header */}
         <div className="flex items-start justify-between border-b-2 border-amber-900/15 pb-3">
           <div className="flex items-center gap-3">
-            <div className="flex h-12 w-12 items-center justify-center rounded-2xl border-2 border-amber-900 bg-[#EA580C] text-white shadow-sm">
-              <Flame className="h-6 w-6" />
+            <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-2xl border-2 border-amber-900 bg-[#FEF3C7] shadow-sm">
+              {applianceAssetUrl ? (
+                <img
+                  src={applianceAssetUrl}
+                  alt=""
+                  draggable="false"
+                  className="h-full w-full object-contain"
+                />
+              ) : (
+                <Flame className="h-6 w-6 text-[#EA580C]" />
+              )}
             </div>
             <div>
               <div className="flex items-center gap-2">
                 <h2 className="font-display text-xl font-bold text-amber-950">
-                  {catalog?.name}
+                  {themedVariant?.name || catalog?.name}
                 </h2>
                 <span className="rounded-full border border-amber-900 bg-[#FDE68A] px-2 py-0.5 text-xs font-extrabold text-amber-950">
                   Lv.{level}
@@ -59,6 +81,9 @@ export default function ApplianceModal({ target, onClose }) {
               <p className="text-xs font-semibold text-amber-800">
                 {slots.length} Cooking Slots • Tile ({target.row + 1}, {target.col + 1})
               </p>
+              {themeName && (
+                <p className="text-[10px] font-bold text-emerald-800">{themeName} theme asset</p>
+              )}
             </div>
           </div>
 

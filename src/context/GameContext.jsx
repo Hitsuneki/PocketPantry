@@ -16,6 +16,7 @@ import {
 } from '../data/seedData';
 import { APOTHECARY_FORMULAS, WILD_RUNE } from '../data/apothecary';
 import { INGREDIENT_CATALOG, SPOIL_DURATION_MS, STORAGE_CONTAINERS } from '../data/catalog';
+import { FLOOR_SWATCHES, THEMED_PLACEABLE_ITEMS, WALL_SWATCHES } from '../data/cafeCustomizationCatalog';
 import { COOK_RECIPES, sortItemIds } from '../data/recipes';
 import { evaluateCafeSeating, isChairValid } from '../utils/seatingValidator';
 import { playSfx } from '../utils/soundFx';
@@ -41,6 +42,55 @@ function mergeSavedItems(defaultItems, savedItems = []) {
   }));
   const defaultIds = new Set(defaultItems.map((item) => item.id));
   return merged.concat(savedItems.filter((item) => !defaultIds.has(item.id)));
+}
+
+function migrateSelectedTool(savedTool, defaultTool) {
+  const tool = { ...defaultTool, ...(savedTool || {}) };
+  if (tool.tab === 'furniture') {
+    if (tool.itemId === 'eraser') {
+      return {
+        ...tool,
+        tab: 'counters_storage',
+        itemId: 'counter',
+        baseType: 'counter',
+        toolMode: 'stash',
+      };
+    }
+
+    const themedItem = THEMED_PLACEABLE_ITEMS.find(
+      (item) =>
+        item.theme_id === 'cozy_cartoon' &&
+        item.baseType === tool.itemId &&
+        ['table', 'chair'].includes(item.baseType)
+    );
+    if (themedItem) {
+      return {
+        ...tool,
+        tab: themedItem.category,
+        itemId: themedItem.id,
+        baseType: themedItem.baseType,
+        theme_id: themedItem.theme_id,
+        variant_id: themedItem.variant_id,
+      };
+    }
+    return { ...tool, tab: 'counters_storage', baseType: tool.itemId };
+  }
+
+  if (tool.tab === 'appliances' && APPLIANCE_TYPES.includes(tool.itemId)) {
+    const themedItem = THEMED_PLACEABLE_ITEMS.find(
+      (item) => item.theme_id === 'cozy_cartoon' && item.baseType === tool.itemId
+    );
+    return themedItem
+      ? {
+          ...tool,
+          itemId: themedItem.id,
+          baseType: themedItem.baseType,
+          theme_id: themedItem.theme_id,
+          variant_id: themedItem.variant_id,
+        }
+      : tool;
+  }
+  return tool;
 }
 
 const MAX_STAFF_LEVEL = 30;
@@ -154,6 +204,11 @@ export function migrateSavedState(parsed) {
   return {
     ...initial,
     ...parsed,
+    wallSegments:
+      parsed.wallSegments && typeof parsed.wallSegments === 'object'
+        ? parsed.wallSegments
+        : initial.wallSegments,
+    selectedTool: migrateSelectedTool(parsed.selectedTool, initial.selectedTool),
     inventory: {
       ...initial.inventory,
       ...savedInventory,
@@ -641,10 +696,10 @@ export function GameProvider({ children, initialState }) {
     setToast({ id: Date.now(), message, tone });
   }, []);
 
-  const saveGameState = useCallback((keepalive = false) => {
+  const saveGameState = useCallback((keepalive = false, gameState = state) => {
     return api.post(
       '/state/save_game.php',
-      { state: getPersistentGameState(state) },
+      { state: getPersistentGameState(gameState) },
       { keepalive }
     );
   }, [state]);
@@ -1134,7 +1189,7 @@ export function GameProvider({ children, initialState }) {
   // --- Core PHP-PDO-mappable Action Functions ---
 
   const placeTileObject = useCallback(
-    (row, col, objectType, facing = 'S') => {
+    (row, col, objectType, facing = 'S', customization = {}) => {
       if (row < 0 || row >= GRID_SIZE || col < 0 || col >= GRID_SIZE) return;
       const catalogItem = PLACEABLE_CATALOG[objectType];
       if (!catalogItem) return;
@@ -1159,6 +1214,8 @@ export function GameProvider({ children, initialState }) {
                     ...cell,
                     objectType,
                     facing,
+                    theme_id: customization.theme_id || null,
+                    variant_id: customization.variant_id || null,
                     applianceState: APPLIANCE_TYPES.includes(objectType)
                       ? createApplianceState(1)
                       : null,
@@ -1202,6 +1259,8 @@ export function GameProvider({ children, initialState }) {
           stashId: `st_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
           objectType: cell.objectType,
           facing: cell.facing,
+          theme_id: cell.theme_id || null,
+          variant_id: cell.variant_id || null,
           applianceState: cell.applianceState ? structuredClone(cell.applianceState) : null,
         };
 
@@ -1213,6 +1272,8 @@ export function GameProvider({ children, initialState }) {
                       ...c,
                       objectType: null,
                       facing: 'S',
+                      theme_id: null,
+                      variant_id: null,
                       applianceState: null,
                     }
                   : c
@@ -1282,6 +1343,8 @@ export function GameProvider({ children, initialState }) {
                       ...c,
                       objectType: entry.objectType,
                       facing: facing || entry.facing || 'S',
+                      theme_id: entry.theme_id || null,
+                      variant_id: entry.variant_id || null,
                       applianceState: entry.applianceState
                         ? structuredClone(entry.applianceState)
                         : null,
@@ -1304,6 +1367,40 @@ export function GameProvider({ children, initialState }) {
     },
     [pushToast]
   );
+
+  const moveTileObject = useCallback((fromRow, fromCol, toRow, toCol) => {
+    if (
+      fromRow === toRow && fromCol === toCol ||
+      fromRow < 0 || fromRow >= GRID_SIZE || fromCol < 0 || fromCol >= GRID_SIZE ||
+      toRow < 0 || toRow >= GRID_SIZE || toCol < 0 || toCol >= GRID_SIZE
+    ) return;
+
+    setState((prev) => {
+      const source = prev.grid?.[fromRow]?.[fromCol];
+      const destination = prev.grid?.[toRow]?.[toCol];
+      if (!source?.objectType || destination?.objectType) return prev;
+
+      const nextGrid = prev.grid.map((row, rowIndex) =>
+        row.map((cell, colIndex) => {
+          if (rowIndex === fromRow && colIndex === fromCol) {
+            return { ...cell, objectType: null, facing: 'S', theme_id: null, variant_id: null, applianceState: null };
+          }
+          if (rowIndex === toRow && colIndex === toCol) {
+            return {
+              ...cell,
+              objectType: source.objectType,
+              facing: source.facing,
+              theme_id: source.theme_id || null,
+              variant_id: source.variant_id || null,
+              applianceState: source.applianceState ? structuredClone(source.applianceState) : null,
+            };
+          }
+          return cell;
+        })
+      );
+      return { ...prev, grid: nextGrid };
+    });
+  }, []);
 
   const rotateObject = useCallback((row, col) => {
     setState((prev) => {
@@ -1342,19 +1439,70 @@ export function GameProvider({ children, initialState }) {
     });
   }, []);
 
-  const setWallSwatch = useCallback((swatchId) => {
-    playSfx('pop', state.settings);
-    setState({
-      ...state,
-      wallSwatch: swatchId,
-    });
-    api.post('/cafe/save_tile.php', {
-      action: 'wall',
-      row: 0,
-      col: 0,
-      floorSwatch: swatchId,
-    }).catch((error) => pushToast(error.message || 'Could not save wall customization.', 'rose'));
-  }, [pushToast, state]);
+  const restoreCafeLayout = useCallback((snapshot) => {
+    if (!snapshot?.grid) return;
+    setState((prev) => ({
+      ...prev,
+      grid: structuredClone(snapshot.grid),
+      wallSwatch: snapshot.wallSwatch || prev.wallSwatch,
+      wallSegments: structuredClone(snapshot.wallSegments || prev.wallSegments || {}),
+      stash: structuredClone(snapshot.stash || prev.stash),
+      player: { ...prev.player, gold: snapshot.gold ?? prev.player.gold },
+    }));
+  }, []);
+
+  const applyCafeTheme = useCallback((themeId) => {
+    const floor = FLOOR_SWATCHES.find((item) => item.theme_id === themeId);
+    const wall = WALL_SWATCHES.find(
+      (item) => item.theme_id === themeId && item.variant_id === 'full_wall'
+    );
+    if (!floor || !wall) return;
+
+    const wallSegments = Object.fromEntries(
+      ['left', 'right'].flatMap((side) =>
+        Array.from({ length: GRID_SIZE }, (_, index) => [`${side}-${index}`, wall.id])
+      )
+    );
+
+    setState((prev) => ({
+      ...prev,
+      grid: prev.grid.map((row) =>
+        row.map((cell) => {
+          if (!['table', 'chair', ...APPLIANCE_TYPES].includes(cell.objectType)) {
+            return { ...cell, floorSwatch: floor.id };
+          }
+          const variant = THEMED_PLACEABLE_ITEMS.find(
+            (item) => item.theme_id === themeId && item.baseType === cell.objectType
+          );
+          return {
+            ...cell,
+            floorSwatch: floor.id,
+            theme_id: variant?.theme_id || cell.theme_id || null,
+            variant_id: variant?.variant_id || cell.variant_id || null,
+          };
+        })
+      ),
+      wallSwatch: wall.id,
+      wallSegments,
+    }));
+  }, []);
+
+  const setWallSwatch = useCallback((swatchId, segmentKey = null) => {
+    setState((prev) => ({
+      ...prev,
+      ...(segmentKey
+        ? { wallSegments: { ...(prev.wallSegments || {}), [segmentKey]: swatchId } }
+        : { wallSwatch: swatchId }),
+    }));
+    if (!segmentKey) {
+      api.post('/cafe/save_tile.php', {
+        action: 'wall',
+        row: 0,
+        col: 0,
+        floorSwatch: swatchId,
+      }).catch((error) => pushToast(error.message || 'Could not save wall customization.', 'rose'));
+    }
+  }, [pushToast]);
 
   const upgradeAppliance = useCallback(
     (row, col) => {
@@ -2739,6 +2887,32 @@ export function GameProvider({ children, initialState }) {
     }));
   }, []);
 
+  const setDevGold = useCallback(async (gold) => {
+    if (!import.meta.env.DEV) {
+      throw new Error('Developer cheats are only available in development.');
+    }
+    if (!Number.isSafeInteger(gold) || gold < 0 || gold > 1_000_000_000) {
+      throw new Error('Gold must be a whole number between 0 and 1,000,000,000.');
+    }
+
+    const nextState = {
+      ...state,
+      player: { ...state.player, gold },
+    };
+    const persistentState = getPersistentGameState(nextState);
+    setState(nextState);
+
+    try {
+      await saveGameState(false, nextState);
+      lastPersistedStateRef.current = JSON.stringify(persistentState);
+      pushToast(`Gold set to ${gold.toLocaleString()}.`, 'amber');
+    } catch (error) {
+      lastPersistedStateRef.current = '';
+      pushToast(`Gold changed, but could not save: ${error.message}`, 'rose');
+      throw error;
+    }
+  }, [pushToast, saveGameState, state]);
+
   const resetDemoState = useCallback(() => {
     const fresh = createInitialGameState();
     setState(fresh);
@@ -2798,9 +2972,12 @@ export function GameProvider({ children, initialState }) {
     saveGameState,
     placeTileObject,
     placeStashedItem,
+    moveTileObject,
     removeTileObject,
     rotateObject,
     setFloorSwatch,
+    restoreCafeLayout,
+    applyCafeTheme,
     setWallSwatch,
     upgradeAppliance,
     startApplianceJob,
@@ -2843,6 +3020,7 @@ export function GameProvider({ children, initialState }) {
     setSelectedTool,
     rotateBrushFacing,
     updateSettings,
+    ...(import.meta.env.DEV ? { setDevGold } : {}),
     resetDemoState,
     getTaskProgress,
   };

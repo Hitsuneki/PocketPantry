@@ -4,48 +4,71 @@ export const TILE_W = 84;
 export const TILE_H = 42;
 export const WALL_UNIT_H = 21; // 7 units = 147px tall
 
-export function IsoFloorTile({ swatch, isHovered, isSelected, validChair, invalidChair, customizeMode }) {
+export function IsoFloorTile({
+  swatch,
+  assetKey = 'default',
+  isHovered,
+  isSelected,
+  validChair,
+  invalidChair,
+  customizeMode,
+}) {
   const light = swatch?.light || '#FDE68A';
   const mid = swatch?.mid || '#F59E0B';
   const dark = swatch?.dark || '#D97706';
   const grout = swatch?.grout || '#B45309';
+  const clipId = `floor-asset-${assetKey}`;
 
   return (
     <svg width={TILE_W} height={TILE_H + 8} viewBox="0 0 84 50" className="overflow-visible block">
-      {/* Tile Side Thickness */}
-      <polygon points="0,21 42,42 42,48 0,27" fill={dark} stroke="#78350F" strokeWidth="1" />
-      <polygon points="42,42 84,21 84,27 42,48" fill={grout} stroke="#78350F" strokeWidth="1" />
-
-      {/* Top 2:1 Diamond Face */}
-      <polygon
-        points="42,0 84,21 42,42 0,21"
-        fill={light}
-        stroke={isHovered ? '#F59E0B' : '#92400E'}
-        strokeWidth={isHovered ? '2' : '1'}
-      />
-
-      {/* Pattern Detail */}
-      {swatch?.pattern === 'plank' && (
-        <g stroke={mid} strokeWidth="1.2" opacity="0.65">
-          <line x1="21" y1="10.5" x2="63" y2="31.5" />
-          <line x1="10.5" y1="15.75" x2="52.5" y2="36.75" />
-          <line x1="31.5" y1="5.25" x2="73.5" y2="26.25" />
-        </g>
-      )}
-
-      {swatch?.pattern === 'checker' && (
-        <g>
-          <polygon points="42,0 63,10.5 42,21 21,10.5" fill={mid} opacity="0.85" />
-          <polygon points="42,21 63,31.5 42,42 21,31.5" fill={mid} opacity="0.85" />
-        </g>
-      )}
-
-      {swatch?.pattern === 'stone' && (
-        <g fill={mid} opacity="0.55" stroke={grout} strokeWidth="0.7">
-          <polygon points="42,4 58,12 42,20 26,12" />
-          <polygon points="22,15 38,23 22,31 6,23" />
-          <polygon points="62,15 76,22 62,29 48,22" />
-        </g>
+      {swatch?.assetUrl ? (
+        <>
+          <defs>
+            <clipPath id={clipId}>
+              <path d="M42 0 84 21 84 27 42 48 0 27 0 21Z" />
+            </clipPath>
+          </defs>
+          <image
+            href={swatch.assetUrl}
+            x="-3.5"
+            y="-11"
+            width="91"
+            height="70"
+            preserveAspectRatio="none"
+            clipPath={`url(#${clipId})`}
+          />
+        </>
+      ) : (
+        <>
+          <polygon points="0,21 42,42 42,48 0,27" fill={dark} stroke="#78350F" strokeWidth="1" />
+          <polygon points="42,42 84,21 84,27 42,48" fill={grout} stroke="#78350F" strokeWidth="1" />
+          <polygon
+            points="42,0 84,21 42,42 0,21"
+            fill={light}
+            stroke={isHovered ? '#F59E0B' : '#92400E'}
+            strokeWidth={isHovered ? '2' : '1'}
+          />
+          {swatch?.pattern === 'plank' && (
+            <g stroke={mid} strokeWidth="1.2" opacity="0.65">
+              <line x1="21" y1="10.5" x2="63" y2="31.5" />
+              <line x1="10.5" y1="15.75" x2="52.5" y2="36.75" />
+              <line x1="31.5" y1="5.25" x2="73.5" y2="26.25" />
+            </g>
+          )}
+          {swatch?.pattern === 'checker' && (
+            <g>
+              <polygon points="42,0 63,10.5 42,21 21,10.5" fill={mid} opacity="0.85" />
+              <polygon points="42,21 63,31.5 42,42 21,31.5" fill={mid} opacity="0.85" />
+            </g>
+          )}
+          {swatch?.pattern === 'stone' && (
+            <g fill={mid} opacity="0.55" stroke={grout} strokeWidth="0.7">
+              <polygon points="42,4 58,12 42,20 26,12" />
+              <polygon points="22,15 38,23 22,31 6,23" />
+              <polygon points="62,15 76,22 62,29 48,22" />
+            </g>
+          )}
+        </>
       )}
 
       {/* Valid / Invalid Chair Floor Ring */}
@@ -117,8 +140,10 @@ export function IsoWallSegment({ side, index, swatch }) {
       ? `0,${wainscotY + h} ${w},${wainscotY} ${w},${totalH} 0,${totalH + h}`
       : `0,${wainscotY} ${w},${wainscotY + h} ${w},${totalH + h} 0,${totalH}`;
 
-  const hasWindow = index === 3 || index === 8;
-  const hasGarland = index === 2 || index === 5 || index === 9;
+  const hasWindow = swatch?.variant_id === 'window' || (!swatch?.variant_id && (index === 3 || index === 8));
+  const hasDoor = swatch?.variant_id === 'door';
+  const hasPillar = swatch?.variant_id === 'pillar';
+  const hasGarland = !swatch?.variant_id && (index === 2 || index === 5 || index === 9);
 
   return (
     <svg width={w + 2} height={svgH} viewBox={`0 0 ${w} ${svgH}`} className="overflow-visible block">
@@ -180,6 +205,33 @@ export function IsoWallSegment({ side, index, swatch }) {
         </g>
       )}
 
+      {hasDoor && (
+        <g>
+          <polygon
+            points={side === 'left' ? '7,87 27,76 27,135 7,146' : '15,76 35,87 35,146 15,135'}
+            fill="#8B5E3C"
+            stroke={trimColor}
+            strokeWidth="2"
+          />
+          <circle cx={side === 'left' ? '23' : '19'} cy="116" r="2" fill={accentColor} />
+        </g>
+      )}
+
+      {hasPillar && (
+        <g>
+          <polygon
+            points={side === 'left' ? '4,0 13,5 13,151 4,156' : '29,5 38,0 38,156 29,151'}
+            fill={trimColor}
+            stroke={accentColor}
+            strokeWidth="1.2"
+          />
+          <polygon
+            points={side === 'left' ? '2,5 15,0 15,5 2,10' : '27,0 40,5 40,10 27,5'}
+            fill={accentColor}
+          />
+        </g>
+      )}
+
       {/* Hanging Bunting / Leaf Garland */}
       {hasGarland && (
         <g transform={side === 'left' ? 'skewY(-26.565) translate(4, 24)' : 'skewY(26.565) translate(4, 5)'}>
@@ -220,7 +272,24 @@ export function FacingBadgeArrow({ facing }) {
 /**
  * Isometric Cartoon Objects (Chairs, Tables, Counters, Appliances, Pets, Staff)
  */
-export function IsoObjectSprite({ type, facing = 'S', isCooking = false, isReady = false }) {
+export function IsoObjectSprite({
+  type,
+  facing = 'S',
+  isCooking = false,
+  isReady = false,
+  assetUrl,
+}) {
+  if (assetUrl) {
+    return (
+      <img
+        src={assetUrl}
+        alt=""
+        draggable="false"
+        className="pointer-events-none block h-[96px] w-[88px] object-contain"
+      />
+    );
+  }
+
   switch (type) {
     case 'table':
       return <TableSprite />;
@@ -234,6 +303,8 @@ export function IsoObjectSprite({ type, facing = 'S', isCooking = false, isReady
       return <WovenBasketSprite />;
     case 'pantry_crate':
       return <PantryCrateSprite facing={facing} />;
+    case 'decor':
+      return <DecorSprite />;
     case 'oven':
       return <OvenSprite facing={facing} isCooking={isCooking} isReady={isReady} />;
     case 'coffee_machine':
@@ -419,6 +490,19 @@ function PantryCrateSprite({ facing }) {
       {/* Flour / Herb Jars on Top */}
       <rect x={labelRight ? '46' : '32'} y="28" width="9" height="10" rx="3" fill="#FFFBEB" stroke="#4A3525" strokeWidth="1.6" />
       <circle cx={labelRight ? '50.5' : '36.5'} cy="28" r="3" fill="#8EA276" stroke="#4A3525" strokeWidth="1.4" />
+    </svg>
+  );
+}
+
+function DecorSprite() {
+  return (
+    <svg width="88" height="84" viewBox="0 0 88 84" className="overflow-visible pointer-events-none">
+      <ellipse cx="44" cy="67" rx="20" ry="9" fill="#4A3525" fillOpacity="0.2" />
+      <path d="M31 49 L57 49 L53 67 Q44 73 35 67 Z" fill="#C86D51" stroke="#4A3525" strokeWidth="2" />
+      <ellipse cx="44" cy="49" rx="13" ry="5" fill="#D99B52" stroke="#4A3525" strokeWidth="1.8" />
+      <path d="M44 50 C42 35 34 31 30 28 C29 39 34 46 44 50Z" fill="#8EA276" stroke="#4F6D4E" strokeWidth="1.7" />
+      <path d="M44 50 C45 35 54 30 59 28 C60 39 54 47 44 50Z" fill="#A3B77E" stroke="#4F6D4E" strokeWidth="1.7" />
+      <path d="M44 50 C39 37 41 28 44 23 C50 33 49 43 44 50Z" fill="#4F6D4E" stroke="#36513B" strokeWidth="1.7" />
     </svg>
   );
 }

@@ -1,93 +1,11 @@
 import { toCafeRecipe, COOK_RECIPES } from './recipes';
 import { INGREDIENT_CATALOG, SPOIL_DURATION_MS } from './catalog';
+export { FLOOR_SWATCHES, WALL_SWATCHES } from './cafeCustomizationCatalog';
 
 export const GRID_SIZE = 12;
 export const WALL_HEIGHT = 7;
 
 export const FACING_ORDER = ['N', 'E', 'S', 'W'];
-
-export const FLOOR_SWATCHES = [
-  {
-    id: 'honey_oak',
-    name: 'Honey Oak Planks',
-    light: '#FDE68A',
-    mid: '#F59E0B',
-    dark: '#D97706',
-    grout: '#B45309',
-    pattern: 'plank',
-  },
-  {
-    id: 'cream_checker',
-    name: 'Buttercream Checker',
-    light: '#FFFBEB',
-    mid: '#FEF3C7',
-    dark: '#FDE68A',
-    grout: '#D97706',
-    pattern: 'checker',
-  },
-  {
-    id: 'moss_flagstone',
-    name: 'Sage Moss Stone',
-    light: '#D1FAE5',
-    mid: '#A7F3D0',
-    dark: '#6EE7B7',
-    grout: '#059669',
-    pattern: 'stone',
-  },
-  {
-    id: 'terracotta_tile',
-    name: 'Hearth Terracotta',
-    light: '#FFEDD5',
-    mid: '#FDBA74',
-    dark: '#FB923C',
-    grout: '#C2410C',
-    pattern: 'checker',
-  },
-  {
-    id: 'amethyst_mosaic',
-    name: 'Twilight Mosaic',
-    light: '#EDE9FE',
-    mid: '#DDD6FE',
-    dark: '#C4B5FD',
-    grout: '#6D28D9',
-    pattern: 'stone',
-  },
-];
-
-export const WALL_SWATCHES = [
-  {
-    id: 'parchment_wainscot',
-    name: 'Storybook Parchment',
-    top: '#FEF3C7',
-    bottom: '#D97706',
-    trim: '#78350F',
-    accent: '#FDE68A',
-  },
-  {
-    id: 'sage_cottage',
-    name: 'Sage Cottage Plaster',
-    top: '#ECFDF5',
-    bottom: '#059669',
-    trim: '#064E3B',
-    accent: '#A7F3D0',
-  },
-  {
-    id: 'berry_blossom',
-    name: 'Berry Blossom Wall',
-    top: '#FFF1F2',
-    bottom: '#E11D48',
-    trim: '#881337',
-    accent: '#FECDD3',
-  },
-  {
-    id: 'twilight_stucco',
-    name: 'Twilight Stucco',
-    top: '#F5F3FF',
-    bottom: '#6D28D9',
-    trim: '#4C1D95',
-    accent: '#DDD6FE',
-  },
-];
 
 export const PLACEABLE_CATALOG = {
   table: {
@@ -131,6 +49,13 @@ export const PLACEABLE_CATALOG = {
     category: 'furniture',
     cost: 90,
     description: 'Dry storage for shelf-stable goods. Capacity: 25 items.',
+  },
+  decor: {
+    id: 'decor',
+    name: 'Potted Herb',
+    category: 'furniture',
+    cost: 30,
+    description: 'A leafy accent to make your café feel more welcoming.',
   },
   oven: {
     id: 'oven',
@@ -894,11 +819,15 @@ export function createInitialGameState() {
     },
     activeMode: 'Cafe',
     wallSwatch: 'parchment_wainscot',
+    wallSegments: {},
     wallCutaway: false,
     customizeOpen: false,
     selectedTool: {
-      tab: 'furniture',
-      itemId: 'chair',
+      tab: 'chairs',
+      itemId: 'chair_cozy_cartoon',
+      baseType: 'chair',
+      theme_id: 'cozy_cartoon',
+      variant_id: 'chair_cozy_cartoon',
       facing: 'S',
     },
     grid: createStarterGrid(),

@@ -1,383 +1,361 @@
+import { useState } from 'react';
 import {
   Archive,
   Armchair,
   Check,
-  Eraser,
   Flame,
   Grid,
   Layers,
+  Package,
   PawPrint,
-  RotateCw,
-  Users,
-  X,
+  Table2,
 } from 'lucide-react';
 import {
+  CUSTOMIZATION_THEMES,
   FLOOR_SWATCHES,
-  PLACEABLE_CATALOG,
+  THEMED_PLACEABLE_ITEMS,
   WALL_SWATCHES,
-} from '../../data/seedData';
+} from '../../data/cafeCustomizationCatalog';
+import { PLACEABLE_CATALOG } from '../../data/seedData';
+import { getApplianceAssetUrl, getFurnitureAssetUrl } from '../../data/cafeAssetManifest';
 import { useGame } from '../../context/useGame';
 
 const TABS = [
   { id: 'floors', label: 'Floors', icon: Grid },
   { id: 'walls', label: 'Walls', icon: Layers },
-  { id: 'furniture', label: 'Furniture', icon: Armchair },
+  { id: 'tables', label: 'Tables', icon: Table2 },
+  { id: 'chairs', label: 'Chairs', icon: Armchair },
+  { id: 'counters_storage', label: 'Counters & Storage', icon: Package },
   { id: 'appliances', label: 'Appliances', icon: Flame },
   { id: 'stash', label: 'Stash', icon: Archive },
-  { id: 'pets', label: 'Pets', icon: PawPrint },
-  { id: 'staff', label: 'Staff', icon: Users },
 ];
 
-export default function CustomizeDrawer({ onOpenStaffModal }) {
-  const {
-    state,
-    toggleCustomize,
-    setSelectedTool,
-    setWallSwatch,
-    rotateBrushFacing,
-    equipPet,
-  } = useGame();
+const COUNTER_STORAGE_IDS = ['counter', 'refrigerator', 'woven_basket', 'pantry_crate', 'decor'];
+
+function getThemeCount(tab, themeId, stashCount) {
+  if (tab === 'stash') return stashCount;
+  if (tab === 'floors') return FLOOR_SWATCHES.filter((item) => !themeId || item.theme_id === themeId).length;
+  if (tab === 'walls') return WALL_SWATCHES.filter((item) => !themeId || item.theme_id === themeId).length;
+  if (tab === 'tables' || tab === 'chairs') {
+    return THEMED_PLACEABLE_ITEMS.filter(
+      (item) => item.category === tab && (!themeId || item.theme_id === themeId)
+    ).length;
+  }
+  if (tab === 'appliances') {
+    return THEMED_PLACEABLE_ITEMS.filter(
+      (item) => item.category === tab && (!themeId || item.theme_id === themeId)
+    ).length;
+  }
+  return COUNTER_STORAGE_IDS.length;
+}
+
+export default function CustomizeDrawer() {
+  const { state, setSelectedTool, equipPet } = useGame();
+  const [themeFilter, setThemeFilter] = useState(() => state.selectedTool.activeThemeId || '');
+  const [applianceFilter, setApplianceFilter] = useState('');
 
   if (!state.customizeOpen) return null;
 
-  const { tab, itemId, stashId, facing } = state.selectedTool;
-  const furnitureItems = Object.values(PLACEABLE_CATALOG).filter(
-    (c) => c.category === 'furniture'
-  );
-  const applianceItems = Object.values(PLACEABLE_CATALOG).filter(
-    (c) => c.category === 'appliance'
-  );
+  const { tab, itemId, stashId } = state.selectedTool;
   const stashItems = state.stash || [];
+  const floorOptions = FLOOR_SWATCHES.filter(
+    (item) => !themeFilter || item.theme_id === themeFilter
+  );
+  const wallOptions = WALL_SWATCHES.filter(
+    (item) => !themeFilter || item.theme_id === themeFilter
+  );
+  const themedOptions = THEMED_PLACEABLE_ITEMS.filter(
+    (item) =>
+      item.category === tab &&
+      (!themeFilter || item.theme_id === themeFilter) &&
+      (tab !== 'appliances' || !applianceFilter || item.baseType === applianceFilter)
+  );
+  const counterStorageOptions = COUNTER_STORAGE_IDS.map((id) => ({
+    ...PLACEABLE_CATALOG[id],
+    baseType: id,
+    category: 'counters_storage',
+  }));
+  const selectedWallId = state.selectedTool.tab === 'walls'
+    ? state.selectedTool.itemId
+    : state.wallSwatch;
+
+  const selectItem = (item, itemTab) => {
+    setSelectedTool({
+      tab: itemTab,
+      itemId: item.id,
+      baseType: item.baseType || item.id,
+      theme_id: item.theme_id || null,
+      variant_id: item.variant_id || null,
+      toolMode: 'place',
+    });
+  };
+
+  const chooseTheme = (themeId) => {
+    setThemeFilter(themeId);
+    setSelectedTool({ activeThemeId: themeId || null });
+  };
+
+  const visibleOptions = tab === 'floors'
+    ? floorOptions
+    : tab === 'walls'
+      ? wallOptions
+      : tab === 'tables' || tab === 'chairs' || tab === 'appliances'
+        ? themedOptions
+        : tab === 'counters_storage'
+          ? counterStorageOptions
+          : [];
 
   return (
-    <aside className="pointer-events-auto fixed bottom-20 right-4 z-40 w-[400px] max-w-[calc(100vw-2rem)] rounded-3xl border-2 border-b-4 border-[#4A3525] bg-[#FFFBEB]/95 p-4 shadow-2xl backdrop-blur-sm">
-      <div className="flex items-center justify-between border-b-2 border-[#4A3525]/15 pb-2.5">
-        <div>
-          <h2 className="font-display text-lg font-bold text-[#4A3525]">Café Decorator</h2>
-          <p className="text-[11px] font-bold text-amber-800">
-            Click tiles to place or paint • Press{' '}
-            <kbd className="rounded border border-[#4A3525]/40 bg-[#F3EAD8] px-1">R</kbd> to rotate
+    <aside className="pointer-events-auto fixed bottom-3 left-1/2 z-40 w-[min(1120px,calc(100vw-1.5rem))] -translate-x-1/2 rounded-3xl border-2 border-b-4 border-[#4A3525] bg-[#FFFBEB]/97 p-2.5 shadow-2xl backdrop-blur-md sm:p-3">
+      <div className="flex items-center justify-between gap-2">
+        <div className="min-w-0">
+          <h2 className="font-display text-sm font-extrabold text-[#4A3525] sm:text-base">Café Customization</h2>
+          <p className="text-[10px] font-semibold text-[#4A3525]/75 sm:text-xs">
+            Pick a style, then click or drag over the room to paint and place.
           </p>
         </div>
-        <div className="flex items-center gap-1.5">
-          <button
-            type="button"
-            onClick={rotateBrushFacing}
-            title="Rotate Brush (R)"
-            className="flex cursor-pointer items-center gap-1 rounded-xl border-2 border-[#4A3525] bg-[#FDE68A] px-2 py-1 text-xs font-extrabold text-[#4A3525] hover:bg-[#D99B52]"
-          >
-            <RotateCw className="h-3.5 w-3.5" />
-            <span>{facing}</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => toggleCustomize(false)}
-            className="cursor-pointer rounded-xl border-2 border-[#4A3525] bg-[#F3EAD8] p-1 text-[#4A3525] hover:bg-[#FDE68A]"
-          >
-            <X className="h-4 w-4" />
-          </button>
+        <div className="hidden shrink-0 items-center gap-1.5 rounded-xl bg-[#F3EAD8] px-2 py-1 text-[10px] font-bold text-[#4A3525] sm:flex">
+          <span>8 themes</span>
+          <span>·</span>
+          <span>{FLOOR_SWATCHES.length} floors</span>
+          <span>·</span>
+          <span>{WALL_SWATCHES.length} walls</span>
         </div>
       </div>
 
-      {/* 7 Drawer Tabs */}
-      <div className="mt-3 grid grid-cols-4 gap-1 rounded-2xl border-2 border-[#4A3525]/25 bg-[#F3EAD8] p-1">
+      <div className="cozy-scroll mt-2 flex gap-1 overflow-x-auto pb-1">
         {TABS.map(({ id, label, icon: Icon }) => {
           const active = tab === id;
+          const count = getThemeCount(id, themeFilter, stashItems.length);
           return (
             <button
               key={id}
               type="button"
               onClick={() => {
                 if (id === 'floors') {
-                  setSelectedTool({ tab: id, itemId: FLOOR_SWATCHES[0].id });
-                } else if (id === 'furniture') {
-                  setSelectedTool({ tab: id, itemId: 'chair' });
-                } else if (id === 'appliances') {
-                  setSelectedTool({ tab: id, itemId: 'oven' });
+                  const first = floorOptions[0] || FLOOR_SWATCHES[0];
+                  selectItem(first, id);
+                } else if (id === 'walls') {
+                  const first = wallOptions[0] || WALL_SWATCHES[0];
+                  selectItem(first, id);
                 } else if (id === 'stash') {
-                  setSelectedTool({ tab: id, stashId: stashItems[0]?.stashId || null });
+                  setSelectedTool({ tab: id, stashId: stashItems[0]?.stashId || null, toolMode: 'place' });
                 } else {
-                  setSelectedTool({ tab: id });
+                  const options = THEMED_PLACEABLE_ITEMS.filter(
+                    (item) => item.category === id && (!themeFilter || item.theme_id === themeFilter)
+                  );
+                  if (id === 'counters_storage') {
+                    const first = counterStorageOptions[0];
+                    selectItem(first, id);
+                  } else {
+                    const first = options[0];
+                    if (first) selectItem(first, id);
+                    else setSelectedTool({ tab: id, itemId: null, toolMode: 'place' });
+                  }
                 }
               }}
-              className={`flex cursor-pointer items-center justify-center gap-1 rounded-xl px-1.5 py-1.5 text-[11px] font-extrabold transition ${
+              className={`flex shrink-0 cursor-pointer items-center gap-1 rounded-xl border-2 px-2 py-1.5 text-[10px] font-extrabold transition sm:px-2.5 sm:text-xs ${
                 active
-                  ? 'border-2 border-[#4A3525] bg-[#4F6D4E] text-white shadow-sm'
-                  : 'text-[#4A3525] hover:bg-[#FFFBEB]/70'
+                  ? 'border-[#4A3525] bg-[#4F6D4E] text-white shadow-sm'
+                  : 'border-transparent text-[#4A3525] hover:bg-[#F3EAD8]'
               }`}
             >
-              <Icon className="h-3.5 w-3.5 shrink-0" />
+              <Icon className="h-3.5 w-3.5" />
               <span>{label}</span>
+              <span className={`rounded-full px-1.5 py-0.5 text-[9px] ${active ? 'bg-white/20' : 'bg-[#F3EAD8]'}`}>
+                {count}
+              </span>
             </button>
           );
         })}
       </div>
 
-      {/* Tab Body */}
-      <div className="cozy-scroll mt-3 max-h-[250px] space-y-2.5 overflow-y-auto pr-1">
-        {tab === 'floors' &&
-          FLOOR_SWATCHES.map((swatch) => {
-            const active = itemId === swatch.id;
-            return (
-              <button
-                key={swatch.id}
-                type="button"
-                onClick={() => setSelectedTool({ tab: 'floors', itemId: swatch.id })}
-                className={`flex w-full cursor-pointer items-center justify-between rounded-2xl border-2 p-2.5 text-left transition ${
-                  active
-                    ? 'border-[#4A3525] bg-[#FDE68A]'
-                    : 'border-[#4A3525]/35 bg-[#F3EAD8]/70 hover:bg-[#F3EAD8]'
-                }`}
-              >
-                <div className="flex items-center gap-2.5">
-                  <div
-                    className="h-8 w-8 rounded-xl border-2 border-[#4A3525]"
-                    style={{
-                      background: `linear-gradient(135deg, ${swatch.light} 50%, ${swatch.mid} 50%)`,
-                    }}
-                  />
-                  <div>
-                    <div className="font-display text-sm font-bold text-[#4A3525]">
-                      {swatch.name}
-                    </div>
-                    <div className="text-[11px] font-semibold text-amber-800">
-                      Click any floor tile to paint
-                    </div>
-                  </div>
-                </div>
-                {active && <Check className="h-4 w-4 text-emerald-700" />}
-              </button>
-            );
-          })}
+      <div className="cozy-scroll flex gap-1.5 overflow-x-auto pb-1">
+        <button
+          type="button"
+          onClick={() => chooseTheme('')}
+          className={`shrink-0 rounded-lg border px-2 py-1 text-[10px] font-extrabold ${
+            !themeFilter ? 'border-[#4A3525] bg-[#D99B52] text-[#4A3525]' : 'border-[#4A3525]/25 bg-[#F3EAD8] text-[#4A3525]'
+          }`}
+        >
+          All Themes
+        </button>
+        {CUSTOMIZATION_THEMES.map((theme) => (
+          <button
+            key={theme.id}
+            type="button"
+            onClick={() => chooseTheme(theme.id)}
+            className={`shrink-0 rounded-lg border px-2 py-1 text-[10px] font-extrabold ${
+              themeFilter === theme.id
+                ? 'border-[#4A3525] bg-[#8EA276] text-white'
+                : 'border-[#4A3525]/25 bg-[#F3EAD8] text-[#4A3525]'
+            }`}
+          >
+            {theme.name}
+            <span className="ml-1 rounded-full bg-white/50 px-1">{getThemeCount(tab, theme.id, stashItems.length)}</span>
+          </button>
+        ))}
+      </div>
 
-        {tab === 'walls' &&
-          WALL_SWATCHES.map((swatch) => {
-            const active = state.wallSwatch === swatch.id;
-            return (
-              <button
-                key={swatch.id}
-                type="button"
-                onClick={() => setWallSwatch(swatch.id)}
-                className={`flex w-full cursor-pointer items-center justify-between rounded-2xl border-2 p-2.5 text-left transition ${
-                  active
-                    ? 'border-[#4A3525] bg-[#FDE68A]'
-                    : 'border-[#4A3525]/35 bg-[#F3EAD8]/70 hover:bg-[#F3EAD8]'
-                }`}
-              >
-                <div className="flex items-center gap-2.5">
-                  <div
-                    className="h-8 w-8 rounded-xl border-2 border-[#4A3525]"
-                    style={{
-                      background: `linear-gradient(180deg, ${swatch.top} 55%, ${swatch.bottom} 55%)`,
-                    }}
-                  />
-                  <div className="font-display text-sm font-bold text-[#4A3525]">
-                    {swatch.name}
-                  </div>
-                </div>
-                {active && (
-                  <span className="rounded-lg bg-[#4F6D4E] px-2 py-0.5 text-[10px] font-extrabold text-white">
-                    Active
-                  </span>
-                )}
-              </button>
-            );
-          })}
+      {tab === 'appliances' && (
+        <div className="mt-1 flex gap-1 overflow-x-auto">
+          {[
+            { id: '', label: 'All Appliances' },
+            { id: 'oven', label: 'Ovens' },
+            { id: 'coffee_machine', label: 'Coffee Machines' },
+            { id: 'microwave', label: 'Microwaves' },
+          ].map((filter) => (
+            <button
+              key={filter.id || 'all'}
+              type="button"
+              onClick={() => setApplianceFilter(filter.id)}
+              className={`shrink-0 rounded-lg px-2 py-1 text-[10px] font-bold ${
+                applianceFilter === filter.id ? 'bg-[#FDE68A] text-[#4A3525]' : 'bg-[#F3EAD8] text-[#4A3525]/75'
+              }`}
+            >
+              {filter.label}
+            </button>
+          ))}
+        </div>
+      )}
 
-        {(tab === 'furniture' || tab === 'appliances') && (
+      <div className="cozy-scroll mt-1.5 flex max-h-[20vh] min-h-12 gap-1.5 overflow-x-auto overflow-y-hidden pb-0.5">
+        {tab === 'stash' ? (
           <>
-            {(tab === 'furniture' ? furnitureItems : applianceItems).map((item) => {
-              const active = itemId === item.id;
+            {stashItems.length === 0 ? (
+              <div className="flex min-w-48 items-center rounded-xl border border-dashed border-[#4A3525]/30 bg-[#F3EAD8]/70 px-3 text-xs font-semibold text-[#4A3525]/70">
+                Stash is empty. Use Stash mode on an item to store it.
+              </div>
+            ) : stashItems.map((entry) => {
+              const active = stashId === entry.stashId;
               return (
                 <button
-                  key={item.id}
+                  key={entry.stashId}
                   type="button"
-                  onClick={() => setSelectedTool({ tab, itemId: item.id })}
-                  className={`flex w-full cursor-pointer items-center justify-between gap-2 rounded-2xl border-2 p-2.5 text-left transition ${
-                    active
-                      ? 'border-[#4A3525] bg-[#FDE68A]'
-                      : 'border-[#4A3525]/35 bg-[#F3EAD8]/70 hover:bg-[#F3EAD8]'
+                  onClick={() => setSelectedTool({
+                    tab: 'stash',
+                    stashId: entry.stashId,
+                    facing: entry.facing || 'S',
+                    toolMode: 'place',
+                  })}
+                  className={`min-w-40 rounded-xl border-2 px-3 py-2 text-left ${
+                    active ? 'border-[#4A3525] bg-[#FDE68A]' : 'border-[#4A3525]/25 bg-[#F3EAD8]'
                   }`}
                 >
-                  <div>
-                    <div className="font-display text-sm font-bold text-[#4A3525]">
-                      {item.name}
-                    </div>
-                    <p className="text-[11px] text-[#4A3525]/80">{item.description}</p>
-                  </div>
-                  <span className="shrink-0 rounded-xl border border-[#4A3525] bg-[#FFFBEB] px-2 py-1 text-xs font-extrabold text-[#4A3525]">
-                    {item.cost}G
+                  <span className="block truncate text-xs font-extrabold text-[#4A3525]">
+                    {PLACEABLE_CATALOG[entry.objectType]?.name || entry.objectType}
+                  </span>
+                  {entry.applianceState && (
+                    <span className="text-[10px] font-semibold text-[#4A3525]/75">
+                      Lv.{entry.applianceState.level} · {entry.applianceState.slots.length} slots
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+            <div className="mx-1 w-px shrink-0 bg-[#4A3525]/20" />
+            {(state.pets || []).map((pet) => {
+              const isEquipped = state.equippedPetId === pet.id;
+              return (
+                <button
+                  key={pet.id}
+                  type="button"
+                  disabled={isEquipped}
+                  onClick={() => equipPet(pet.id)}
+                  className={`flex min-w-40 items-center gap-2 rounded-xl border-2 px-3 py-2 text-left ${
+                    isEquipped ? 'border-[#4F6D4E] bg-emerald-100' : 'border-[#4A3525]/25 bg-[#F3EAD8]'
+                  }`}
+                >
+                  <PawPrint className="h-4 w-4 shrink-0 text-[#4F6D4E]" />
+                  <span className="min-w-0">
+                    <span className="block truncate text-xs font-extrabold text-[#4A3525]">{pet.name}</span>
+                    <span className="block truncate text-[10px] text-[#4A3525]/70">
+                      {isEquipped ? 'Equipped' : pet.unlocked ? 'Equip pet' : `Adopt · ${pet.cost}G`}
+                    </span>
                   </span>
                 </button>
               );
             })}
-
-            <button
-              type="button"
-              onClick={() => setSelectedTool({ tab, itemId: 'eraser' })}
-              className={`flex w-full cursor-pointer items-center justify-between rounded-2xl border-2 p-2.5 text-left transition ${
-                itemId === 'eraser'
-                  ? 'border-rose-900 bg-rose-100'
-                  : 'border-[#4A3525]/35 bg-[#FFFBEB] hover:bg-rose-50'
-              }`}
-            >
-              <div className="flex items-center gap-2">
-                <Eraser className="h-4 w-4 text-[#F43F5E]" />
-                <div>
-                  <div className="font-display text-sm font-bold text-[#4A3525]">
-                    Move Item to Stash
-                  </div>
-                  <p className="text-[11px] text-[#4A3525]/80">
-                    Stores placed furniture & upgraded appliances safely in Stash
-                  </p>
-                </div>
-              </div>
-            </button>
           </>
-        )}
-
-        {tab === 'stash' && (
-          <>
-            {stashItems.length === 0 ? (
-              <div className="rounded-2xl border-2 border-dashed border-[#4A3525]/30 bg-[#F3EAD8]/60 p-5 text-center">
-                <Archive className="mx-auto h-6 w-6 text-[#4A3525]/60" />
-                <p className="mt-1 font-display text-sm font-bold text-[#4A3525]">
-                  Your Stash is empty
-                </p>
-                <p className="mt-0.5 text-[11px] text-[#4A3525]/75">
-                  Use &quot;Move Item to Stash&quot; in Furniture or Appliances to store items while keeping their upgrades.
-                </p>
-              </div>
-            ) : (
-              stashItems.map((entry) => {
-                const catalog = PLACEABLE_CATALOG[entry.objectType];
-                const active = stashId === entry.stashId;
-                const appState = entry.applianceState;
-                return (
-                  <button
-                    key={entry.stashId}
-                    type="button"
-                    onClick={() =>
-                      setSelectedTool({
-                        tab: 'stash',
-                        stashId: entry.stashId,
-                        facing: entry.facing || 'S',
-                      })
-                    }
-                    className={`flex w-full cursor-pointer items-center justify-between gap-2 rounded-2xl border-2 p-2.5 text-left transition ${
-                      active
-                        ? 'border-[#4A3525] bg-[#FDE68A]'
-                        : 'border-[#4A3525]/35 bg-[#F3EAD8]/75 hover:bg-[#F3EAD8]'
-                    }`}
-                  >
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <span className="font-display text-sm font-bold text-[#4A3525]">
-                          {catalog?.name || entry.objectType}
-                        </span>
-                        {appState && (
-                          <span className="rounded-full border border-[#4A3525] bg-[#8EA276] px-2 py-0.5 text-[10px] font-extrabold text-white">
-                            Lv.{appState.level} · {appState.slots.length} Slots
-                          </span>
-                        )}
-                      </div>
-                      <p className="text-[11px] text-[#4A3525]/80">
-                        Click an empty floor tile to place for free
-                      </p>
-                    </div>
-                    {active && (
-                      <span className="rounded-lg bg-[#4F6D4E] px-2 py-0.5 text-[10px] font-extrabold text-white">
-                        Selected
-                      </span>
-                    )}
-                  </button>
-                );
-              })
-            )}
-          </>
-        )}
-
-        {tab === 'pets' &&
-          state.pets.map((pet) => {
-            const isEquipped = state.equippedPetId === pet.id;
+        ) : visibleOptions.length ? (
+          visibleOptions.map((item) => {
+            const active = itemId === item.id || (tab === 'walls' && selectedWallId === item.id);
+            const cost = item.cost ?? PLACEABLE_CATALOG[item.baseType || item.id]?.cost;
             return (
-              <div
-                key={pet.id}
-                className={`flex items-center justify-between gap-2 rounded-2xl border-2 p-3 ${
-                  isEquipped
-                    ? 'border-emerald-700 bg-emerald-50'
-                    : 'border-[#4A3525]/35 bg-[#F3EAD8]/75'
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => selectItem(item, tab)}
+                className={`flex min-w-40 items-center gap-2 rounded-xl border-2 px-2.5 py-2 text-left transition sm:min-w-48 ${
+                  active ? 'border-[#4A3525] bg-[#FDE68A]' : 'border-[#4A3525]/25 bg-[#F3EAD8]/80 hover:bg-[#F3EAD8]'
                 }`}
               >
-                <div>
-                  <div className="flex items-center gap-2">
-                    <span className="font-display text-sm font-bold text-[#4A3525]">
-                      {pet.name}
-                    </span>
-                    <span className="rounded-full bg-[#FDE68A] px-2 py-0.5 text-[10px] font-extrabold text-[#4A3525]">
-                      {pet.bonusLabel}
-                    </span>
-                  </div>
-                  <p className="mt-0.5 text-[11px] text-[#4A3525]/85">{pet.bio}</p>
-                </div>
-
-                <button
-                  type="button"
-                  disabled={isEquipped}
-                  onClick={() => equipPet(pet.id)}
-                  className={`shrink-0 rounded-xl border-2 px-3 py-1.5 text-xs font-extrabold transition ${
-                    isEquipped
-                      ? 'cursor-default border-emerald-700/30 bg-emerald-200 text-emerald-950'
-                      : 'cursor-pointer border-b-4 border-[#4A3525] bg-[#4F6D4E] text-white hover:bg-emerald-700'
-                  }`}
-                >
-                  {isEquipped ? 'Active' : pet.unlocked ? 'Equip' : `Adopt (${pet.cost}G)`}
-                </button>
-              </div>
-            );
-          })}
-
-        {tab === 'staff' && (
-          <div className="space-y-2.5">
-            <div className="rounded-2xl border-2 border-[#4A3525]/30 bg-[#F3EAD8] p-3">
-              <div className="font-display text-sm font-bold text-[#4A3525]">
-                Shift Board & Roster
-              </div>
-              <p className="mt-0.5 text-[11px] text-[#4A3525]/80">
-                Assign your Maid, Cashier, Waiter, and Chef on the dedicated Staff Management Clipboard.
-              </p>
-              {onOpenStaffModal && (
-                <button
-                  type="button"
-                  onClick={onOpenStaffModal}
-                  className="mt-2.5 w-full cursor-pointer rounded-xl border-2 border-b-4 border-[#4A3525] bg-[#D99B52] px-3 py-2 text-xs font-extrabold text-[#4A3525] hover:bg-amber-400"
-                >
-                  Open Staff Management Board
-                </button>
-              )}
-            </div>
-
-            {(state.staffRoster || []).map((member) => (
-              <div
-                key={member.id}
-                className="flex items-center justify-between rounded-2xl border-2 border-[#4A3525]/30 bg-[#FFFBEB] px-3 py-2"
-              >
-                <div>
-                  <span className="font-display text-xs font-bold text-[#4A3525]">
-                    {member.name}
+                {(tab === 'floors' || tab === 'walls') && (
+                  item.assetUrl ? (
+                    <img
+                      src={item.assetUrl}
+                      alt=""
+                      draggable="false"
+                      className={`shrink-0 rounded-lg border border-[#4A3525]/50 ${
+                        tab === 'floors' ? 'h-9 w-12 object-fill' : 'h-11 w-7 object-fill'
+                      }`}
+                    />
+                  ) : (
+                    <span
+                      className="h-8 w-8 shrink-0 rounded-lg border border-[#4A3525]/50"
+                      style={{
+                        background: tab === 'floors'
+                          ? `linear-gradient(135deg, ${item.light}, ${item.mid})`
+                          : `linear-gradient(180deg, ${item.top} 55%, ${item.bottom} 55%)`,
+                      }}
+                    />
+                  )
+                )}
+                {tab === 'appliances' && item.baseType !== 'microwave' && (
+                  <img
+                    src={getApplianceAssetUrl(item.baseType, item.theme_id, 'S')}
+                    alt=""
+                    draggable="false"
+                    className="h-11 w-10 shrink-0 object-contain"
+                  />
+                )}
+                {tab === 'tables' && (
+                  <img
+                    src={getFurnitureAssetUrl(item.baseType, item.theme_id, 'S')}
+                    alt=""
+                    draggable="false"
+                    className="h-11 w-11 shrink-0 object-contain"
+                  />
+                )}
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-[11px] font-extrabold text-[#4A3525] sm:text-xs">
+                    {item.name}
                   </span>
-                  <span className="ml-2 rounded-md bg-[#F3EAD8] px-1.5 py-0.5 text-[10px] font-bold text-[#4A3525]">
-                    {member.role} • {member.hired ? member.status : 'Unhired'}
+                  <span className="block truncate text-[9px] font-semibold text-[#4A3525]/65">
+                    {item.variant_id || item.description || item.theme_id || 'Functional décor'}
                   </span>
-                </div>
-                <span className="text-[11px] font-extrabold text-[#4F6D4E]">
-                  Lv.{member.level}
                 </span>
-              </div>
-            ))}
+                {active && <Check className="h-4 w-4 shrink-0 text-[#4F6D4E]" />}
+                {cost > 0 && (
+                  <span className="shrink-0 rounded-md bg-[#FFFBEB] px-1.5 py-1 text-[10px] font-extrabold text-[#4A3525]">
+                    {cost}G
+                  </span>
+                )}
+              </button>
+            );
+          })
+        ) : (
+          <div className="flex min-w-48 items-center rounded-xl border border-dashed border-[#4A3525]/30 bg-[#F3EAD8]/70 px-3 text-xs font-semibold text-[#4A3525]/70">
+            No items in this theme filter.
           </div>
         )}
       </div>
+
+      {tab === 'walls' && (
+        <p className="mt-1 text-[9px] font-semibold text-[#4A3525]/65">
+          Drag across a wall segment to apply the selected wall variant.
+        </p>
+      )}
     </aside>
   );
 }

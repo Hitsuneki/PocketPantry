@@ -17,12 +17,14 @@ import MarketModal from './components/hud/MarketModal';
 import AuthScreen from './components/auth/AuthScreen';
 import { api } from './services/api';
 import { createInitialGameState } from './data/seedData';
+import DevCheatPanel from './components/dev/DevCheatPanel';
 
 function MasterGameShell({ onLogout }) {
   const { state, toast, toggleCustomize } = useGame();
   const [utilityModal, setUtilityModal] = useState(null); // 'market' | 'staff' | null
 
   const isCafeMode = state.activeMode === 'Cafe';
+  const isCustomizing = isCafeMode && state.customizeOpen;
 
   return (
     <div className="relative h-screen w-screen overflow-hidden bg-[#FEF3C7] text-[#4A3525]">
@@ -36,37 +38,48 @@ function MasterGameShell({ onLogout }) {
 
       {/* Persistent Master HUD Shell */}
       <div className="pointer-events-none fixed inset-0 z-30">
-        {/* Top-Left: Profile Card */}
-        <div className="absolute left-4 top-4">
-          <ProfileCard />
-        </div>
+        {import.meta.env.DEV && <DevCheatPanel />}
 
-        {/* Top-Right: Market, Staff, Mail, Settings */}
+        {/* Top-Left: Profile Card */}
+        {!isCustomizing && (
+          <div className="absolute left-4 top-4">
+            <ProfileCard />
+          </div>
+        )}
+
+        {/* Top-Right: Mail and Settings remain available while customizing */}
         <div className="absolute right-4 top-4">
           <TopRightBar
             onOpenMarket={() => setUtilityModal('market')}
             onOpenStaff={() => setUtilityModal('staff')}
             onLogout={onLogout}
+            customizationMode={isCustomizing}
           />
         </div>
 
         {/* Middle-Left: Tasks Drawer */}
-        <div className="absolute left-4 top-1/2 -translate-y-1/2">
-          <TasksDrawer />
-        </div>
+        {!isCustomizing && (
+          <div className="absolute left-4 top-1/2 -translate-y-1/2">
+            <TasksDrawer />
+          </div>
+        )}
 
         {/* Bottom-Left: Stacked Index & Inventory */}
-        <div className="absolute bottom-4 left-4">
-          <BottomLeft />
-        </div>
+        {!isCustomizing && (
+          <div className="absolute bottom-4 left-4">
+            <BottomLeft />
+          </div>
+        )}
 
         {/* Bottom-Center: Mode Switcher */}
-        <div className="absolute bottom-4 left-1/2 -translate-x-1/2">
-          <ModeBar />
-        </div>
+        {!isCustomizing && (
+          <div className="absolute bottom-4 left-1/2 -translate-x-1/2">
+            <ModeBar />
+          </div>
+        )}
 
         {/* Bottom-Right: Customize Button — ONLY visible in Café Mode */}
-        {isCafeMode && (
+        {isCafeMode && !isCustomizing && (
           <div className="pointer-events-auto absolute bottom-4 right-4">
             <button
               type="button"
@@ -84,17 +97,13 @@ function MasterGameShell({ onLogout }) {
         )}
 
         {/* Customize Drawer */}
-        {isCafeMode && (
-          <CustomizeDrawer
-            onOpenStaffModal={() => setUtilityModal('staff')}
-          />
-        )}
+        {isCustomizing && <CustomizeDrawer />}
 
         {/* Market & Staff Modals */}
-        {utilityModal === 'market' && (
+        {!isCustomizing && utilityModal === 'market' && (
           <MarketModal onClose={() => setUtilityModal(null)} />
         )}
-        {utilityModal === 'staff' && (
+        {!isCustomizing && utilityModal === 'staff' && (
           <StaffModal onClose={() => setUtilityModal(null)} />
         )}
 

@@ -6,6 +6,8 @@ require_once __DIR__ . '/../../config/database.php';
 require_once __DIR__ . '/../../helpers/response.php';
 require_once __DIR__ . '/../../helpers/validator.php';
 
+$gameCatalog = require __DIR__ . '/../../config/game_catalog.php';
+
 if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') jsonError('Method not allowed.', 405);
 
 try {
@@ -21,6 +23,37 @@ if (!is_array($state) || !is_array($state['grid'] ?? null) || count($state['grid
 }
 foreach ($state['grid'] as $row) {
     if (!is_array($row) || count($row) !== 12) jsonError('Invalid game grid.', 400);
+    foreach ($row as $cell) {
+        if (!is_array($cell)) jsonError('Invalid game tile.', 400);
+        $themeId = $cell['theme_id'] ?? null;
+        $variantId = $cell['variant_id'] ?? null;
+        if ($themeId === null && $variantId === null) continue;
+
+        $validVariant = false;
+        foreach ($gameCatalog['themed_placeables'] as $item) {
+            if (
+                $item['theme_id'] === $themeId &&
+                $item['variant_id'] === $variantId &&
+                $item['base_type'] === ($cell['objectType'] ?? null)
+            ) {
+                $validVariant = true;
+                break;
+            }
+        }
+        if (!$validVariant) jsonError('Invalid themed café item.', 400);
+    }
+}
+
+if (isset($state['wallSegments'])) {
+    if (!is_array($state['wallSegments'])) jsonError('Invalid wall layout.', 400);
+    foreach ($state['wallSegments'] as $segment => $swatchId) {
+        if (
+            !preg_match('/^(left|right)-(?:[0-9]|1[01])$/', (string)$segment) ||
+            !in_array($swatchId, $gameCatalog['wall_swatches'], true)
+        ) {
+            jsonError('Invalid wall layout.', 400);
+        }
+    }
 }
 
 $player = $state['player'];

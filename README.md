@@ -28,6 +28,18 @@ Put `.mp3` tracks in `public/audio/bgm/`; Vite discovers and sorts them into the
 
 The Index records unlocked café recipes, collected runes, and successful synthesis combinations. Tasks and mail offer claimable rewards.
 
+## Café customization
+
+Choose from eight themes: Cozy Cartoon, Fantasy, Celestial, Oriental, Pastel, Japanese, Medieval, and Whimsical. The catalog includes 33 floor swatches, 32 wall variants, themed tables and chairs, and themed appliances (including two Cozy Cartoon ovens). Counters, storage, décor, pets, and the item stash remain available.
+
+Enter **Customize** from the Café to use the dedicated decorating HUD. Choose a category and theme, then click or drag to paint floor tiles or wall segments. Use **Move** to relocate a placed item, **Stash** to store it, **Rotate** or `R` to change its facing, and **Undo** or `Ctrl+Z` to revert the last layout action. **Auto Cutaway** filters unrelated objects for the active category; turn it off to preview the full room. Selecting a theme also enables **Apply [theme]** to update the room surfaces and supported themed furniture/appliances. Use **Back to Café** to save and exit.
+
+Theme and variant IDs, wall-segment styles, and the room layout are saved in the game-state snapshot. Existing saves are migrated to the new catalog. The renderer uses themed artwork from `public/cafe/`, `public/appliance/`, and `public/furniture/` for floors, walls, ovens, brewers, and tables where available; other items retain their existing sprites. The theme-to-file mappings are in [`src/data/cafeAssetManifest.js`](src/data/cafeAssetManifest.js).
+
+## Development cheats
+
+When running with `npm run dev`, use **Dev Cheats** in the lower-right corner to add gold or set your balance directly. The change is saved through the normal game-state endpoint, updating both the saved snapshot and profile balance. This panel is only available in development builds. Editing only the profile table in SQL can be overwritten because the saved game snapshot is loaded first and the open client periodically saves its own state.
+
 ## Designing game art in Figma
 
 Start with [`public/asset-templates/isometric-floor-tile.svg`](public/asset-templates/isometric-floor-tile.svg): drag it into Figma or use **File → Place image**, then ungroup the imported SVG to edit its vector layers. The artboard matches the game's floor tile exactly: an 84 × 42 px top face in a 2:1 isometric projection, plus 6 px of side depth. Hide or delete `construction-guides` before exporting.
@@ -65,7 +77,7 @@ Use the table as the exact export size when replacing a specific sprite. The sha
 
 The game shell fills the viewport. The desktop template uses a 16 px inset to map the existing HUD anchors and shows example overlay zones. For a first-pass redesign, keep content inside those anchors and duplicate the screen for each mode and overlay state.
 
-Current overlay max widths are responsive constraints, not fixed export sizes: Customize 400 px, Tasks 340 px, Mail 340 px, Appliance 512 px, Inventory 576 px, Index 768 px, Market 896 px, Staff 1024 px, and Settings / result dialogs 448 px. Most centered dialogs also use 16 px viewport padding; Market and Staff cap their height at 90 vh. The auth form is 448 px max width. Rework these as needed for the new design and test narrow screens rather than treating the desktop dimensions as universal.
+Current overlay max widths are responsive constraints, not fixed export sizes: Customize 1120 px, Tasks 340 px, Mail 340 px, Appliance 512 px, Inventory 576 px, Index 768 px, Market 896 px, Staff 1024 px, and Settings / result dialogs 448 px. Most centered dialogs also use 16 px viewport padding; Market and Staff cap their height at 90 vh. The auth form is 448 px max width. Rework these as needed for the new design and test narrow screens rather than treating the desktop dimensions as universal.
 
 The current floor renderer builds tiles from inline SVG in [`src/components/assets/IsometricSprites.jsx`](src/components/assets/IsometricSprites.jsx) and applies hover, selection, and placement indicators at runtime. For a standalone decorative image, the exported SVG or PNG can instead be used as an image asset.
 
