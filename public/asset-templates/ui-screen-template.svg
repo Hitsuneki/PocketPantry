@@ -1,0 +1,89 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1960" height="1120" viewBox="0 0 1960 1120">
+  <title>Pocket Pantry UI redesign screen templates</title>
+  <desc>Editable layout guide with 1440 by 900 desktop and 390 by 844 mobile viewport frames. HUD regions are layout suggestions, not fixed current component sizes.</desc>
+  <defs>
+    <pattern id="grid" width="8" height="8" patternUnits="userSpaceOnUse">
+      <path d="M8 0H0V8" fill="none" stroke="#8B7355" stroke-width="0.35" opacity="0.22"/>
+    </pattern>
+  </defs>
+  <rect width="1960" height="1120" fill="#F3EAD8"/>
+  <g id="board-heading" font-family="Arial, sans-serif" fill="#4A3525">
+    <text x="40" y="46" font-size="26" font-weight="700">Pocket Pantry • UI redesign frames</text>
+    <text x="40" y="76" font-size="14">Canvas scale: 1 SVG unit = 1 Figma px. Ungroup after import to edit the wireframe layers.</text>
+    <text x="40" y="100" font-size="12">Desktop uses current full-screen shell anchors. Mobile is a suggested reflow frame for the redesign, not a measured current layout.</text>
+  </g>
+
+  <g id="desktop-1440x900">
+    <rect x="40" y="130" width="1440" height="900" rx="8" fill="#FEF3C7" stroke="#4A3525" stroke-width="2"/>
+    <rect x="40" y="130" width="1440" height="900" rx="8" fill="url(#grid)"/>
+    <g font-family="Arial, sans-serif" fill="#4A3525">
+      <text x="40" y="120" font-size="16" font-weight="700">DESKTOP • 1440 × 900</text>
+      <text x="720" y="560" text-anchor="middle" font-size="25" font-weight="700" opacity="0.42">GAME / MODE CONTENT • flexible full-screen viewport</text>
+      <text x="56" y="164" font-size="12" font-weight="700">PROFILE • top-left / 16 px inset</text>
+      <text x="56" y="279" font-size="12" font-weight="700">TASKS • mid-left anchor</text>
+      <text x="56" y="930" font-size="12" font-weight="700">INDEX + INVENTORY • bottom-left / 16 px inset</text>
+      <text x="756" y="941" text-anchor="middle" font-size="12" font-weight="700">MODE NAV • bottom-center</text>
+      <text x="1380" y="930" text-anchor="end" font-size="12" font-weight="700">CUSTOMIZE • bottom-right</text>
+      <text x="1380" y="165" text-anchor="end" font-size="12" font-weight="700">MARKET • STAFF • MAIL • SETTINGS</text>
+      <text x="720" y="188" text-anchor="middle" font-size="12" font-weight="700">CAFÉ STATUS / MODE ACTIONS • top-center (café only)</text>
+    </g>
+    <g id="desktop-hud-zones" fill="#10B981" fill-opacity="0.12" stroke="#047857" stroke-width="1.5">
+      <rect x="56" y="146" width="300" height="94" rx="12"/>
+      <rect x="1124" y="146" width="340" height="54" rx="12"/>
+      <rect x="480" y="146" width="480" height="66" rx="12"/>
+      <rect x="56" y="263" width="76" height="94" rx="12"/>
+      <rect x="56" y="906" width="266" height="108" rx="12"/>
+      <rect x="502" y="930" width="436" height="66" rx="32"/>
+      <rect x="1180" y="936" width="284" height="62" rx="12"/>
+    </g>
+    <g id="desktop-overlays" fill="#7C3AED" fill-opacity="0.12" stroke="#6D28D9" stroke-width="1.5" stroke-dasharray="6 4">
+      <rect x="1032" y="726" width="432" height="288" rx="16"/>
+      <rect x="272" y="256" width="340" height="370" rx="16"/>
+      <rect x="276" y="218" width="896" height="594" rx="16"/>
+    </g>
+    <g font-family="Arial, sans-serif" font-size="11" fill="#4A3525">
+      <text x="1038" y="718">Decorator panel: 400 px max width, 16 px right / 80 px bottom</text>
+      <text x="276" y="250">Tasks panel: 340 px max width</text>
+      <text x="282" y="236">Modal example: 896 px max width • 90 vh max height</text>
+    </g>
+    <rect x="56" y="146" width="1408" height="868" rx="4" fill="none" stroke="#2563EB" stroke-width="1" stroke-dasharray="5 5" opacity="0.58"/>
+    <text x="58" y="1030" font-family="Arial, sans-serif" font-size="10" fill="#1D4ED8">16 px content inset guide</text>
+  </g>
+
+  <g id="mobile-390x844">
+    <rect x="1530" y="130" width="390" height="844" rx="18" fill="#FEF3C7" stroke="#4A3525" stroke-width="2"/>
+    <rect x="1530" y="130" width="390" height="844" rx="18" fill="url(#grid)"/>
+    <g font-family="Arial, sans-serif" fill="#4A3525">
+      <text x="1530" y="120" font-size="16" font-weight="700">MOBILE • 390 × 844</text>
+      <text x="1725" y="528" text-anchor="middle" font-size="17" font-weight="700" opacity="0.42">MODE CONTENT</text>
+      <text x="1546" y="166" font-size="11" font-weight="700">PROFILE / RESOURCES</text>
+      <text x="1904" y="166" text-anchor="end" font-size="11" font-weight="700">UTILITY</text>
+      <text x="1725" y="886" text-anchor="middle" font-size="11" font-weight="700">BOTTOM NAV • 56 px target</text>
+      <text x="1725" y="212" text-anchor="middle" font-size="10">Keep play area clear; reflow or move secondary HUD</text>
+    </g>
+    <g id="mobile-hud-zones" fill="#10B981" fill-opacity="0.12" stroke="#047857" stroke-width="1.5">
+      <rect x="1546" y="146" width="216" height="54" rx="12"/>
+      <rect x="1770" y="146" width="134" height="54" rx="12"/>
+      <rect x="1546" y="888" width="358" height="64" rx="20"/>
+    </g>
+    <g id="mobile-overlays" fill="#7C3AED" fill-opacity="0.12" stroke="#6D28D9" stroke-width="1.5" stroke-dasharray="6 4">
+      <rect x="1546" y="232" width="358" height="624" rx="16"/>
+      <rect x="1546" y="280" width="358" height="560" rx="16"/>
+    </g>
+    <g font-family="Arial, sans-serif" font-size="10" fill="#4A3525">
+      <text x="1554" y="250">Full-screen modal / station panel • 16 px side inset</text>
+      <text x="1554" y="298">Alternate tab / drawer content • scroll inside panel</text>
+    </g>
+    <rect x="1546" y="146" width="358" height="812" rx="8" fill="none" stroke="#2563EB" stroke-width="1" stroke-dasharray="5 5" opacity="0.58"/>
+  </g>
+
+  <g id="legend" font-family="Arial, sans-serif" fill="#4A3525">
+    <rect x="40" y="1050" width="22" height="14" rx="3" fill="#10B981" fill-opacity="0.18" stroke="#047857"/>
+    <text x="70" y="1062" font-size="12">Persistent HUD / navigation zones</text>
+    <rect x="300" y="1050" width="22" height="14" rx="3" fill="#7C3AED" fill-opacity="0.16" stroke="#6D28D9" stroke-dasharray="4 3"/>
+    <text x="330" y="1062" font-size="12">Modal / drawer examples (move or resize as needed)</text>
+    <rect x="690" y="1050" width="22" height="14" rx="3" fill="none" stroke="#2563EB" stroke-dasharray="4 3"/>
+    <text x="720" y="1062" font-size="12">16 px safe/content inset</text>
+    <text x="40" y="1090" font-size="11">Duplicate the viewport frame for Forage, Cook, Café, Apothecary, login, and modal states. This guide is a starting point for redesign—not a pixel-perfect screenshot.</text>
+  </g>
+</svg>

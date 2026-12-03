@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="126" height="197" viewBox="0 0 126 197">
+  <title>Pocket Pantry left wall joined to a floor tile</title>
+  <desc>Screen-space join reference. The left wall segment is drawn first; a full-size floor tile is then drawn over its lower edge, matching CafeViewport render order.</desc>
+  <g id="wall-segment">
+    <polygon id="plaster" points="42,21 86,0 86,147 42,168" fill="#FFF1F2" stroke="#881337" stroke-width="1.2"/>
+    <g id="wall-courses" stroke="#881337" stroke-width="1" stroke-opacity="0.16">
+      <path d="M42 21 86 0M42 42 86 21M42 63 86 42M42 84 86 63M42 105 86 84M42 126 86 105M42 147 86 126"/>
+    </g>
+    <polygon id="wainscot" points="42,115.5 86,94.5 86,147 42,168" fill="#E11D48" stroke="#881337" stroke-width="1.2"/>
+    <polygon id="top-trim" points="42,21 86,0 86,6 42,27" fill="#881337"/>
+    <line id="wainscot-rail" x1="42" y1="115.5" x2="86" y2="94.5" stroke="#881337" stroke-width="3"/>
+  </g>
+  <g id="attached-floor-tile">
+    <polygon id="left-side" points="42,168 84,189 84,195 42,174" fill="#D97706" stroke="#78350F" stroke-width="1"/>
+    <polygon id="right-side" points="84,189 126,168 126,174 84,195" fill="#B45309" stroke="#78350F" stroke-width="1"/>
+    <polygon id="surface" points="84,147 126,168 84,189 42,168" fill="#FDE68A" stroke="#92400E" stroke-width="1"/>
+    <g id="plank-detail" clip-path="url(#left-floor-clip)" stroke="#F59E0B" stroke-width="1.2" opacity="0.65">
+      <path d="M63 157.5 105 178.5M52.5 162.75 94.5 183.75M73.5 152.25 115.5 173.25"/>
+    </g>
+  </g>
+  <defs>
+    <clipPath id="left-floor-clip"><polygon points="84,147 126,168 84,189 42,168"/></clipPath>
+  </defs>
+</svg>

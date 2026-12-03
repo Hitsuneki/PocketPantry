@@ -941,6 +941,7 @@ export function createInitialGameState() {
       sfxVolume: 75,
       bgmEnabled: true,
       bgmVolume: 45,
+      bgmShuffle: false,
     },
   };
 }

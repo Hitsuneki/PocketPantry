@@ -1,16 +1,22 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   Briefcase,
   Gift,
   LogOut,
   Mail,
+  Pause,
+  Play,
   RotateCcw,
   Settings,
+  Shuffle,
+  SkipBack,
+  SkipForward,
   Store,
   Volume2,
   VolumeX,
   X,
 } from 'lucide-react';
+import { useBgm } from '../../context/useBgm';
 import { useGame } from '../../context/useGame';
 import { api } from '../../services/api';
 
@@ -24,9 +30,31 @@ export default function TopRightBar({ onOpenMarket, onOpenStaff, onLogout }) {
     pushToast,
     saveGameState,
   } = useGame();
+  const {
+    enabled: bgmEnabled,
+    volume: bgmVolume,
+    shuffle: bgmShuffle,
+    currentTitle,
+    currentIndex,
+    trackCount,
+    isPlaying,
+    isTransitioning,
+    playbackError,
+    setEnabled: setBgmEnabled,
+    setVolume: setBgmVolume,
+    setShuffle: setBgmShuffle,
+    togglePlayback,
+    nextTrack,
+    previousTrack,
+    initializeFromLegacySettings,
+  } = useBgm();
 
   const [openPanel, setOpenPanel] = useState(null); // 'mail' | 'settings' | null
   const [confirmLogout, setConfirmLogout] = useState(false);
+
+  useEffect(() => {
+    initializeFromLegacySettings(state.settings);
+  }, [initializeFromLegacySettings, state.settings]);
 
   const unreadCount = state.mail.filter((m) => !m.read || !m.giftClaimed).length;
   const tipsReady = (state.staffRoster || []).some((m) => m.tipsEarned > 0);
@@ -226,7 +254,7 @@ export default function TopRightBar({ onOpenMarket, onOpenStaff, onLogout }) {
               <div className="rounded-2xl border-2 border-[#4A3525]/40 bg-[#F3EAD8] p-3.5">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2 font-bold text-[#4A3525]">
-                    {state.settings.bgmEnabled ? (
+                    {bgmEnabled ? (
                       <Volume2 className="h-4 w-4 text-[#7C3AED]" />
                     ) : (
                       <VolumeX className="h-4 w-4 text-amber-700" />
@@ -235,28 +263,108 @@ export default function TopRightBar({ onOpenMarket, onOpenStaff, onLogout }) {
                   </div>
                   <button
                     type="button"
-                    onClick={() =>
-                      updateSettings({ bgmEnabled: !state.settings.bgmEnabled })
-                    }
+                    onClick={() => {
+                      const enabled = !bgmEnabled;
+                      setBgmEnabled(enabled);
+                      updateSettings({ bgmEnabled: enabled });
+                    }}
                     className={`cursor-pointer rounded-full border-2 border-[#4A3525] px-3 py-0.5 text-xs font-extrabold ${
-                      state.settings.bgmEnabled
+                      bgmEnabled
                         ? 'bg-[#7C3AED] text-white'
                         : 'bg-[#FFFBEB] text-[#4A3525]'
                     }`}
                   >
-                    {state.settings.bgmEnabled ? 'ON' : 'OFF'}
+                    {bgmEnabled ? 'ON' : 'OFF'}
                   </button>
                 </div>
                 <input
                   type="range"
                   min="0"
                   max="100"
-                  value={state.settings.bgmVolume}
-                  disabled={!state.settings.bgmEnabled}
-                  onChange={(e) => updateSettings({ bgmVolume: Number(e.target.value) })}
+                  value={bgmVolume}
+                  disabled={!bgmEnabled}
+                  onChange={(e) => {
+                    const volume = Number(e.target.value);
+                    setBgmVolume(volume);
+                    updateSettings({ bgmVolume: volume });
+                  }}
                   className="mt-2.5 w-full accent-[#7C3AED]"
                 />
               </div>
+
+              <section
+                aria-label="Background music player"
+                className="rounded-2xl border-2 border-[#4A3525]/40 bg-[#FEF3C7] p-3"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="text-[10px] font-extrabold uppercase tracking-wide text-violet-800">
+                      Now Playing
+                    </p>
+                    <p className="truncate font-display text-sm font-bold text-[#4A3525]">
+                      {currentTitle}
+                    </p>
+                  </div>
+                  <span className="shrink-0 rounded-full border border-[#4A3525]/25 bg-[#FFFBEB] px-2 py-0.5 text-[10px] font-extrabold text-[#4A3525]">
+                    Track {trackCount ? currentIndex + 1 : 0} / {trackCount}
+                  </span>
+                </div>
+
+                <div className="mt-2 flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={previousTrack}
+                      disabled={!trackCount || isTransitioning}
+                      aria-label="Previous track"
+                      className="cursor-pointer rounded-xl border border-[#4A3525]/30 bg-[#FFFBEB] p-1.5 text-[#4A3525] hover:bg-[#FDE68A] disabled:cursor-not-allowed disabled:opacity-40"
+                    >
+                      <SkipBack className="h-4 w-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={togglePlayback}
+                      disabled={!trackCount || !bgmEnabled || isTransitioning}
+                      aria-label={isPlaying ? 'Pause background music' : 'Play background music'}
+                      className="cursor-pointer rounded-xl border-2 border-[#4A3525] bg-[#8EA276] p-1.5 text-white hover:bg-[#4F6D4E] disabled:cursor-not-allowed disabled:opacity-40"
+                    >
+                      {isPlaying ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={nextTrack}
+                      disabled={!trackCount || isTransitioning}
+                      aria-label="Next track"
+                      className="cursor-pointer rounded-xl border border-[#4A3525]/30 bg-[#FFFBEB] p-1.5 text-[#4A3525] hover:bg-[#FDE68A] disabled:cursor-not-allowed disabled:opacity-40"
+                    >
+                      <SkipForward className="h-4 w-4" />
+                    </button>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const shuffle = !bgmShuffle;
+                      setBgmShuffle(shuffle);
+                      updateSettings({ bgmShuffle: shuffle });
+                    }}
+                    aria-pressed={bgmShuffle}
+                    aria-label={bgmShuffle ? 'Disable shuffle' : 'Enable shuffle'}
+                    className={`flex cursor-pointer items-center gap-1 rounded-xl border px-2 py-1.5 text-xs font-extrabold ${
+                      bgmShuffle
+                        ? 'border-violet-900 bg-violet-200 text-violet-950'
+                        : 'border-[#4A3525]/30 bg-[#FFFBEB] text-[#4A3525] hover:bg-[#FDE68A]'
+                    }`}
+                  >
+                    <Shuffle className="h-4 w-4" />
+                    <span>Shuffle</span>
+                  </button>
+                </div>
+                {playbackError && (
+                  <p role="status" className="mt-2 text-[11px] font-bold text-rose-700">
+                    {playbackError}
+                  </p>
+                )}
+              </section>
 
               <div className="grid grid-cols-2 gap-3 pt-1">
                 <button
