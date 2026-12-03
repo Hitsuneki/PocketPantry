@@ -30,11 +30,11 @@ The Index records unlocked café recipes, collected runes, and successful synthe
 
 ## Café customization
 
-Choose from eight themes: Cozy Cartoon, Fantasy, Celestial, Oriental, Pastel, Japanese, Medieval, and Whimsical. The catalog includes 33 floor swatches, 32 wall variants, themed tables and chairs, and themed appliances (including two Cozy Cartoon ovens). Counters, storage, décor, pets, and the item stash remain available.
+Choose from eight themes: Cozy Cartoon, Fantasy, Celestial, Oriental, Pastel, Japanese, Medieval, and Whimsical. The catalog includes 33 floor swatches, 32 wall variants, themed furniture and appliances, décor, pets, and the item stash. Cozy Cartoon is selected by default; Mintdrop items are offered as separate editions.
 
 Enter **Customize** from the Café to use the dedicated decorating HUD. Choose a category and theme, then click or drag to paint floor tiles or wall segments. Use **Move** to relocate a placed item, **Stash** to store it, **Rotate** or `R` to change its facing, and **Undo** or `Ctrl+Z` to revert the last layout action. **Auto Cutaway** filters unrelated objects for the active category; turn it off to preview the full room. Selecting a theme also enables **Apply [theme]** to update the room surfaces and supported themed furniture/appliances. Use **Back to Café** to save and exit.
 
-Theme and variant IDs, wall-segment styles, and the room layout are saved in the game-state snapshot. Existing saves are migrated to the new catalog. The renderer uses themed artwork from `public/cafe/`, `public/appliance/`, and `public/furniture/` for floors, walls, ovens, brewers, and tables where available; other items retain their existing sprites. The theme-to-file mappings are in [`src/data/cafeAssetManifest.js`](src/data/cafeAssetManifest.js).
+Theme and variant IDs, wall-segment styles, and the room layout are saved in the game-state snapshot. Existing saves are migrated to the new catalog. The renderer uses themed artwork from `public/cafe/`, `public/appliance/`, and `public/furniture/` for floors, walls, ovens, brewers, refrigerators, tables, chairs, counters, baskets, and crates. HUD glyphs come from `public/icons/`. The theme-to-file and icon mappings are in [`src/data/cafeAssetManifest.js`](src/data/cafeAssetManifest.js).
 
 ## Development cheats
 

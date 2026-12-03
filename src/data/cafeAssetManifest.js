@@ -72,56 +72,149 @@ const WALL_FILES = {
 };
 
 const APPLIANCE_FILES = {
-  cozy_cartoon: {
-    oven: 'mintdrop-oven',
-    coffee_machine: 'mintdrop-espresso',
+  oven: {
+    cozy_cartoon: 'peachbun-oven',
+    fantasy: 'morel-hearth',
+    celestial: 'midnight-belfry',
+    oriental: 'jade-eaves-kiln',
+    pastel: 'ribbon-sugar-oven',
+    japanese: 'indigo-kamado',
+    medieval: 'bramblekeep-oven',
+    whimsical: 'windcrest-oven',
   },
-  fantasy: {
-    oven: 'morel-hearth',
-    coffee_machine: 'morel-pour-over',
+  coffee_machine: {
+    cozy_cartoon: 'peachbun-espresso',
+    fantasy: 'morel-pour-over',
+    celestial: 'moonspire-brewer',
+    oriental: 'jade-eaves-brewer',
+    pastel: 'ribbonheart-espresso',
+    japanese: 'indigo-slow-drip',
+    medieval: 'copperkin-lever-brewer',
+    whimsical: 'windcrest-brewer',
   },
-  celestial: {
-    oven: 'midnight-belfry',
-    coffee_machine: 'moonspire-brewer',
-  },
-  oriental: {
-    oven: 'jade-eaves-kiln',
-    coffee_machine: 'jade-eaves-brewer',
-  },
-  pastel: {
-    oven: 'ribbon-sugar-oven',
-    coffee_machine: 'ribbonheart-espresso',
-  },
-  japanese: {
-    oven: 'indigo-kamado',
-    coffee_machine: 'indigo-slow-drip',
-  },
-  medieval: {
-    oven: 'bramblekeep-oven',
-    coffee_machine: 'copperkin-lever-brewer',
-  },
-  whimsical: {
-    oven: 'windcrest-oven',
-    coffee_machine: 'windcrest-brewer',
+  refrigerator: {
+    cozy_cartoon: 'peachbun-cooler',
+    fantasy: 'morelroot-chiller',
+    celestial: 'moonkeep-cold-cabinet',
+    oriental: 'jade-eaves-cooler',
+    pastel: 'ribbonberry-fridge',
+    japanese: 'indigo-cedar-icebox',
+    medieval: 'ironbound-icebox',
+    whimsical: 'windcrest-cryo-cabinet',
   },
 };
 
-const TABLE_FILES = {
-  cozy_cartoon: 'peachdrop-diner-table',
-  fantasy: 'fernleaf-table',
-  celestial: 'moonspire-table',
-  oriental: 'jade-lattice-table',
-  pastel: 'ribbonheart-tea-table',
-  japanese: 'indigo-chabudai',
-  medieval: 'tavern-trestle',
-  whimsical: 'windcrest-bistro-table',
+const APPLIANCE_FOLDERS = {
+  oven: ['appliance', 'oven'],
+  coffee_machine: ['appliance', 'brewer'],
+  refrigerator: ['storage', 'refrigerator'],
 };
 
-const DIRECTIONS = {
+const FURNITURE_FILES = {
+  table: {
+    cozy_cartoon: 'peachbun-diner-table',
+    fantasy: 'fernleaf-table',
+    celestial: 'moonspire-table',
+    oriental: 'jade-lattice-table',
+    pastel: 'ribbonheart-tea-table',
+    japanese: 'indigo-chabudai',
+    medieval: 'tavern-trestle',
+    whimsical: 'windcrest-bistro-table',
+  },
+  chair: {
+    cozy_cartoon: 'peachdrop-chair',
+    fantasy: 'fernback-chair',
+    celestial: 'moonspire-chair',
+    oriental: 'jade-lattice-chair',
+    pastel: 'ribbonheart-chair',
+    japanese: 'indigo-zaisu',
+    medieval: 'tavern-ladderback',
+    whimsical: 'windcrest-chair',
+  },
+  counter: {
+    cozy_cartoon: 'peachbun-service-counter',
+    fantasy: 'morel-root-counter',
+    celestial: 'moonspire-service-bar',
+    oriental: 'jade-fretwork-counter',
+    pastel: 'ribbonheart-patisserie-counter',
+    japanese: 'indigo-noren-counter',
+    medieval: 'copperkin-tavern-bar',
+    whimsical: 'windcrest-service-desk',
+  },
+  woven_basket: {
+    cozy_cartoon: 'peachbun-picnic-basket',
+    fantasy: 'morel-forager-basket',
+    celestial: 'moonwake-offering-basket',
+    oriental: 'jade-lantern-basket',
+    pastel: 'ribbonberry-posy-basket',
+    japanese: 'indigo-bamboo-basket',
+    medieval: 'ironbark-market-basket',
+    whimsical: 'windcrest-gathering-basket',
+  },
+  pantry_crate: {
+    cozy_cartoon: 'peachbun-orchard-crate',
+    fantasy: 'sporewood-crate',
+    celestial: 'stargilt-reliquary-crate',
+    oriental: 'jade-cloud-crate',
+    pastel: 'ribbonberry-hamper',
+    japanese: 'indigo-market-crate',
+    medieval: 'ironbound-pantry-crate',
+    whimsical: 'windcrest-courier-crate',
+  },
+};
+
+const SPECIAL_EDITION_FILES = {
+  oven: { cozy_brick_oven: 'mintdrop-oven' },
+  coffee_machine: { cozy_mintdrop_coffee_machine: 'mintdrop-espresso' },
+  counter: { cozy_mintdrop_counter: 'mintdrop-diner-counter' },
+  table: { cozy_peachdrop_table: 'peachdrop-diner-table' },
+};
+
+const FURNITURE_FOLDERS = {
+  table: ['furniture', 'table'],
+  chair: ['furniture', 'chair'],
+  counter: ['counter'],
+  woven_basket: ['storage', 'basket'],
+  pantry_crate: ['storage', 'crate'],
+};
+
+const ICON_FILES = {
+  'bgm-on': ['Audio', 'BGM · Full glyph.svg'],
+  'bgm-off': ['Audio', 'BGM · Muted glyph.svg'],
+  'sfx-on': ['Audio', 'SFX · Full glyph.svg'],
+  'sfx-off': ['Audio', 'SFX · Muted glyph.svg'],
+  appliance: ['Café interiors', 'Appliance glyph.svg'],
+  'coffee-brewer': ['Café interiors', 'Coffee brewer glyph.svg'],
+  customize: ['Café interiors', 'Customize glyph.svg'],
+  floor: ['Café interiors', 'Floor glyph.svg'],
+  oven: ['Café interiors', 'Oven glyph.svg'],
+  wall: ['Café interiors', 'Wall glyph.svg'],
+  cafe: ['Daily life', 'Café glyph.svg'],
+  cook: ['Daily life', 'Cook glyph.svg'],
+  forage: ['Daily life', 'Forage glyph.svg'],
+  mail: ['Daily life', 'Mail glyph.svg'],
+  market: ['Daily life', 'Market glyph.svg'],
+  pet: ['Daily life', 'Pet glyph.svg'],
+  gold: ['Inventory & progress', 'Gold glyph.svg'],
+  ingredients: ['Inventory & progress', 'Ingredients glyph.svg'],
+  recipes: ['Inventory & progress', 'Recipes glyph.svg'],
+  reputation: ['Inventory & progress', 'Reputation glyph.svg'],
+  runes: ['Inventory & progress', 'Runes glyph.svg'],
+  stash: ['Inventory & progress', 'Stash glyph.svg'],
+  tasks: ['Inventory & progress', 'Tasks glyph.svg'],
+  back: ['Navigation & staff', 'Back glyph.svg'],
+  logout: ['Navigation & staff', 'Log out glyph.svg'],
+  reset: ['Navigation & staff', 'Reset glyph.svg'],
+  settings: ['Navigation & staff', 'Settings glyph.svg'],
+  staff: ['Navigation & staff', 'Staff glyph.svg'],
+  'staff-management': ['Navigation & staff', 'Staff management glyph.svg'],
+};
+
+const ASSET_DIRECTIONS = {
   N: 'north',
+  W: 'west',
   E: 'east',
   S: 'south',
-  W: 'west',
 };
 
 function publicAssetUrl(...segments) {
@@ -141,6 +234,11 @@ export function getFloorAssetName(themeId, variantIndex) {
   return file?.replace(/ swatch\.svg$/i, '') || null;
 }
 
+export function getIconAssetUrl(iconId) {
+  const file = ICON_FILES[iconId];
+  return file ? publicAssetUrl('icons', ...file) : null;
+}
+
 export function getWallAssetUrl(themeId, variantIndex, side = 'left') {
   const file = WALL_FILES[themeId]?.[variantIndex];
   if (!file) return null;
@@ -150,29 +248,27 @@ export function getWallAssetUrl(themeId, variantIndex, side = 'left') {
   return publicAssetUrl('cafe', 'wall', themeFolder, ...(nestedFolder ? [nestedFolder] : []), sourceName);
 }
 
-export function getApplianceAssetUrl(baseType, themeId, facing = 'S') {
-  const selectedTheme = APPLIANCE_FILES[themeId] ? themeId : 'cozy_cartoon';
-  const fileBase = APPLIANCE_FILES[selectedTheme]?.[baseType];
-  if (!fileBase) return null;
+export function getApplianceAssetUrl(baseType, themeId, facing = 'S', variantId = null) {
+  const assetFolders = APPLIANCE_FOLDERS[baseType];
+  const selectedTheme = THEME_FOLDERS[themeId] ? themeId : 'cozy_cartoon';
+  const fileBase =
+    (selectedTheme === 'cozy_cartoon' && SPECIAL_EDITION_FILES[baseType]?.[variantId]) ||
+    APPLIANCE_FILES[baseType]?.[selectedTheme];
+  if (!fileBase || !assetFolders) return null;
 
-  const direction = DIRECTIONS[facing] || DIRECTIONS.S;
-  const folder = baseType === 'coffee_machine' ? 'brewer' : baseType;
+  const direction = ASSET_DIRECTIONS[facing] || ASSET_DIRECTIONS.S;
   const filename = `${fileBase}_${direction}.svg`;
   const themeFolder = THEME_FOLDERS[selectedTheme];
-
-  if (selectedTheme === 'pastel' && baseType === 'oven' && facing === 'N') {
-    return publicAssetUrl('appliance', folder, themeFolder, `${fileBase}_south.svg`);
-  }
-  if (selectedTheme === 'fantasy' && baseType === 'oven' && facing === 'N') {
-    return publicAssetUrl('appliance', folder, themeFolder, `${fileBase}_south.svg`);
-  }
-  return publicAssetUrl('appliance', folder, themeFolder, filename);
+  return publicAssetUrl('placeables', ...assetFolders, themeFolder, filename);
 }
 
-export function getFurnitureAssetUrl(baseType, themeId, facing = 'S') {
-  if (baseType !== 'table') return null;
-  const fileBase = TABLE_FILES[themeId];
-  if (!fileBase) return null;
-  const direction = DIRECTIONS[facing] || DIRECTIONS.S;
-  return publicAssetUrl('furniture', 'table', `${fileBase}_${direction}.svg`);
+export function getFurnitureAssetUrl(baseType, themeId, facing = 'S', variantId = null) {
+  const assetFolders = FURNITURE_FOLDERS[baseType];
+  const selectedTheme = THEME_FOLDERS[themeId] ? themeId : 'cozy_cartoon';
+  const fileBase =
+    (selectedTheme === 'cozy_cartoon' && SPECIAL_EDITION_FILES[baseType]?.[variantId]) ||
+    FURNITURE_FILES[baseType]?.[selectedTheme];
+  if (!fileBase || !assetFolders) return null;
+  const direction = ASSET_DIRECTIONS[facing] || ASSET_DIRECTIONS.S;
+  return publicAssetUrl('placeables', ...assetFolders, THEME_FOLDERS[selectedTheme], `${fileBase}_${direction}.svg`);
 }

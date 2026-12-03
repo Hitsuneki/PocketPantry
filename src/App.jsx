@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react';
-import { Paintbrush } from 'lucide-react';
 import { GameProvider, getLegacyGameState, migrateSavedState } from './context/GameContext';
 import { useGame } from './context/useGame';
 import ProfileCard from './components/hud/ProfileCard';
@@ -18,6 +17,7 @@ import AuthScreen from './components/auth/AuthScreen';
 import { api } from './services/api';
 import { createInitialGameState } from './data/seedData';
 import DevCheatPanel from './components/dev/DevCheatPanel';
+import GameIcon from './components/assets/GameIcon';
 
 function MasterGameShell({ onLogout }) {
   const { state, toast, toggleCustomize } = useGame();
@@ -90,7 +90,7 @@ function MasterGameShell({ onLogout }) {
                   : 'bg-[#8EA276] hover:bg-[#4F6D4E]'
               }`}
             >
-              <Paintbrush className="h-5 w-5" />
+              <GameIcon name="customize" className="h-5 w-5" />
               <span className="font-display">Customize</span>
             </button>
           </div>

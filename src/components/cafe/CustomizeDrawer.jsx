@@ -1,15 +1,11 @@
 import { useState } from 'react';
 import {
-  Archive,
   Armchair,
   Check,
-  Flame,
-  Grid,
-  Layers,
   Package,
-  PawPrint,
   Table2,
 } from 'lucide-react';
+import GameIcon from '../assets/GameIcon';
 import {
   CUSTOMIZATION_THEMES,
   FLOOR_SWATCHES,
@@ -21,16 +17,14 @@ import { getApplianceAssetUrl, getFurnitureAssetUrl } from '../../data/cafeAsset
 import { useGame } from '../../context/useGame';
 
 const TABS = [
-  { id: 'floors', label: 'Floors', icon: Grid },
-  { id: 'walls', label: 'Walls', icon: Layers },
+  { id: 'floors', label: 'Floors', icon: 'floor' },
+  { id: 'walls', label: 'Walls', icon: 'wall' },
   { id: 'tables', label: 'Tables', icon: Table2 },
   { id: 'chairs', label: 'Chairs', icon: Armchair },
   { id: 'counters_storage', label: 'Counters & Storage', icon: Package },
-  { id: 'appliances', label: 'Appliances', icon: Flame },
-  { id: 'stash', label: 'Stash', icon: Archive },
+  { id: 'appliances', label: 'Appliances', icon: 'appliance' },
+  { id: 'stash', label: 'Stash', icon: 'stash' },
 ];
-
-const COUNTER_STORAGE_IDS = ['counter', 'refrigerator', 'woven_basket', 'pantry_crate', 'decor'];
 
 function getThemeCount(tab, themeId, stashCount) {
   if (tab === 'stash') return stashCount;
@@ -46,12 +40,19 @@ function getThemeCount(tab, themeId, stashCount) {
       (item) => item.category === tab && (!themeId || item.theme_id === themeId)
     ).length;
   }
-  return COUNTER_STORAGE_IDS.length;
+  if (tab === 'counters_storage') {
+    return THEMED_PLACEABLE_ITEMS.filter(
+      (item) => item.category === tab && (!themeId || item.theme_id === themeId)
+    ).length + 1;
+  }
+  return 0;
 }
 
 export default function CustomizeDrawer() {
   const { state, setSelectedTool, equipPet } = useGame();
-  const [themeFilter, setThemeFilter] = useState(() => state.selectedTool.activeThemeId || '');
+  const [themeFilter, setThemeFilter] = useState(
+    () => state.selectedTool.activeThemeId || 'cozy_cartoon'
+  );
   const [applianceFilter, setApplianceFilter] = useState('');
 
   if (!state.customizeOpen) return null;
@@ -70,11 +71,14 @@ export default function CustomizeDrawer() {
       (!themeFilter || item.theme_id === themeFilter) &&
       (tab !== 'appliances' || !applianceFilter || item.baseType === applianceFilter)
   );
-  const counterStorageOptions = COUNTER_STORAGE_IDS.map((id) => ({
-    ...PLACEABLE_CATALOG[id],
-    baseType: id,
-    category: 'counters_storage',
-  }));
+  const counterStorageOptions = [
+    ...THEMED_PLACEABLE_ITEMS.filter(
+      (item) =>
+        item.category === 'counters_storage' &&
+        (!themeFilter || item.theme_id === themeFilter)
+    ),
+    { ...PLACEABLE_CATALOG.decor, baseType: 'decor', category: 'counters_storage' },
+  ];
   const selectedWallId = state.selectedTool.tab === 'walls'
     ? state.selectedTool.itemId
     : state.wallSwatch;
@@ -160,7 +164,11 @@ export default function CustomizeDrawer() {
                   : 'border-transparent text-[#4A3525] hover:bg-[#F3EAD8]'
               }`}
             >
-              <Icon className="h-3.5 w-3.5" />
+              {typeof Icon === 'string' ? (
+                <GameIcon name={Icon} className="h-3.5 w-3.5" />
+              ) : (
+                <Icon className="h-3.5 w-3.5" />
+              )}
               <span>{label}</span>
               <span className={`rounded-full px-1.5 py-0.5 text-[9px] ${active ? 'bg-white/20' : 'bg-[#F3EAD8]'}`}>
                 {count}
@@ -201,9 +209,9 @@ export default function CustomizeDrawer() {
         <div className="mt-1 flex gap-1 overflow-x-auto">
           {[
             { id: '', label: 'All Appliances' },
-            { id: 'oven', label: 'Ovens' },
-            { id: 'coffee_machine', label: 'Coffee Machines' },
-            { id: 'microwave', label: 'Microwaves' },
+            { id: 'oven', label: 'Ovens', icon: 'oven' },
+            { id: 'coffee_machine', label: 'Coffee Machines', icon: 'coffee-brewer' },
+            { id: 'microwave', label: 'Microwaves', icon: 'appliance' },
           ].map((filter) => (
             <button
               key={filter.id || 'all'}
@@ -213,6 +221,7 @@ export default function CustomizeDrawer() {
                 applianceFilter === filter.id ? 'bg-[#FDE68A] text-[#4A3525]' : 'bg-[#F3EAD8] text-[#4A3525]/75'
               }`}
             >
+              {filter.icon && <GameIcon name={filter.icon} className="mr-1 inline h-3.5 w-3.5" />}
               {filter.label}
             </button>
           ))}
@@ -266,7 +275,7 @@ export default function CustomizeDrawer() {
                     isEquipped ? 'border-[#4F6D4E] bg-emerald-100' : 'border-[#4A3525]/25 bg-[#F3EAD8]'
                   }`}
                 >
-                  <PawPrint className="h-4 w-4 shrink-0 text-[#4F6D4E]" />
+                  <GameIcon name="pet" className="h-4 w-4" />
                   <span className="min-w-0">
                     <span className="block truncate text-xs font-extrabold text-[#4A3525]">{pet.name}</span>
                     <span className="block truncate text-[10px] text-[#4A3525]/70">
@@ -281,6 +290,9 @@ export default function CustomizeDrawer() {
           visibleOptions.map((item) => {
             const active = itemId === item.id || (tab === 'walls' && selectedWallId === item.id);
             const cost = item.cost ?? PLACEABLE_CATALOG[item.baseType || item.id]?.cost;
+            const itemAssetUrl =
+              getApplianceAssetUrl(item.baseType, item.theme_id, 'S', item.variant_id) ||
+              getFurnitureAssetUrl(item.baseType, item.theme_id, 'S', item.variant_id);
             return (
               <button
                 key={item.id}
@@ -311,20 +323,12 @@ export default function CustomizeDrawer() {
                     />
                   )
                 )}
-                {tab === 'appliances' && item.baseType !== 'microwave' && (
+                {itemAssetUrl && (
                   <img
-                    src={getApplianceAssetUrl(item.baseType, item.theme_id, 'S')}
+                    src={itemAssetUrl}
                     alt=""
                     draggable="false"
                     className="h-11 w-10 shrink-0 object-contain"
-                  />
-                )}
-                {tab === 'tables' && (
-                  <img
-                    src={getFurnitureAssetUrl(item.baseType, item.theme_id, 'S')}
-                    alt=""
-                    draggable="false"
-                    className="h-11 w-11 shrink-0 object-contain"
                   />
                 )}
                 <span className="min-w-0 flex-1">

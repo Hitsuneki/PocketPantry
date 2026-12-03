@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { Backpack, BookOpen, Plus, Snowflake, Trash2, X } from 'lucide-react';
+import { Plus, Snowflake, Trash2, X } from 'lucide-react';
 import { useGame } from '../../context/useGame';
 import IndexModal from '../stations/IndexModal';
+import GameIcon from '../assets/GameIcon';
 
 function formatSpoilCountdown(expiresAt, now) {
   if (!expiresAt) return '';
@@ -35,7 +36,7 @@ export default function BottomLeft() {
           onClick={() => setModal('index')}
           className="flex cursor-pointer items-center gap-1.5 rounded-2xl border-2 border-b-4 border-amber-950 bg-[#7C3AED] px-3 py-1.5 text-xs font-extrabold text-white shadow-md transition hover:-translate-y-0.5 hover:bg-violet-700"
         >
-          <BookOpen className="h-4 w-4" />
+          <GameIcon name="recipes" className="h-4 w-4" />
           <span className="font-display">Index</span>
         </button>
         <button
@@ -44,7 +45,7 @@ export default function BottomLeft() {
           className="flex cursor-pointer items-center gap-2.5 rounded-3xl border-2 border-b-4 border-amber-900 bg-[#FDE68A] px-4 py-3 text-amber-950 shadow-lg transition hover:-translate-y-0.5 hover:bg-[#F59E0B]/80"
         >
           <div className="flex h-9 w-9 items-center justify-center rounded-2xl border-2 border-amber-900 bg-[#FFFBEB]">
-            <Backpack className="h-5 w-5 text-[#EA580C]" />
+            <GameIcon name="ingredients" className="h-5 w-5" />
           </div>
           <div className="text-left">
             <div className="font-display text-sm font-bold leading-tight">Inventory</div>
@@ -59,7 +60,7 @@ export default function BottomLeft() {
             <div className="flex items-center justify-between border-b-2 border-amber-900/15 pb-3">
               <div className="flex items-center gap-2.5">
                 <div className="flex h-10 w-10 items-center justify-center rounded-2xl border-2 border-amber-900 bg-[#FEF3C7]">
-                  <Backpack className="h-5 w-5 text-[#EA580C]" />
+                  <GameIcon name="ingredients" className="h-5 w-5" />
                 </div>
                 <div>
                   <h2 className="font-display text-xl font-bold text-amber-950">Forager&apos;s Satchel</h2>

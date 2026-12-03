@@ -828,6 +828,7 @@ export function createInitialGameState() {
       baseType: 'chair',
       theme_id: 'cozy_cartoon',
       variant_id: 'chair_cozy_cartoon',
+      activeThemeId: 'cozy_cartoon',
       facing: 'S',
     },
     grid: createStarterGrid(),

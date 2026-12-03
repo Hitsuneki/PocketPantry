@@ -14,6 +14,7 @@ import {
   getApplianceUpgradeCost,
   getStaffUpgradeCost,
 } from '../data/seedData';
+
 import { APOTHECARY_FORMULAS, WILD_RUNE } from '../data/apothecary';
 import { INGREDIENT_CATALOG, SPOIL_DURATION_MS, STORAGE_CONTAINERS } from '../data/catalog';
 import { FLOOR_SWATCHES, THEMED_PLACEABLE_ITEMS, WALL_SWATCHES } from '../data/cafeCustomizationCatalog';
@@ -23,6 +24,7 @@ import { playSfx } from '../utils/soundFx';
 import { GameContext } from './useGame';
 import { api } from '../services/api';
 
+const CHAIR_FACING_ORDER = ['N', 'W', 'S', 'E'];
 const STORAGE_KEY = 'pocket_pantry_milestone1_v1';
 const WILD_FORAGE_COOLDOWN_MS = 60_000;
 const HARVEST_CROPS = {
@@ -1406,8 +1408,9 @@ export function GameProvider({ children, initialState }) {
     setState((prev) => {
       const cell = prev.grid?.[row]?.[col];
       if (!cell || !cell.objectType) return prev;
-      const idx = FACING_ORDER.indexOf(cell.facing);
-      const nextFacing = FACING_ORDER[(idx + 1) % FACING_ORDER.length];
+      const facingOrder = cell.objectType === 'chair' ? CHAIR_FACING_ORDER : FACING_ORDER;
+      const idx = facingOrder.indexOf(cell.facing);
+      const nextFacing = facingOrder[(idx + 1) % facingOrder.length];
 
       const nextGrid = prev.grid.map((r, rIdx) =>
         rIdx === row
@@ -1468,12 +1471,19 @@ export function GameProvider({ children, initialState }) {
       ...prev,
       grid: prev.grid.map((row) =>
         row.map((cell) => {
-          if (!['table', 'chair', ...APPLIANCE_TYPES].includes(cell.objectType)) {
+          const variant =
+            THEMED_PLACEABLE_ITEMS.find(
+              (item) =>
+                item.theme_id === themeId &&
+                item.baseType === cell.objectType &&
+                item.variant_id === cell.variant_id
+            ) ||
+            THEMED_PLACEABLE_ITEMS.find(
+              (item) => item.theme_id === themeId && item.baseType === cell.objectType
+            );
+          if (!variant && !APPLIANCE_TYPES.includes(cell.objectType)) {
             return { ...cell, floorSwatch: floor.id };
           }
-          const variant = THEMED_PLACEABLE_ITEMS.find(
-            (item) => item.theme_id === themeId && item.baseType === cell.objectType
-          );
           return {
             ...cell,
             floorSwatch: floor.id,
@@ -2864,8 +2874,17 @@ export function GameProvider({ children, initialState }) {
 
   const rotateBrushFacing = useCallback(() => {
     setState((prev) => {
-      const idx = FACING_ORDER.indexOf(prev.selectedTool.facing);
-      const nextFacing = FACING_ORDER[(idx + 1) % FACING_ORDER.length];
+      const selectedStashItem =
+        prev.selectedTool.tab === 'stash'
+          ? prev.stash?.find((item) => item.stashId === prev.selectedTool.stashId)
+          : null;
+      const isChair =
+        prev.selectedTool.tab === 'stash'
+          ? selectedStashItem?.objectType === 'chair'
+          : prev.selectedTool.baseType === 'chair' || prev.selectedTool.tab === 'chairs';
+      const facingOrder = isChair ? CHAIR_FACING_ORDER : FACING_ORDER;
+      const idx = facingOrder.indexOf(prev.selectedTool.facing);
+      const nextFacing = facingOrder[(idx + 1) % facingOrder.length];
       playSfx('rotate', prev.settings);
       return {
         ...prev,

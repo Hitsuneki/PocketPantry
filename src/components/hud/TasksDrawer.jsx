@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import { Award, CheckCircle2, ClipboardList, Sparkles, Sun, X } from 'lucide-react';
+import { Award, CheckCircle2, Sparkles, Sun, X } from 'lucide-react';
 import { useGame } from '../../context/useGame';
+import GameIcon from '../assets/GameIcon';
 
 const TABS = [
-  { key: 'missions', label: 'Missions', icon: ClipboardList },
+  { key: 'missions', label: 'Missions', icon: 'tasks' },
   { key: 'daily', label: 'Daily', icon: Sun },
   { key: 'rewards', label: 'Rewards', icon: Award },
 ];
@@ -27,7 +28,7 @@ export default function TasksDrawer() {
         onClick={() => setIsOpen((v) => !v)}
         className="relative flex cursor-pointer flex-col items-center gap-1 rounded-2xl border-2 border-b-4 border-amber-900 bg-[#FFFBEB] px-3 py-3 text-amber-950 shadow-lg transition hover:-translate-y-0.5 hover:bg-[#FEF3C7]"
       >
-        <ClipboardList className="h-6 w-6 text-[#EA580C]" />
+        <GameIcon name="tasks" className="h-6 w-6" />
         <span className="font-display text-xs font-bold">Tasks</span>
         {readyCount > 0 && (
           <span className="absolute -right-1.5 -top-1.5 flex h-5 min-w-5 items-center justify-center rounded-full border-2 border-amber-950 bg-[#10B981] px-1 text-[10px] font-extrabold text-white">
@@ -65,7 +66,11 @@ export default function TasksDrawer() {
                       : 'text-amber-800 hover:bg-[#FFFBEB]/60'
                   }`}
                 >
-                  <Icon className="h-3.5 w-3.5" />
+                  {typeof Icon === 'string' ? (
+                    <GameIcon name={Icon} className="h-3.5 w-3.5" />
+                  ) : (
+                    <Icon className="h-3.5 w-3.5" />
+                  )}
                   <span>{label}</span>
                 </button>
               );

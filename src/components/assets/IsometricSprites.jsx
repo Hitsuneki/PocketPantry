@@ -245,13 +245,20 @@ export function IsoWallSegment({ side, index, swatch }) {
   );
 }
 
-export function FacingBadgeArrow({ facing }) {
-  const vectors = {
+export function FacingBadgeArrow({ facing, type }) {
+  const defaultVectors = {
     N: { x2: 64, y2: 11 },
     E: { x2: 64, y2: 33 },
     S: { x2: 20, y2: 33 },
     W: { x2: 20, y2: 11 },
   };
+  const chairVectors = {
+    N: { x2: 20, y2: 11 },
+    W: { x2: 64, y2: 11 },
+    E: { x2: 20, y2: 33 },
+    S: { x2: 64, y2: 33 },
+  };
+  const vectors = type === 'chair' ? chairVectors : defaultVectors;
   const v = vectors[facing] || vectors.S;
   return (
     <svg width="84" height="44" viewBox="0 0 84 44" className="pointer-events-none">
@@ -279,41 +286,61 @@ export function IsoObjectSprite({
   isReady = false,
   assetUrl,
 }) {
+  const smallerObject = ['oven', 'coffee_machine', 'microwave', 'refrigerator', 'table', 'chair'].includes(type);
+  const spriteScale = !assetUrl && smallerObject ? 0.8 : 1;
+  let sprite;
   if (assetUrl) {
-    return (
+    sprite = (
       <img
         src={assetUrl}
         alt=""
         draggable="false"
-        className="pointer-events-none block h-[96px] w-[88px] object-contain"
+        className="pointer-events-none block"
       />
     );
+  } else {
+    switch (type) {
+      case 'table':
+        sprite = <TableSprite />;
+        break;
+      case 'chair':
+        sprite = <ChairSprite facing={facing} />;
+        break;
+      case 'counter':
+        sprite = <CounterSprite facing={facing} />;
+        break;
+      case 'refrigerator':
+        sprite = <RefrigeratorSprite facing={facing} />;
+        break;
+      case 'woven_basket':
+        sprite = <WovenBasketSprite />;
+        break;
+      case 'pantry_crate':
+        sprite = <PantryCrateSprite facing={facing} />;
+        break;
+      case 'decor':
+        sprite = <DecorSprite />;
+        break;
+      case 'oven':
+        sprite = <OvenSprite facing={facing} isCooking={isCooking} isReady={isReady} />;
+        break;
+      case 'coffee_machine':
+        sprite = <CoffeeMachineSprite facing={facing} isCooking={isCooking} isReady={isReady} />;
+        break;
+      case 'microwave':
+        sprite = <MicrowaveSprite facing={facing} isCooking={isCooking} isReady={isReady} />;
+        break;
+      default:
+        sprite = null;
+    }
   }
 
-  switch (type) {
-    case 'table':
-      return <TableSprite />;
-    case 'chair':
-      return <ChairSprite facing={facing} />;
-    case 'counter':
-      return <CounterSprite facing={facing} />;
-    case 'refrigerator':
-      return <RefrigeratorSprite facing={facing} />;
-    case 'woven_basket':
-      return <WovenBasketSprite />;
-    case 'pantry_crate':
-      return <PantryCrateSprite facing={facing} />;
-    case 'decor':
-      return <DecorSprite />;
-    case 'oven':
-      return <OvenSprite facing={facing} isCooking={isCooking} isReady={isReady} />;
-    case 'coffee_machine':
-      return <CoffeeMachineSprite facing={facing} isCooking={isCooking} isReady={isReady} />;
-    case 'microwave':
-      return <MicrowaveSprite facing={facing} isCooking={isCooking} isReady={isReady} />;
-    default:
-      return null;
-  }
+  if (spriteScale === 1) return sprite;
+  return (
+    <div style={{ transform: `scale(${spriteScale})`, transformOrigin: 'bottom center' }}>
+      {sprite}
+    </div>
+  );
 }
 
 function TableSprite() {
@@ -375,12 +402,8 @@ function ChairBackrest({ facing }) {
 }
 
 function ChairSprite({ facing }) {
-  // Backrest position based on facing direction:
-  // N (up-right) -> backrest at S (down-left)
-  // S (down-left) -> backrest at N (up-right)
-  // E (down-right) -> backrest at W (up-left)
-  // W (up-left) -> backrest at E (down-right)
-  const backrestInFront = facing === 'N' || facing === 'W';
+  const renderFacing = { N: 'W', W: 'N', E: 'S', S: 'E' }[facing] || 'E';
+  const backrestInFront = renderFacing === 'N' || renderFacing === 'W';
 
   return (
     <svg width="88" height="84" viewBox="0 0 88 84" className="overflow-visible pointer-events-none">
@@ -391,7 +414,7 @@ function ChairSprite({ facing }) {
       <line x1="59" y1="44" x2="59" y2="60" stroke="#451A03" strokeWidth="3.5" strokeLinecap="round" />
       <line x1="44" y1="51" x2="44" y2="66" stroke="#451A03" strokeWidth="3.5" strokeLinecap="round" />
 
-      {!backrestInFront && <ChairBackrest facing={facing} />}
+      {!backrestInFront && <ChairBackrest facing={renderFacing} />}
 
       {/* Wooden Seat Base + Cushion */}
       <polygon points="44,32 62,41 44,50 26,41" fill="#D97706" stroke="#451A03" strokeWidth="2" strokeLinejoin="round" />
@@ -399,7 +422,7 @@ function ChairSprite({ facing }) {
       {/* Cushion Stitch */}
       <ellipse cx="44" cy="41" rx="5" ry="2.5" fill="#FECDD3" opacity="0.8" />
 
-      {backrestInFront && <ChairBackrest facing={facing} />}
+      {backrestInFront && <ChairBackrest facing={renderFacing} />}
     </svg>
   );
 }

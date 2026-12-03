@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import { ArrowUpCircle, Clock, Flame, Plus, Sparkles, X } from 'lucide-react';
+import { ArrowUpCircle, Clock, Plus, Sparkles, X } from 'lucide-react';
 import { PLACEABLE_CATALOG, getApplianceUpgradeCost } from '../../data/seedData';
 import { CUSTOMIZATION_THEMES, THEMED_PLACEABLE_ITEMS } from '../../data/cafeCustomizationCatalog';
 import { getApplianceAssetUrl } from '../../data/cafeAssetManifest';
 import { useGame } from '../../context/useGame';
+import GameIcon from '../assets/GameIcon';
 
 function formatRemaining(ms) {
   const totalSec = Math.max(0, Math.ceil(ms / 1000));
@@ -38,8 +39,15 @@ export default function ApplianceModal({ target, onClose }) {
   const applianceAssetUrl = getApplianceAssetUrl(
     cell.objectType,
     cell.theme_id || 'cozy_cartoon',
-    cell.facing
+    cell.facing,
+    cell.variant_id
   );
+  const applianceIcon =
+    cell.objectType === 'oven'
+      ? 'oven'
+      : cell.objectType === 'coffee_machine'
+        ? 'coffee-brewer'
+        : 'appliance';
   const { level, slots } = cell.applianceState;
   const upgradeCost = getApplianceUpgradeCost(level);
   const canAffordUpgrade = state.player.gold >= upgradeCost && level < 6;
@@ -66,7 +74,7 @@ export default function ApplianceModal({ target, onClose }) {
                   className="h-full w-full object-contain"
                 />
               ) : (
-                <Flame className="h-6 w-6 text-[#EA580C]" />
+                <GameIcon name={applianceIcon} className="h-6 w-6" />
               )}
             </div>
             <div>

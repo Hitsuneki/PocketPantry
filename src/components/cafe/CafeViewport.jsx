@@ -1,12 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Archive,
   Check,
-  Coins,
   Eye,
   EyeOff,
   Move,
-  Paintbrush,
   RotateCcw,
   RotateCw,
   ShoppingBasket,
@@ -26,6 +23,7 @@ import {
 import { CUSTOMIZATION_THEMES, THEMED_PLACEABLE_ITEMS } from '../../data/cafeCustomizationCatalog';
 import { getApplianceAssetUrl, getFurnitureAssetUrl } from '../../data/cafeAssetManifest';
 import { useGame } from '../../context/useGame';
+import GameIcon from '../assets/GameIcon';
 import { getAdjacentTile } from '../../utils/seatingValidator';
 import {
   CustomerCritterSprite,
@@ -482,7 +480,22 @@ export default function CafeViewport() {
       ? selectedBaseObject
       : null;
   const previewThemeId = stashSelection?.theme_id || selectedThemeAsset?.theme_id || state.selectedTool.theme_id;
+  const previewVariantId =
+    stashSelection?.variant_id || selectedThemeAsset?.variant_id || state.selectedTool.variant_id;
   const previewThemeFilter = CUSTOMIZATION_THEMES.find((theme) => theme.id === previewThemeId)?.filter;
+  const previewAssetUrl = APPLIANCE_TYPES.includes(previewObjectType) || previewObjectType === 'refrigerator'
+    ? getApplianceAssetUrl(
+        previewObjectType,
+        previewThemeId || state.selectedTool.activeThemeId || 'cozy_cartoon',
+        state.selectedTool.facing,
+        previewVariantId
+      )
+    : getFurnitureAssetUrl(
+        previewObjectType,
+        previewThemeId || state.selectedTool.activeThemeId || 'cozy_cartoon',
+        state.selectedTool.facing,
+        previewVariantId
+      );
   const previewCell = hoveredTile ? state.grid[hoveredTile.row]?.[hoveredTile.col] : null;
   const previewSeatTarget = previewObjectType === 'chair' && hoveredTile
     ? getAdjacentTile(hoveredTile.row, hoveredTile.col, state.selectedTool.facing)
@@ -523,9 +536,9 @@ export default function CafeViewport() {
               Auto Cutaway: {autoCutaway ? 'ON' : 'OFF'}
             </button>
             {[
-              { id: 'place', label: 'Place / Paint', Icon: Paintbrush },
+              { id: 'place', label: 'Place / Paint', Icon: 'customize' },
               { id: 'move', label: 'Move', Icon: Move },
-              { id: 'stash', label: 'Stash', Icon: Archive },
+              { id: 'stash', label: 'Stash', Icon: 'stash' },
             ].map(({ id, label, Icon }) => (
               <button
                 key={id}
@@ -541,7 +554,12 @@ export default function CafeViewport() {
                     : 'bg-[#F3EAD8] text-[#4A3525]'
                 }`}
               >
-                <Icon className="h-3.5 w-3.5" /> {label}
+                {typeof Icon === 'string' ? (
+                  <GameIcon name={Icon} className="h-3.5 w-3.5" />
+                ) : (
+                  <Icon className="h-3.5 w-3.5" />
+                )}{' '}
+                {label}
               </button>
             ))}
             <button
@@ -844,27 +862,15 @@ export default function CafeViewport() {
                 zIndex: 500 + hoveredTile.row + hoveredTile.col,
               }}
             >
-              <div style={{ filter: APPLIANCE_TYPES.includes(previewObjectType) || previewObjectType === 'table' ? undefined : previewThemeFilter || undefined }}>
+              <div style={{ filter: previewAssetUrl ? undefined : previewThemeFilter || undefined }}>
                 <IsoObjectSprite
                   type={previewObjectType}
                   facing={state.selectedTool.facing}
-                  assetUrl={
-                    APPLIANCE_TYPES.includes(previewObjectType)
-                      ? getApplianceAssetUrl(
-                          previewObjectType,
-                          previewThemeId || state.selectedTool.activeThemeId || 'cozy_cartoon',
-                          state.selectedTool.facing
-                        )
-                      : getFurnitureAssetUrl(
-                          previewObjectType,
-                          previewThemeId || state.selectedTool.activeThemeId || 'cozy_cartoon',
-                          state.selectedTool.facing
-                        )
-                  }
+                  assetUrl={previewAssetUrl}
                 />
               </div>
               <div className="absolute left-1/2 top-[44px] -translate-x-1/2">
-                <FacingBadgeArrow facing={state.selectedTool.facing} />
+                <FacingBadgeArrow facing={state.selectedTool.facing} type={previewObjectType} />
               </div>
               {previewPairedWithTable && (
                 <span className="absolute -top-3 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full border border-[#4A3525] bg-[#8EA276] px-2 py-0.5 text-[9px] font-extrabold text-white shadow">
@@ -904,6 +910,7 @@ export default function CafeViewport() {
             if (!cell.objectType) return null;
             const { x, y } = getTileScreenPos(row, col);
             const isAppliance = APPLIANCE_TYPES.includes(cell.objectType);
+            const usesApplianceArt = isAppliance || cell.objectType === 'refrigerator';
             const isChair = cell.objectType === 'chair';
             const chairValid = isChair ? seating.chairStatus[`${row},${col}`] : true;
             const isSelected =
@@ -913,16 +920,18 @@ export default function CafeViewport() {
             const cutAway = shouldCutObject(cell, row, col);
             const objectThemeFilter =
               CUSTOMIZATION_THEMES.find((theme) => theme.id === cell.theme_id)?.filter;
-            const objectAssetUrl = APPLIANCE_TYPES.includes(cell.objectType)
+            const objectAssetUrl = usesApplianceArt
               ? getApplianceAssetUrl(
                   cell.objectType,
                   cell.theme_id || 'cozy_cartoon',
-                  cell.facing
+                  cell.facing,
+                  cell.variant_id
                 )
               : getFurnitureAssetUrl(
                   cell.objectType,
                   cell.theme_id || 'cozy_cartoon',
-                  cell.facing
+                  cell.facing,
+                  cell.variant_id
                 );
 
             const slots = cell.applianceState?.slots || [];
@@ -964,7 +973,7 @@ export default function CafeViewport() {
                 {/* Facing Arrow Hint ONLY in Customize Mode */}
                 {state.customizeOpen && (isSelected || isHovered) && (
                   <div className="pointer-events-none absolute left-1/2 top-[44px] -translate-x-1/2">
-                    <FacingBadgeArrow facing={cell.facing} />
+                    <FacingBadgeArrow facing={cell.facing} type={cell.objectType} />
                   </div>
                 )}
 
@@ -1051,7 +1060,7 @@ export default function CafeViewport() {
                     counterCount === 0 ? 'cursor-not-allowed bg-[#F43F5E] text-white' : 'cursor-pointer bg-[#F59E0B] hover:bg-amber-400'
                   }`}
                 >
-                  <Coins className="h-3 w-3" />
+                  <GameIcon name="gold" className="h-3 w-3" />
                   <span>{bonuses.hasActiveCashier ? 'Checking Out...' : 'Collect!'}</span>
                 </button>
               )}

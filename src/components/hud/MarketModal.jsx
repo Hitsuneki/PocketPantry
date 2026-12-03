@@ -1,6 +1,7 @@
-import { Clock, Coins, Lock, Package, RefreshCw, Sparkles, X } from 'lucide-react';
+import { Clock, Lock, RefreshCw, Sparkles, X } from 'lucide-react';
 import { useGame } from '../../context/useGame';
 import { MarketKeeperMascot } from '../assets/IsometricSprites';
+import GameIcon from '../assets/GameIcon';
 
 function formatTimer(ms) {
   const sec = Math.max(0, Math.ceil(ms / 1000));
@@ -51,7 +52,7 @@ export default function MarketModal({ onClose }) {
                     : 'border-[#4A3525]/40 bg-[#F3EAD8] text-[#4A3525]'
                 }`}
               >
-                <Package className="h-3.5 w-3.5 text-[#4F6D4E]" />
+                <GameIcon name="stash" className="h-3.5 w-3.5" />
                 {usage.totalUsed}/{capacities.total}
               </span>
             </div>
@@ -152,7 +153,7 @@ export default function MarketModal({ onClose }) {
                             : 'cursor-not-allowed bg-stone-200 text-stone-500'
                         }`}
                       >
-                        <Coins className="h-3.5 w-3.5" />
+                        <GameIcon name="gold" className="h-3.5 w-3.5" />
                         <span>{slot.price}G</span>
                       </button>
                     )}

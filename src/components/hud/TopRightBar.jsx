@@ -1,22 +1,14 @@
 import { useEffect, useState } from 'react';
 import {
-  ArrowLeft,
-  Briefcase,
   Gift,
-  LogOut,
-  Mail,
   Pause,
   Play,
-  RotateCcw,
-  Settings,
   Shuffle,
   SkipBack,
   SkipForward,
-  Store,
-  Volume2,
-  VolumeX,
   X,
 } from 'lucide-react';
+import GameIcon from '../assets/GameIcon';
 import { useBgm } from '../../context/useBgm';
 import { useGame } from '../../context/useGame';
 import { api } from '../../services/api';
@@ -84,7 +76,7 @@ export default function TopRightBar({ onOpenMarket, onOpenStaff, onLogout, custo
               aria-label="Open Market"
               className="flex h-12 cursor-pointer items-center gap-1.5 rounded-2xl border-2 border-b-4 border-[#4A3525] bg-[#FFFBEB] px-3 text-[#4A3525] shadow-md transition hover:-translate-y-0.5 hover:bg-[#FDE68A]"
             >
-              <Store className="h-5 w-5 text-[#C86D51]" />
+              <GameIcon name="market" className="h-5 w-5" />
               <span className="hidden font-display text-xs font-bold sm:inline">Market</span>
             </button>
 
@@ -97,7 +89,7 @@ export default function TopRightBar({ onOpenMarket, onOpenStaff, onLogout, custo
               aria-label="Open Staff Management"
               className="relative flex h-12 cursor-pointer items-center gap-1.5 rounded-2xl border-2 border-b-4 border-[#4A3525] bg-[#FFFBEB] px-3 text-[#4A3525] shadow-md transition hover:-translate-y-0.5 hover:bg-[#FDE68A]"
             >
-              <Briefcase className="h-5 w-5 text-[#4F6D4E]" />
+              <GameIcon name="staff" className="h-5 w-5" />
               <span className="hidden font-display text-xs font-bold sm:inline">Staff</span>
               {tipsReady && (
                 <span className="absolute -right-1 -top-1 h-3 w-3 rounded-full border-2 border-[#4A3525] bg-[#D99B52]" />
@@ -112,7 +104,7 @@ export default function TopRightBar({ onOpenMarket, onOpenStaff, onLogout, custo
             onClick={exitCustomization}
             className="flex h-12 cursor-pointer items-center gap-1 rounded-2xl border-2 border-b-4 border-[#4A3525] bg-[#4F6D4E] px-3 text-xs font-extrabold text-white shadow-md transition hover:bg-[#36513B]"
           >
-            <ArrowLeft className="h-4 w-4" />
+            <GameIcon name="back" className="h-4 w-4" />
             <span>Back to Café</span>
           </button>
         )}
@@ -124,7 +116,7 @@ export default function TopRightBar({ onOpenMarket, onOpenStaff, onLogout, custo
           aria-label="Open Mail"
           className="relative flex h-12 w-12 cursor-pointer items-center justify-center rounded-2xl border-2 border-b-4 border-[#4A3525] bg-[#FFFBEB] text-[#4A3525] shadow-md transition hover:-translate-y-0.5 hover:bg-[#FEF3C7] active:translate-y-0"
         >
-          <Mail className="h-5 w-5" />
+          <GameIcon name="mail" className="h-5 w-5" />
           {unreadCount > 0 && (
             <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full border-2 border-[#4A3525] bg-[#F43F5E] px-1 text-[10px] font-extrabold text-white">
               {unreadCount}
@@ -142,7 +134,7 @@ export default function TopRightBar({ onOpenMarket, onOpenStaff, onLogout, custo
           aria-label="Open Settings"
           className="flex h-12 w-12 cursor-pointer items-center justify-center rounded-2xl border-2 border-b-4 border-[#4A3525] bg-[#F3EAD8] text-[#4A3525] shadow-md transition hover:-translate-y-0.5 hover:bg-[#FDE68A] active:translate-y-0"
         >
-          <Settings className="h-5 w-5" />
+          <GameIcon name="settings" className="h-5 w-5" />
         </button>
       </div>
 
@@ -151,7 +143,7 @@ export default function TopRightBar({ onOpenMarket, onOpenStaff, onLogout, custo
         <div className="pointer-events-auto fixed right-4 top-20 z-40 w-[340px] max-w-[calc(100vw-2rem)] rounded-3xl border-2 border-b-4 border-[#4A3525] bg-[#FFFBEB] p-4 shadow-2xl">
           <div className="flex items-center justify-between border-b-2 border-[#4A3525]/15 pb-2.5">
             <div className="flex items-center gap-2">
-              <Mail className="h-5 w-5 text-[#C86D51]" />
+              <GameIcon name="mail" className="h-5 w-5" />
               <h2 className="font-display text-lg font-bold text-[#4A3525]">Pigeon Postbox</h2>
             </div>
             <button
@@ -227,7 +219,7 @@ export default function TopRightBar({ onOpenMarket, onOpenStaff, onLogout, custo
           <div className="w-full max-w-md rounded-3xl border-2 border-b-4 border-[#4A3525] bg-[#FFFBEB] p-5 shadow-2xl">
             <div className="flex items-center justify-between border-b-2 border-[#4A3525]/15 pb-3">
               <div className="flex items-center gap-2">
-                <Settings className="h-5 w-5 text-[#4A3525]" />
+                <GameIcon name="settings" className="h-5 w-5" />
                 <h2 className="font-display text-xl font-bold text-[#4A3525]">Café Settings</h2>
               </div>
               <button
@@ -243,11 +235,10 @@ export default function TopRightBar({ onOpenMarket, onOpenStaff, onLogout, custo
               <div className="rounded-2xl border-2 border-[#4A3525]/40 bg-[#F3EAD8] p-3.5">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2 font-bold text-[#4A3525]">
-                    {state.settings.sfxEnabled ? (
-                      <Volume2 className="h-4 w-4 text-[#4F6D4E]" />
-                    ) : (
-                      <VolumeX className="h-4 w-4 text-amber-700" />
-                    )}
+                    <GameIcon
+                      name={state.settings.sfxEnabled ? 'sfx-on' : 'sfx-off'}
+                      className="h-4 w-4"
+                    />
                     <span className="text-sm">Sound Effects (SFX)</span>
                   </div>
                   <button
@@ -278,11 +269,7 @@ export default function TopRightBar({ onOpenMarket, onOpenStaff, onLogout, custo
               <div className="rounded-2xl border-2 border-[#4A3525]/40 bg-[#F3EAD8] p-3.5">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2 font-bold text-[#4A3525]">
-                    {bgmEnabled ? (
-                      <Volume2 className="h-4 w-4 text-[#7C3AED]" />
-                    ) : (
-                      <VolumeX className="h-4 w-4 text-amber-700" />
-                    )}
+                    <GameIcon name={bgmEnabled ? 'bgm-on' : 'bgm-off'} className="h-4 w-4" />
                     <span className="text-sm">Cozy Ambience (BGM)</span>
                   </div>
                   <button
@@ -399,7 +386,7 @@ export default function TopRightBar({ onOpenMarket, onOpenStaff, onLogout, custo
                   }}
                   className="flex cursor-pointer items-center justify-center gap-1.5 rounded-2xl border-2 border-b-4 border-[#4A3525] bg-[#FDE68A] px-3 py-2.5 text-sm font-extrabold text-[#4A3525] transition hover:bg-[#D99B52]"
                 >
-                  <RotateCcw className="h-4 w-4" />
+                  <GameIcon name="reset" className="h-4 w-4" />
                   <span>Reset Demo Data</span>
                 </button>
 
@@ -424,7 +411,7 @@ export default function TopRightBar({ onOpenMarket, onOpenStaff, onLogout, custo
                   }}
                   className="flex cursor-pointer items-center justify-center gap-1.5 rounded-2xl border-2 border-b-4 border-[#4A3525] bg-[#F43F5E] px-3 py-2.5 text-sm font-extrabold text-white transition hover:bg-rose-600"
                 >
-                  <LogOut className="h-4 w-4" />
+                  <GameIcon name="logout" className="h-4 w-4" />
                   <span>{confirmLogout ? 'Confirm Logout' : 'Logout'}</span>
                 </button>
               </div>

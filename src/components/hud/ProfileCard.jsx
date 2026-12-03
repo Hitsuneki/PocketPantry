@@ -1,4 +1,4 @@
-import { Coins, Sparkles } from 'lucide-react';
+import GameIcon from '../assets/GameIcon';
 import { useGame } from '../../context/useGame';
 
 function CritterAvatar() {
@@ -67,11 +67,11 @@ export default function ProfileCard() {
         {/* Gold & Reputation Counters */}
         <div className="mt-1.5 flex items-center gap-2">
           <div className="flex items-center gap-1 rounded-xl border border-amber-900/40 bg-[#FEF3C7] px-2 py-0.5 text-xs font-extrabold text-amber-950">
-            <Coins className="h-3.5 w-3.5 text-[#D97706]" />
+            <GameIcon name="gold" className="h-3.5 w-3.5" />
             <span>{player.gold}</span>
           </div>
           <div className="flex items-center gap-1 rounded-xl border border-amber-900/40 bg-[#FDE68A]/70 px-2 py-0.5 text-xs font-extrabold text-amber-950">
-            <Sparkles className="h-3.5 w-3.5 text-[#EA580C]" />
+            <GameIcon name="reputation" className="h-3.5 w-3.5" />
             <span>{player.reputation} Rep</span>
           </div>
         </div>

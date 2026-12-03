@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { Coins, X } from 'lucide-react';
+import { X } from 'lucide-react';
 import { useGame } from '../../context/useGame';
+import GameIcon from '../assets/GameIcon';
 
 const MAX_GOLD = 1_000_000_000;
 
@@ -48,7 +49,7 @@ export default function DevCheatPanel() {
         >
           <div className="mb-3 flex items-center justify-between">
             <h2 className="flex items-center gap-2 font-display font-extrabold">
-              <Coins className="h-5 w-5 text-amber-600" />
+              <GameIcon name="gold" className="h-5 w-5" />
               Developer Cheats
             </h2>
             <button
@@ -112,7 +113,7 @@ export default function DevCheatPanel() {
         aria-expanded={open}
         className="flex cursor-pointer items-center gap-2 rounded-xl border-2 border-b-4 border-[#4A3525] bg-[#FDE68A] px-3 py-2 text-xs font-extrabold text-[#4A3525] shadow-lg hover:bg-amber-300"
       >
-        <Coins className="h-4 w-4" />
+        <GameIcon name="gold" className="h-4 w-4" />
         Dev Cheats
       </button>
     </div>

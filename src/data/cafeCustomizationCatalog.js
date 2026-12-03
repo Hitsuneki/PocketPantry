@@ -204,11 +204,25 @@ export const WALL_SWATCHES = [
   ),
 ];
 
+const PLACEABLE_NAMES = {
+  table: 'Table',
+  chair: 'Chair',
+  counter: 'Counter',
+  woven_basket: 'Woven Basket',
+  pantry_crate: 'Pantry Crate',
+};
+
 const themedFurniture = CUSTOMIZATION_THEMES.flatMap((theme) =>
-  ['table', 'chair'].map((baseType) => ({
+  [
+    { baseType: 'table', category: 'tables' },
+    { baseType: 'chair', category: 'chairs' },
+    { baseType: 'counter', category: 'counters_storage' },
+    { baseType: 'woven_basket', category: 'counters_storage' },
+    { baseType: 'pantry_crate', category: 'counters_storage' },
+  ].map(({ baseType, category }) => ({
     id: `${baseType}_${theme.id}`,
-    name: `${theme.name} ${baseType === 'table' ? 'Table' : 'Chair'}`,
-    category: baseType === 'table' ? 'tables' : 'chairs',
+    name: `${theme.name} ${PLACEABLE_NAMES[baseType]}`,
+    category,
     baseType,
     theme_id: theme.id,
     variant_id: `${baseType}_${theme.id}`,
@@ -216,45 +230,79 @@ const themedFurniture = CUSTOMIZATION_THEMES.flatMap((theme) =>
 );
 
 const applianceNames = {
-  oven: 'Oven',
-  coffee_machine: 'Coffee Machine',
-  microwave: 'Microwave',
+  oven: { name: 'Oven', category: 'appliances' },
+  coffee_machine: { name: 'Coffee Machine', category: 'appliances' },
+  microwave: { name: 'Microwave', category: 'appliances' },
+  refrigerator: { name: 'Refrigerator', category: 'counters_storage' },
 };
 
 const themedAppliances = CUSTOMIZATION_THEMES.flatMap((theme) =>
-  Object.entries(applianceNames).flatMap(([baseType, name]) => {
+  Object.entries(applianceNames).flatMap(([baseType, { name, category }]) => {
     const item = {
       id: `${theme.id}_${baseType}`,
       name: `${theme.name} ${name}`,
-      category: 'appliances',
+      category,
       baseType,
       theme_id: theme.id,
       variant_id: `${theme.id}_${baseType}`,
     };
-    if (theme.id !== 'cozy_cartoon' || baseType !== 'oven') return [item];
-    return [
-      {
-        ...item,
-        id: 'cozy_hearth_oven',
-        name: 'Cozy Hearth Oven',
-        variant_id: 'cozy_hearth_oven',
-      },
-      {
-        ...item,
-        id: 'cozy_brick_oven',
-        name: 'Cozy Brick Oven',
-        variant_id: 'cozy_brick_oven',
-      },
-    ];
+    if (theme.id !== 'cozy_cartoon') return [item];
+    if (baseType === 'oven') {
+      return [
+        {
+          ...item,
+          id: 'cozy_hearth_oven',
+          name: 'Cozy Hearth Oven',
+          variant_id: 'cozy_hearth_oven',
+        },
+        {
+          ...item,
+          id: 'cozy_brick_oven',
+          name: 'Mintdrop Oven',
+          variant_id: 'cozy_brick_oven',
+        },
+      ];
+    }
+    if (baseType === 'coffee_machine') {
+      return [
+        item,
+        {
+          ...item,
+          id: 'cozy_mintdrop_coffee_machine',
+          name: 'Mintdrop Espresso Machine',
+          variant_id: 'cozy_mintdrop_coffee_machine',
+        },
+      ];
+    }
+    return [item];
   })
 );
 
-export const THEMED_PLACEABLE_ITEMS = [...themedFurniture, ...themedAppliances];
+export const THEMED_PLACEABLE_ITEMS = [
+  ...themedFurniture,
+  ...themedAppliances,
+  {
+    id: 'cozy_mintdrop_counter',
+    name: 'Mintdrop Diner Counter',
+    category: 'counters_storage',
+    baseType: 'counter',
+    theme_id: 'cozy_cartoon',
+    variant_id: 'cozy_mintdrop_counter',
+  },
+  {
+    id: 'cozy_peachdrop_table',
+    name: 'Peachdrop Diner Table',
+    category: 'tables',
+    baseType: 'table',
+    theme_id: 'cozy_cartoon',
+    variant_id: 'cozy_peachdrop_table',
+  },
+];
 
 export const CUSTOMIZATION_CATALOG_COUNTS = {
   floors: FLOOR_SWATCHES.length,
   walls: WALL_SWATCHES.length,
-  tables: themedFurniture.filter((item) => item.category === 'tables').length,
-  chairs: themedFurniture.filter((item) => item.category === 'chairs').length,
-  appliances: themedAppliances.length,
+  tables: THEMED_PLACEABLE_ITEMS.filter((item) => item.category === 'tables').length,
+  chairs: THEMED_PLACEABLE_ITEMS.filter((item) => item.category === 'chairs').length,
+  appliances: THEMED_PLACEABLE_ITEMS.filter((item) => item.category === 'appliances').length,
 };

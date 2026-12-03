@@ -3,8 +3,6 @@ import {
   ArrowDown,
   ArrowUpCircle,
   BedDouble,
-  Briefcase,
-  Coins,
   Lock,
   Sparkles,
   UserCheck,
@@ -13,6 +11,7 @@ import {
 } from 'lucide-react';
 import { useGame } from '../../context/useGame';
 import { StaffPortrait } from '../assets/IsometricSprites';
+import GameIcon from '../assets/GameIcon';
 
 const SHIFT_SLOTS = [
   { key: 'maid', label: 'Maid Pedestal', roleHint: 'Maid' },
@@ -70,7 +69,7 @@ export default function StaffModal({ onClose }) {
         <div className="flex items-center justify-between border-b-2 border-[#4A3525]/20 pb-3">
           <div className="flex items-center gap-3">
             <div className="flex h-11 w-11 items-center justify-center rounded-2xl border-2 border-[#4A3525] bg-[#D99B52] text-[#4A3525] shadow-sm">
-              <Briefcase className="h-5 w-5" />
+              <GameIcon name="staff-management" className="h-5 w-5" />
             </div>
             <div>
               <h2 className="font-display text-xl font-bold text-[#4A3525]">
@@ -300,7 +299,7 @@ export default function StaffModal({ onClose }) {
               <div className="mt-3 rounded-xl border-2 border-[#4A3525]/25 bg-[#F3EAD8] p-2.5">
                 <div className="flex items-center justify-between text-xs font-extrabold text-[#4A3525]">
                   <span className="flex items-center gap-1">
-                    <Coins className="h-3.5 w-3.5 text-[#D99B52]" />
+                    <GameIcon name="gold" className="h-3.5 w-3.5" />
                     Tips / Incentives: {selectedMember.tipsEarned} / {selectedMember.tipsCap}
                   </span>
                   {selectedMember.tipsEarned > 0 && (

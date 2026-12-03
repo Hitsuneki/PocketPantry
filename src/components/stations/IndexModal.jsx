@@ -1,14 +1,15 @@
 import { useState } from 'react';
-import { BookOpen, Lock, Sparkles, Unlock, X } from 'lucide-react';
+import { Lock, Sparkles, Unlock, X } from 'lucide-react';
 import { APOTHECARY_FORMULAS } from '../../data/apothecary';
 import { PLACEABLE_CATALOG } from '../../data/seedData';
 import { useGame } from '../../context/useGame';
+import GameIcon from '../assets/GameIcon';
 
 const TABS = [
-  { id: 'recipes', label: 'Café Recipes' },
-  { id: 'runes', label: 'Runes & Synthesis' },
-  { id: 'catalog', label: 'Café Catalog' },
-  { id: 'pets', label: 'Critter Pets' },
+  { id: 'recipes', label: 'Café Recipes', icon: 'recipes' },
+  { id: 'runes', label: 'Runes & Synthesis', icon: 'runes' },
+  { id: 'catalog', label: 'Café Catalog', icon: 'appliance' },
+  { id: 'pets', label: 'Critter Pets', icon: 'pet' },
 ];
 
 const APPLIANCE_NAMES = {
@@ -41,7 +42,7 @@ export default function IndexModal({ open, onClose }) {
         <div className="flex items-center justify-between border-b-2 border-violet-900/15 pb-3">
           <div className="flex items-center gap-2.5">
             <div className="flex h-10 w-10 items-center justify-center rounded-2xl border-2 border-amber-950 bg-[#7C3AED] text-white">
-              <BookOpen className="h-5 w-5" />
+              <GameIcon name="recipes" className="h-5 w-5" />
             </div>
             <div>
               <h2 className="font-display text-xl font-bold text-amber-950">Almanac & Recipe Index</h2>
@@ -72,6 +73,7 @@ export default function IndexModal({ open, onClose }) {
                   : 'text-violet-950 hover:bg-white/60'
               }`}
             >
+              <GameIcon name={tab.icon} className="mr-1 inline h-3.5 w-3.5" />
               {tab.label}
             </button>
           ))}
