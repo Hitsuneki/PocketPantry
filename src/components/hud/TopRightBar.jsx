@@ -1,12 +1,23 @@
 import { useState } from 'react';
-import { Gift, LogOut, Mail, RotateCcw, Settings, Volume2, VolumeX, X } from 'lucide-react';
+import {
+  Briefcase,
+  Gift,
+  LogOut,
+  Mail,
+  RotateCcw,
+  Settings,
+  Store,
+  Volume2,
+  VolumeX,
+  X,
+} from 'lucide-react';
 import { useGame } from '../../context/useGame';
 
-export default function TopRightBar() {
+export default function TopRightBar({ onOpenMarket, onOpenStaff }) {
   const {
     state,
     markMailRead,
-    claimMailGift,
+    claimMailAttachment,
     updateSettings,
     resetDemoState,
     pushToast,
@@ -16,20 +27,52 @@ export default function TopRightBar() {
   const [confirmLogout, setConfirmLogout] = useState(false);
 
   const unreadCount = state.mail.filter((m) => !m.read || !m.giftClaimed).length;
+  const tipsReady = (state.staffRoster || []).some((m) => m.tipsEarned > 0);
 
   return (
     <>
-      <div className="pointer-events-auto flex items-center gap-2.5">
-        {/* Mail Button (immediately to the left of Settings) */}
+      <div className="pointer-events-auto flex items-center gap-2">
+        {/* Market Quick Trigger */}
+        <button
+          type="button"
+          onClick={() => {
+            setOpenPanel(null);
+            onOpenMarket?.();
+          }}
+          aria-label="Open Market"
+          className="flex h-12 cursor-pointer items-center gap-1.5 rounded-2xl border-2 border-b-4 border-[#4A3525] bg-[#FFFBEB] px-3 text-[#4A3525] shadow-md transition hover:-translate-y-0.5 hover:bg-[#FDE68A]"
+        >
+          <Store className="h-5 w-5 text-[#C86D51]" />
+          <span className="hidden font-display text-xs font-bold sm:inline">Market</span>
+        </button>
+
+        {/* Staff Management Quick Trigger */}
+        <button
+          type="button"
+          onClick={() => {
+            setOpenPanel(null);
+            onOpenStaff?.();
+          }}
+          aria-label="Open Staff Management"
+          className="relative flex h-12 cursor-pointer items-center gap-1.5 rounded-2xl border-2 border-b-4 border-[#4A3525] bg-[#FFFBEB] px-3 text-[#4A3525] shadow-md transition hover:-translate-y-0.5 hover:bg-[#FDE68A]"
+        >
+          <Briefcase className="h-5 w-5 text-[#4F6D4E]" />
+          <span className="hidden font-display text-xs font-bold sm:inline">Staff</span>
+          {tipsReady && (
+            <span className="absolute -right-1 -top-1 h-3 w-3 rounded-full border-2 border-[#4A3525] bg-[#D99B52]" />
+          )}
+        </button>
+
+        {/* Mail Button (positioned immediately to the left of Settings) */}
         <button
           type="button"
           onClick={() => setOpenPanel((p) => (p === 'mail' ? null : 'mail'))}
           aria-label="Open Mail"
-          className="relative flex h-12 w-12 cursor-pointer items-center justify-center rounded-2xl border-2 border-b-4 border-amber-900 bg-[#FFFBEB] text-amber-900 shadow-md transition hover:-translate-y-0.5 hover:bg-[#FEF3C7] active:translate-y-0"
+          className="relative flex h-12 w-12 cursor-pointer items-center justify-center rounded-2xl border-2 border-b-4 border-[#4A3525] bg-[#FFFBEB] text-[#4A3525] shadow-md transition hover:-translate-y-0.5 hover:bg-[#FEF3C7] active:translate-y-0"
         >
           <Mail className="h-5 w-5" />
           {unreadCount > 0 && (
-            <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full border-2 border-amber-950 bg-[#F43F5E] px-1 text-[10px] font-extrabold text-white">
+            <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full border-2 border-[#4A3525] bg-[#F43F5E] px-1 text-[10px] font-extrabold text-white">
               {unreadCount}
             </span>
           )}
@@ -43,7 +86,7 @@ export default function TopRightBar() {
             setOpenPanel((p) => (p === 'settings' ? null : 'settings'));
           }}
           aria-label="Open Settings"
-          className="flex h-12 w-12 cursor-pointer items-center justify-center rounded-2xl border-2 border-b-4 border-amber-900 bg-[#FEF3C7] text-amber-900 shadow-md transition hover:-translate-y-0.5 hover:bg-[#FDE68A] active:translate-y-0"
+          className="flex h-12 w-12 cursor-pointer items-center justify-center rounded-2xl border-2 border-b-4 border-[#4A3525] bg-[#F3EAD8] text-[#4A3525] shadow-md transition hover:-translate-y-0.5 hover:bg-[#FDE68A] active:translate-y-0"
         >
           <Settings className="h-5 w-5" />
         </button>
@@ -51,16 +94,16 @@ export default function TopRightBar() {
 
       {/* Mail Drawer */}
       {openPanel === 'mail' && (
-        <div className="pointer-events-auto fixed right-4 top-20 z-40 w-[340px] max-w-[calc(100vw-2rem)] rounded-3xl border-2 border-b-4 border-amber-900 bg-[#FFFBEB] p-4 shadow-2xl">
-          <div className="flex items-center justify-between border-b-2 border-amber-900/15 pb-2.5">
+        <div className="pointer-events-auto fixed right-4 top-20 z-40 w-[340px] max-w-[calc(100vw-2rem)] rounded-3xl border-2 border-b-4 border-[#4A3525] bg-[#FFFBEB] p-4 shadow-2xl">
+          <div className="flex items-center justify-between border-b-2 border-[#4A3525]/15 pb-2.5">
             <div className="flex items-center gap-2">
-              <Mail className="h-5 w-5 text-[#EA580C]" />
-              <h2 className="font-display text-lg font-bold text-amber-950">Pigeon Postbox</h2>
+              <Mail className="h-5 w-5 text-[#C86D51]" />
+              <h2 className="font-display text-lg font-bold text-[#4A3525]">Pigeon Postbox</h2>
             </div>
             <button
               type="button"
               onClick={() => setOpenPanel(null)}
-              className="cursor-pointer rounded-xl border border-amber-900/30 bg-[#FEF3C7] p-1 text-amber-900 hover:bg-[#FDE68A]"
+              className="cursor-pointer rounded-xl border border-[#4A3525]/30 bg-[#F3EAD8] p-1 text-[#4A3525] hover:bg-[#FDE68A]"
             >
               <X className="h-4 w-4" />
             </button>
@@ -73,8 +116,8 @@ export default function TopRightBar() {
                 onClick={() => !letter.read && markMailRead(letter.id)}
                 className={`rounded-2xl border-2 p-3 transition ${
                   letter.read
-                    ? 'border-amber-900/30 bg-[#FEF3C7]/60'
-                    : 'border-amber-900 bg-[#FDE68A]/55 shadow-sm'
+                    ? 'border-[#4A3525]/30 bg-[#F3EAD8]/60'
+                    : 'border-[#4A3525] bg-[#FDE68A]/55 shadow-sm'
                 }`}
               >
                 <div className="flex items-start justify-between gap-2">
@@ -83,7 +126,7 @@ export default function TopRightBar() {
                       {!letter.read && (
                         <span className="h-2 w-2 rounded-full bg-[#F43F5E]" />
                       )}
-                      <h3 className="font-display text-sm font-bold text-amber-950">
+                      <h3 className="font-display text-sm font-bold text-[#4A3525]">
                         {letter.subject}
                       </h3>
                     </div>
@@ -93,12 +136,12 @@ export default function TopRightBar() {
                   </div>
                 </div>
 
-                <p className="mt-2 text-xs leading-relaxed text-amber-900/90">{letter.body}</p>
+                <p className="mt-2 text-xs leading-relaxed text-[#4A3525]/90">{letter.body}</p>
 
                 {letter.gift && (
-                  <div className="mt-2.5 flex items-center justify-between rounded-xl border border-amber-900/30 bg-[#FFFBEB] px-2.5 py-1.5">
-                    <div className="flex items-center gap-1.5 text-xs font-bold text-amber-950">
-                      <Gift className="h-4 w-4 text-[#F59E0B]" />
+                  <div className="mt-2.5 flex items-center justify-between rounded-xl border border-[#4A3525]/30 bg-[#FFFBEB] px-2.5 py-1.5">
+                    <div className="flex items-center gap-1.5 text-xs font-bold text-[#4A3525]">
+                      <Gift className="h-4 w-4 text-[#D99B52]" />
                       <span>{letter.gift.label}</span>
                     </div>
                     <button
@@ -106,12 +149,12 @@ export default function TopRightBar() {
                       disabled={letter.giftClaimed}
                       onClick={(e) => {
                         e.stopPropagation();
-                        claimMailGift(letter.id);
+                        claimMailAttachment(letter.id);
                       }}
-                      className={`cursor-pointer rounded-xl border-2 border-amber-900 px-2.5 py-1 text-xs font-extrabold transition ${
+                      className={`cursor-pointer rounded-xl border-2 border-[#4A3525] px-2.5 py-1 text-xs font-extrabold transition ${
                         letter.giftClaimed
                           ? 'cursor-default border-emerald-700/30 bg-emerald-100 text-emerald-800'
-                          : 'border-b-4 bg-[#10B981] text-white hover:bg-emerald-600'
+                          : 'border-b-4 bg-[#8EA276] text-white hover:bg-[#4F6D4E]'
                       }`}
                     >
                       {letter.giftClaimed ? 'Claimed' : 'Claim Gift'}
@@ -126,29 +169,28 @@ export default function TopRightBar() {
 
       {/* Settings Modal */}
       {openPanel === 'settings' && (
-        <div className="pointer-events-auto fixed inset-0 z-50 flex items-center justify-center bg-amber-950/40 p-4 backdrop-blur-[2px]">
-          <div className="w-full max-w-md rounded-3xl border-2 border-b-4 border-amber-900 bg-[#FFFBEB] p-5 shadow-2xl">
-            <div className="flex items-center justify-between border-b-2 border-amber-900/15 pb-3">
+        <div className="pointer-events-auto fixed inset-0 z-50 flex items-center justify-center bg-[#4A3525]/45 p-4 backdrop-blur-[2px]">
+          <div className="w-full max-w-md rounded-3xl border-2 border-b-4 border-[#4A3525] bg-[#FFFBEB] p-5 shadow-2xl">
+            <div className="flex items-center justify-between border-b-2 border-[#4A3525]/15 pb-3">
               <div className="flex items-center gap-2">
-                <Settings className="h-5 w-5 text-amber-900" />
-                <h2 className="font-display text-xl font-bold text-amber-950">Café Settings</h2>
+                <Settings className="h-5 w-5 text-[#4A3525]" />
+                <h2 className="font-display text-xl font-bold text-[#4A3525]">Café Settings</h2>
               </div>
               <button
                 type="button"
                 onClick={() => setOpenPanel(null)}
-                className="cursor-pointer rounded-xl border-2 border-amber-900 bg-[#FEF3C7] p-1 text-amber-900 hover:bg-[#FDE68A]"
+                className="cursor-pointer rounded-xl border-2 border-[#4A3525] bg-[#F3EAD8] p-1 text-[#4A3525] hover:bg-[#FDE68A]"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
             <div className="mt-4 space-y-4">
-              {/* SFX Control */}
-              <div className="rounded-2xl border-2 border-amber-900/40 bg-[#FEF3C7] p-3.5">
+              <div className="rounded-2xl border-2 border-[#4A3525]/40 bg-[#F3EAD8] p-3.5">
                 <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2 font-bold text-amber-950">
+                  <div className="flex items-center gap-2 font-bold text-[#4A3525]">
                     {state.settings.sfxEnabled ? (
-                      <Volume2 className="h-4 w-4 text-[#10B981]" />
+                      <Volume2 className="h-4 w-4 text-[#4F6D4E]" />
                     ) : (
                       <VolumeX className="h-4 w-4 text-amber-700" />
                     )}
@@ -159,10 +201,10 @@ export default function TopRightBar() {
                     onClick={() =>
                       updateSettings({ sfxEnabled: !state.settings.sfxEnabled })
                     }
-                    className={`cursor-pointer rounded-full border-2 border-amber-900 px-3 py-0.5 text-xs font-extrabold ${
+                    className={`cursor-pointer rounded-full border-2 border-[#4A3525] px-3 py-0.5 text-xs font-extrabold ${
                       state.settings.sfxEnabled
-                        ? 'bg-[#10B981] text-white'
-                        : 'bg-[#FFFBEB] text-amber-900'
+                        ? 'bg-[#8EA276] text-white'
+                        : 'bg-[#FFFBEB] text-[#4A3525]'
                     }`}
                   >
                     {state.settings.sfxEnabled ? 'ON' : 'OFF'}
@@ -175,14 +217,13 @@ export default function TopRightBar() {
                   value={state.settings.sfxVolume}
                   disabled={!state.settings.sfxEnabled}
                   onChange={(e) => updateSettings({ sfxVolume: Number(e.target.value) })}
-                  className="mt-2.5 w-full accent-[#EA580C]"
+                  className="mt-2.5 w-full accent-[#C86D51]"
                 />
               </div>
 
-              {/* BGM Control */}
-              <div className="rounded-2xl border-2 border-amber-900/40 bg-[#FEF3C7] p-3.5">
+              <div className="rounded-2xl border-2 border-[#4A3525]/40 bg-[#F3EAD8] p-3.5">
                 <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2 font-bold text-amber-950">
+                  <div className="flex items-center gap-2 font-bold text-[#4A3525]">
                     {state.settings.bgmEnabled ? (
                       <Volume2 className="h-4 w-4 text-[#7C3AED]" />
                     ) : (
@@ -195,10 +236,10 @@ export default function TopRightBar() {
                     onClick={() =>
                       updateSettings({ bgmEnabled: !state.settings.bgmEnabled })
                     }
-                    className={`cursor-pointer rounded-full border-2 border-amber-900 px-3 py-0.5 text-xs font-extrabold ${
+                    className={`cursor-pointer rounded-full border-2 border-[#4A3525] px-3 py-0.5 text-xs font-extrabold ${
                       state.settings.bgmEnabled
                         ? 'bg-[#7C3AED] text-white'
-                        : 'bg-[#FFFBEB] text-amber-900'
+                        : 'bg-[#FFFBEB] text-[#4A3525]'
                     }`}
                   >
                     {state.settings.bgmEnabled ? 'ON' : 'OFF'}
@@ -215,7 +256,6 @@ export default function TopRightBar() {
                 />
               </div>
 
-              {/* Reset & Logout */}
               <div className="grid grid-cols-2 gap-3 pt-1">
                 <button
                   type="button"
@@ -223,7 +263,7 @@ export default function TopRightBar() {
                     resetDemoState();
                     setOpenPanel(null);
                   }}
-                  className="flex cursor-pointer items-center justify-center gap-1.5 rounded-2xl border-2 border-b-4 border-amber-900 bg-[#FDE68A] px-3 py-2.5 text-sm font-extrabold text-amber-950 transition hover:bg-[#F59E0B]"
+                  className="flex cursor-pointer items-center justify-center gap-1.5 rounded-2xl border-2 border-b-4 border-[#4A3525] bg-[#FDE68A] px-3 py-2.5 text-sm font-extrabold text-[#4A3525] transition hover:bg-[#D99B52]"
                 >
                   <RotateCcw className="h-4 w-4" />
                   <span>Reset Demo Data</span>
@@ -240,7 +280,7 @@ export default function TopRightBar() {
                       pushToast('Frontend Prototype Mode: Session stays active locally.', 'violet');
                     }
                   }}
-                  className="flex cursor-pointer items-center justify-center gap-1.5 rounded-2xl border-2 border-b-4 border-amber-900 bg-[#F43F5E] px-3 py-2.5 text-sm font-extrabold text-white transition hover:bg-rose-600"
+                  className="flex cursor-pointer items-center justify-center gap-1.5 rounded-2xl border-2 border-b-4 border-[#4A3525] bg-[#F43F5E] px-3 py-2.5 text-sm font-extrabold text-white transition hover:bg-rose-600"
                 >
                   <LogOut className="h-4 w-4" />
                   <span>{confirmLogout ? 'Confirm Logout' : 'Logout'}</span>
