@@ -215,6 +215,7 @@ export default function App() {
         setInitialGameState({
           ...starter,
           grid: tiles,
+          wallSwatch: response.game.wallSwatch || starter.wallSwatch,
           inventory,
           cafeStock: stock,
           staffRoster,

@@ -1087,58 +1087,55 @@ export function GameProvider({ children, initialState }) {
       const catalogItem = PLACEABLE_CATALOG[objectType];
       if (!catalogItem) return;
 
-      setState((prev) => {
-        const existing = prev.grid[row][col];
-        if (existing.objectType !== null) {
-          playSfx('error', prev.settings);
-          pushToast('That tile already has an item! Remove it first or pick an empty tile.', 'rose');
-          return prev;
-        }
-        if (prev.player.gold < catalogItem.cost) {
-          playSfx('error', prev.settings);
-          pushToast(`Need ${catalogItem.cost} Gold to place ${catalogItem.name}.`, 'rose');
-          return prev;
-        }
+      const existing = state.grid[row][col];
+      if (existing.objectType !== null) {
+        playSfx('error', state.settings);
+        pushToast('That tile already has an item! Remove it first or pick an empty tile.', 'rose');
+        return;
+      }
+      if (state.player.gold < catalogItem.cost) {
+        playSfx('error', state.settings);
+        pushToast(`Need ${catalogItem.cost} Gold to place ${catalogItem.name}.`, 'rose');
+        return;
+      }
 
-        const nextGrid = prev.grid.map((r, rIdx) =>
-          rIdx === row
-            ? r.map((cell, cIdx) =>
-                cIdx === col
-                  ? {
-                      ...cell,
-                      objectType,
-                      facing,
-                      applianceState: APPLIANCE_TYPES.includes(objectType)
-                        ? createApplianceState(1)
-                        : null,
-                    }
-                  : cell
-              )
-            : r
-        );
+      const nextGrid = state.grid.map((r, rIdx) =>
+        rIdx === row
+          ? r.map((cell, cIdx) =>
+              cIdx === col
+                ? {
+                    ...cell,
+                    objectType,
+                    facing,
+                    applianceState: APPLIANCE_TYPES.includes(objectType)
+                      ? createApplianceState(1)
+                      : null,
+                  }
+                : cell
+            )
+          : r
+      );
 
-        playSfx('pop', prev.settings);
-        setLastPlacedKey(`${row},${col}`);
-        pushToast(`Placed ${catalogItem.name} (-${catalogItem.cost} Gold)`, 'emerald');
-        api.post('/cafe/save_tile.php', {
-          action: 'place',
-          row,
-          col,
-          objectType,
-          facing,
-        }).catch((error) => pushToast(error.message || 'Could not save café tile.', 'rose'));
-
-        return {
-          ...prev,
-          player: {
-            ...prev.player,
-            gold: prev.player.gold - catalogItem.cost,
-          },
-          grid: nextGrid,
-        };
+      playSfx('pop', state.settings);
+      setLastPlacedKey(`${row},${col}`);
+      pushToast(`Placed ${catalogItem.name} (-${catalogItem.cost} Gold)`, 'emerald');
+      setState({
+        ...state,
+        player: {
+          ...state.player,
+          gold: state.player.gold - catalogItem.cost,
+        },
+        grid: nextGrid,
       });
+      api.post('/cafe/save_tile.php', {
+        action: 'place',
+        row,
+        col,
+        objectType,
+        facing,
+      }).catch((error) => pushToast(error.message || 'Could not save café tile.', 'rose'));
     },
-    [pushToast]
+    [pushToast, state]
   );
 
   const removeTileObject = useCallback(
@@ -1294,14 +1291,18 @@ export function GameProvider({ children, initialState }) {
   }, []);
 
   const setWallSwatch = useCallback((swatchId) => {
-    setState((prev) => {
-      playSfx('pop', prev.settings);
-      return {
-        ...prev,
-        wallSwatch: swatchId,
-      };
+    playSfx('pop', state.settings);
+    setState({
+      ...state,
+      wallSwatch: swatchId,
     });
-  }, []);
+    api.post('/cafe/save_tile.php', {
+      action: 'wall',
+      row: 0,
+      col: 0,
+      floorSwatch: swatchId,
+    }).catch((error) => pushToast(error.message || 'Could not save wall customization.', 'rose'));
+  }, [pushToast, state]);
 
   const upgradeAppliance = useCallback(
     (row, col) => {

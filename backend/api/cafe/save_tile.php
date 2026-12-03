@@ -74,7 +74,16 @@ try {
                 $slot->execute(['appliance_id' => $applianceId, 'slot_index' => 1]);
             }
         }
-    } elseif ($action === 'floor' || $action === 'wall') {
+    } elseif ($action === 'wall') {
+        $pdo->prepare('UPDATE cafe_tiles SET swatch_id = :swatch WHERE user_id = :uid AND grid_type = \'wall\'')
+            ->execute(['swatch' => $swatch, 'uid' => $uid]);
+        $wallTiles = $pdo->prepare('SELECT id FROM cafe_tiles WHERE user_id = :uid AND grid_type = \'wall\' LIMIT 1');
+        $wallTiles->execute(['uid' => $uid]);
+        if (!$wallTiles->fetch()) {
+            $pdo->prepare('INSERT INTO cafe_tiles (user_id, grid_type, row_idx, col_idx, swatch_id) VALUES (:uid, \'wall\', 0, 0, :swatch)')
+                ->execute(['uid' => $uid, 'swatch' => $swatch]);
+        }
+    } elseif ($action === 'floor') {
         if ($tile) {
             $pdo->prepare('UPDATE cafe_tiles SET swatch_id = :swatch WHERE id = :id AND user_id = :uid')
                 ->execute(['swatch' => $swatch, 'id' => (int)$tile['id'], 'uid' => $uid]);

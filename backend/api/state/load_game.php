@@ -17,6 +17,10 @@ try {
     $tiles->execute(['uid' => $uid]);
     $tileRows = $tiles->fetchAll();
 
+    $wall = $pdo->prepare("SELECT swatch_id FROM cafe_tiles WHERE user_id = :uid AND grid_type = 'wall' ORDER BY row_idx, col_idx LIMIT 1");
+    $wall->execute(['uid' => $uid]);
+    $wallSwatch = $wall->fetchColumn() ?: null;
+
     $appliances = $pdo->prepare("SELECT t.row_idx AS row_index, t.col_idx AS col_index, a.appliance_type, a.level, s.slot_index, s.recipe_id, s.started_at, s.completes_at, s.status, s.batch_yield FROM appliances a JOIN cafe_tiles t ON t.id = a.tile_id AND t.user_id = a.user_id LEFT JOIN appliance_slots s ON s.appliance_id = a.id WHERE a.user_id = :uid AND a.is_stashed = 0");
     $appliances->execute(['uid' => $uid]);
     $applianceRows = $appliances->fetchAll();
@@ -45,6 +49,7 @@ try {
         'game' => [
             'profile' => $profileRow,
             'tiles' => $tileRows,
+            'wallSwatch' => $wallSwatch,
             'appliances' => $applianceRows,
             'shelfStock' => $stockRows,
             'storageContainers' => $containerRows,
