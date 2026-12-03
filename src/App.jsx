@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Paintbrush } from 'lucide-react';
 import { GameProvider } from './context/GameContext';
 import { useGame } from './context/useGame';
@@ -14,8 +14,11 @@ import CookView from './components/stations/CookView';
 import ApothecaryView from './components/stations/ApothecaryView';
 import StaffModal from './components/hud/StaffModal';
 import MarketModal from './components/hud/MarketModal';
+import AuthScreen from './components/auth/AuthScreen';
+import { api } from './services/api';
+import { createInitialGameState } from './data/seedData';
 
-function MasterGameShell() {
+function MasterGameShell({ onLogout }) {
   const { state, toast, toggleCustomize } = useGame();
   const [utilityModal, setUtilityModal] = useState(null); // 'market' | 'staff' | null
 
@@ -43,6 +46,7 @@ function MasterGameShell() {
           <TopRightBar
             onOpenMarket={() => setUtilityModal('market')}
             onOpenStaff={() => setUtilityModal('staff')}
+            onLogout={onLogout}
           />
         </div>
 
@@ -118,9 +122,134 @@ function MasterGameShell() {
 }
 
 export default function App() {
+  const [authState, setAuthState] = useState('checking');
+  const [initialGameState, setInitialGameState] = useState(null);
+
+  const checkSession = async () => {
+    setAuthState('checking');
+    try {
+      await api.get('/auth/me.php');
+      const response = await api.get('/state/load_game.php');
+      if (response.game) {
+        const starter = createInitialGameState();
+        const tiles = starter.grid.map((row) => row.map((cell) => ({ ...cell })));
+        for (const tile of response.game.tiles || []) {
+          const row = Number(tile.row_index);
+          const col = Number(tile.col_index);
+          if (tiles[row]?.[col]) {
+            tiles[row][col] = {
+              ...tiles[row][col],
+              floorSwatch: tile.floor_swatch || tiles[row][col].floorSwatch,
+              objectType: tile.object_type || null,
+              facing: tile.facing || 'S',
+            };
+          }
+        }
+        const stock = {};
+        for (const entry of response.game.shelfStock || []) {
+          const recipe = starter.recipes.find((item) => item.id === entry.recipe_id);
+          if (recipe) stock[entry.recipe_id] = Number(entry.quantity) || 0;
+        }
+        const inventory = structuredClone(starter.inventory);
+        for (const entry of response.game.inventoryItems || []) {
+          const item = inventory.ingredients.find((candidate) => candidate.id === entry.item_id);
+          if (item) {
+            item.qty = Number(entry.quantity) || 0;
+            item.storage = entry.storage_type === 'refrigerator' ? 'fridge' : entry.storage_type || 'satchel';
+            item.requiresCold = Boolean(entry.requires_cold);
+            item.freshness = Number(entry.freshness ?? 100);
+            item.expiresAt = entry.expires_at ? new Date(entry.expires_at).getTime() : null;
+          }
+        }
+        const staffRoster = starter.staffRoster.map((member) => {
+          const saved = (response.game.staff || []).find((entry) => entry.staff_id === member.id.replace('staff_', '') || entry.staff_id === member.id);
+          if (!saved) return member;
+          const level = Math.min(30, Math.max(1, Number(saved.level) || 1));
+          return {
+            ...member,
+            level,
+            hired: Boolean(Number(saved.hired)),
+            status: saved.status || member.status,
+            stamina: Number(saved.stamina) || 100,
+            maxStamina: Number(saved.max_stamina) || 100,
+          };
+        });
+        const applianceGroups = new Map();
+        for (const row of response.game.appliances || []) {
+          const key = `${row.row_index},${row.col_index}`;
+          if (!applianceGroups.has(key)) {
+            applianceGroups.set(key, {
+              level: Number(row.level) || 1,
+              slots: Array.from({ length: Math.max(2, Number(row.level) + 1) }, () => ({
+                recipeId: null,
+                startedAt: null,
+                completesAt: null,
+              })),
+            });
+          }
+          if (row.slot_index !== null && row.slot_index !== undefined) {
+            const slots = applianceGroups.get(key).slots;
+            const slotIndex = Number(row.slot_index);
+            while (slots.length <= slotIndex) {
+              slots.push({ recipeId: null, startedAt: null, completesAt: null });
+            }
+            slots[slotIndex] = {
+              recipeId: row.recipe_id || null,
+              startedAt: row.started_at ? new Date(`${row.started_at.replace(' ', 'T')}Z`).getTime() : null,
+              completesAt: row.completes_at ? new Date(`${row.completes_at.replace(' ', 'T')}Z`).getTime() : null,
+            };
+          }
+        }
+        for (const [key, applianceState] of applianceGroups) {
+          const [row, col] = key.split(',').map(Number);
+          if (tiles[row]?.[col]) {
+            tiles[row][col] = {
+              ...tiles[row][col],
+              objectType: (response.game.appliances || []).find(
+                (item) => Number(item.row_index) === row && Number(item.col_index) === col
+              )?.appliance_type || tiles[row][col].objectType,
+              applianceState,
+            };
+          }
+        }
+        setInitialGameState({
+          ...starter,
+          grid: tiles,
+          inventory,
+          cafeStock: stock,
+          staffRoster,
+          player: {
+            ...starter.player,
+            name: response.game.profile.display_name || starter.player.name,
+            level: Number(response.game.profile.level) || 1,
+            xp: Number(response.game.profile.xp) || 0,
+            xpToNext: Number(response.game.profile.xp_to_next) || 100,
+            gold: Number(response.game.profile.gold) || 0,
+            reputation: Number(response.game.profile.reputation) || 0,
+          },
+        });
+      } else {
+        setInitialGameState(response.state || null);
+      }
+      setAuthState('authenticated');
+    } catch (error) {
+      setAuthState('unauthenticated');
+    }
+  };
+
+  useEffect(() => {
+    checkSession();
+  }, []);
+
+  if (authState === 'checking') {
+    return <main className="flex h-screen w-screen items-center justify-center bg-[#F3EAD8] text-sm font-extrabold text-[#4A3525]">Opening Pocket Pantry...</main>;
+  }
+  if (authState === 'unauthenticated') {
+    return <AuthScreen onAuthenticated={checkSession} />;
+  }
   return (
-    <GameProvider>
-      <MasterGameShell />
+    <GameProvider initialState={initialGameState}>
+      <MasterGameShell onLogout={() => setAuthState('unauthenticated')} />
     </GameProvider>
   );
 }

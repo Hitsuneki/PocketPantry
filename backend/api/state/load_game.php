@@ -1,0 +1,59 @@
+<?php
+declare(strict_types=1);
+require_once __DIR__ . '/../../middleware/cors.php';
+require_once __DIR__ . '/../../middleware/auth_guard.php';
+require_once __DIR__ . '/../../config/database.php';
+require_once __DIR__ . '/../../helpers/response.php';
+
+try {
+    $uid = (int)$_SESSION['user_id'];
+    $pdo = db();
+
+    $profile = $pdo->prepare('SELECT cafe_name AS display_name, level, xp, 100 AS xp_to_next, gold, reputation, cleanliness, active_pet_id FROM player_profiles WHERE user_id = :uid');
+    $profile->execute(['uid' => $uid]);
+    $profileRow = $profile->fetch() ?: [];
+
+    $tiles = $pdo->prepare("SELECT row_idx AS row_index, col_idx AS col_index, swatch_id AS floor_swatch, object_type, facing FROM cafe_tiles WHERE user_id = :uid AND grid_type = 'floor'");
+    $tiles->execute(['uid' => $uid]);
+    $tileRows = $tiles->fetchAll();
+
+    $appliances = $pdo->prepare("SELECT t.row_idx AS row_index, t.col_idx AS col_index, a.appliance_type, a.level, s.slot_index, s.recipe_id, s.started_at, s.completes_at, s.status, s.batch_yield FROM appliances a JOIN cafe_tiles t ON t.id = a.tile_id AND t.user_id = a.user_id LEFT JOIN appliance_slots s ON s.appliance_id = a.id WHERE a.user_id = :uid AND a.is_stashed = 0");
+    $appliances->execute(['uid' => $uid]);
+    $applianceRows = $appliances->fetchAll();
+
+    $stock = $pdo->prepare('SELECT recipe_id, stock_qty AS quantity FROM cafe_shelf_stock WHERE user_id = :uid');
+    $stock->execute(['uid' => $uid]);
+    $stockRows = $stock->fetchAll();
+
+    $containers = $pdo->prepare('SELECT container_type, max_capacity FROM storage_containers WHERE user_id = :uid');
+    $containers->execute(['uid' => $uid]);
+    $containerRows = $containers->fetchAll();
+
+    $inventory = $pdo->prepare("SELECT item_id, qty AS quantity, storage_location AS storage_type, requires_cold, 100 AS freshness, expires_at, category FROM inventory_items WHERE user_id = :uid");
+    $inventory->execute(['uid' => $uid]);
+    $inventoryRows = $inventory->fetchAll();
+
+    $plots = $pdo->prepare('SELECT plot_index, seed_id, planted_at, harvest_at, is_watered AS tended, status FROM garden_plots WHERE user_id = :uid ORDER BY plot_index');
+    $plots->execute(['uid' => $uid]);
+    $plotRows = $plots->fetchAll();
+
+    $staff = $pdo->prepare("SELECT staff_code AS staff_id, role, level, current_stamina AS stamina, ROUND(base_stamina * (1 + (level - 1) * 0.01)) AS max_stamina, 1 AS hired, IF(is_working = 1, 'Working', 'Resting') AS status, xp, tips_earned FROM player_staff WHERE user_id = :uid");
+    $staff->execute(['uid' => $uid]);
+    $staffRows = $staff->fetchAll();
+
+    jsonSuccess([
+        'game' => [
+            'profile' => $profileRow,
+            'tiles' => $tileRows,
+            'appliances' => $applianceRows,
+            'shelfStock' => $stockRows,
+            'storageContainers' => $containerRows,
+            'inventoryItems' => $inventoryRows,
+            'gardenPlots' => $plotRows,
+            'staff' => $staffRows,
+        ],
+    ]);
+} catch (Throwable $error) {
+    error_log('Game state load failed: ' . $error->getMessage());
+    jsonError('Unable to load café state.', 500);
+}

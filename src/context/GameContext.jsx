@@ -20,6 +20,7 @@ import { COOK_RECIPES, sortItemIds } from '../data/recipes';
 import { evaluateCafeSeating, isChairValid } from '../utils/seatingValidator';
 import { playSfx } from '../utils/soundFx';
 import { GameContext } from './useGame';
+import { api } from '../services/api';
 
 const STORAGE_KEY = 'pocket_pantry_milestone1_v1';
 const WILD_FORAGE_COOLDOWN_MS = 60_000;
@@ -614,8 +615,8 @@ function countSatchelItems(inventory) {
   return sum(inventory.ingredients) + sum(inventory.seeds) + sum(inventory.runes);
 }
 
-export function GameProvider({ children }) {
-  const [state, setState] = useState(loadSavedState);
+export function GameProvider({ children, initialState }) {
+  const [state, setState] = useState(() => initialState || loadSavedState());
   const [now, setNow] = useState(() => Date.now());
   const [toast, setToast] = useState(null);
   const [lastPlacedKey, setLastPlacedKey] = useState(null);
@@ -634,6 +635,7 @@ export function GameProvider({ children }) {
 
   // Persist to localStorage (strip transient floatingPopups)
   useEffect(() => {
+    if (initialState) return;
     try {
       const toSave = { ...state, floatingPopups: [] };
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(toSave));
@@ -1118,6 +1120,13 @@ export function GameProvider({ children }) {
         playSfx('pop', prev.settings);
         setLastPlacedKey(`${row},${col}`);
         pushToast(`Placed ${catalogItem.name} (-${catalogItem.cost} Gold)`, 'emerald');
+        api.post('/cafe/save_tile.php', {
+          action: 'place',
+          row,
+          col,
+          objectType,
+          facing,
+        }).catch((error) => pushToast(error.message || 'Could not save café tile.', 'rose'));
 
         return {
           ...prev,

@@ -12,8 +12,9 @@ import {
   X,
 } from 'lucide-react';
 import { useGame } from '../../context/useGame';
+import { api } from '../../services/api';
 
-export default function TopRightBar({ onOpenMarket, onOpenStaff }) {
+export default function TopRightBar({ onOpenMarket, onOpenStaff, onLogout }) {
   const {
     state,
     markMailRead,
@@ -275,9 +276,13 @@ export default function TopRightBar({ onOpenMarket, onOpenStaff }) {
                     if (!confirmLogout) {
                       setConfirmLogout(true);
                     } else {
-                      setConfirmLogout(false);
-                      setOpenPanel(null);
-                      pushToast('Frontend Prototype Mode: Session stays active locally.', 'violet');
+                      api.post('/auth/logout.php')
+                        .then(() => {
+                          setConfirmLogout(false);
+                          setOpenPanel(null);
+                          onLogout?.();
+                        })
+                        .catch((error) => pushToast(error.message || 'Could not log out.', 'rose'));
                     }
                   }}
                   className="flex cursor-pointer items-center justify-center gap-1.5 rounded-2xl border-2 border-b-4 border-[#4A3525] bg-[#F43F5E] px-3 py-2.5 text-sm font-extrabold text-white transition hover:bg-rose-600"
@@ -288,7 +293,7 @@ export default function TopRightBar({ onOpenMarket, onOpenStaff }) {
               </div>
               {confirmLogout && (
                 <p className="text-center text-xs font-bold text-rose-700">
-                  PHP PDO auth arrives in Milestone 3. Click again to test prototype logout toast.
+                  Click again to securely sign out.
                 </p>
               )}
             </div>
