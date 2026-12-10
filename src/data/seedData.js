@@ -62,25 +62,32 @@ export const PLACEABLE_CATALOG = {
     name: 'Hearthstone Oven',
     category: 'appliance',
     cost: 90,
-    description: 'Bakes flaky tarts and storybook loaves. Starts with 2 slots.',
+    description: 'Bakes Patisserie tarts, croissants, and storybook loaves. Starts with 2 slots.',
+  },
+  stove: {
+    id: 'stove',
+    name: 'Warmhearth Cast-Iron Stove',
+    category: 'appliance',
+    cost: 95,
+    description: 'Simmers Hearthcraft stews, risottos, and savory skillets. Starts with 2 slots.',
   },
   coffee_machine: {
     id: 'coffee_machine',
     name: 'Brass Espresso Brewer',
     category: 'appliance',
     cost: 95,
-    description: 'Steams aromatic lattes and herbal teas. Starts with 2 slots.',
+    description: 'Steams aromatic Cauldron Brews, lattes, and starlight infusions. Starts with 2 slots.',
   },
   microwave: {
     id: 'microwave',
     name: 'EmberQuick Warmer',
     category: 'appliance',
     cost: 75,
-    description: 'Warms cozy mug cakes and quick snacks in seconds. Starts with 2 slots.',
+    description: 'Warms cozy mug cakes and quick confections in seconds. Starts with 2 slots.',
   },
 };
 
-export const APPLIANCE_TYPES = ['oven', 'coffee_machine', 'microwave'];
+export const APPLIANCE_TYPES = ['oven', 'stove', 'coffee_machine', 'microwave'];
 
 export const RECIPES = COOK_RECIPES.map(toCafeRecipe);
 
@@ -93,17 +100,31 @@ export const INVENTORY_ITEMS = {
     { ...INGREDIENT_CATALOG.oat_milk, qty: 8, freshness: 100, expiresAt: null, storage: 'fridge' },
     { ...INGREDIENT_CATALOG.cinnamon_sugar, qty: 7, freshness: 100, expiresAt: null, storage: 'pantry' },
     { ...INGREDIENT_CATALOG.starlight_mint, qty: 6, freshness: 100, expiresAt: null, storage: 'satchel' },
+    { ...INGREDIENT_CATALOG.mooncap, qty: 3, freshness: 100, expiresAt: Date.now() + SPOIL_DURATION_MS, storage: 'basket' },
+    { ...INGREDIENT_CATALOG.ember_thyme, qty: 4, freshness: 100, expiresAt: null, storage: 'pantry' },
+    { ...INGREDIENT_CATALOG.dragon_pepper, qty: 3, freshness: 100, expiresAt: null, storage: 'pantry' },
+    { ...INGREDIENT_CATALOG.starflower, qty: 2, freshness: 100, expiresAt: null, storage: 'pantry' },
+    { ...INGREDIENT_CATALOG.grass_clippings, qty: 3, freshness: 100, expiresAt: null, storage: 'pantry' },
+    { ...INGREDIENT_CATALOG.mossy_pebble, qty: 2, freshness: 100, expiresAt: null, storage: 'pantry' },
+    { ...INGREDIENT_CATALOG.rich_loam_fertilizer, qty: 2, freshness: 100, expiresAt: null, storage: 'pantry' },
   ],
   spoiled: [],
   seeds: [
     { id: 'seed_honeyberry', name: 'Honeyberry Sprout', icon: '🌱', qty: 5, note: 'A sweet, hardy berry for the garden.', ingredientId: 'honeyberry', growSeconds: 30 },
-    { id: 'seed_wheat', name: 'Golden Wheat Seed', icon: '🌾', qty: 6, note: 'Golden grain ready for a sunny plot.', ingredientId: 'golden_wheat', growSeconds: 25 },
+    { id: 'seed_wheat', name: 'Cloud-Wheat Seed', icon: '🌾', qty: 6, note: 'Golden grain ready for a sunny plot.', ingredientId: 'golden_wheat', growSeconds: 25 },
     { id: 'seed_mint', name: 'Starlight Mint Cutting', icon: '🪴', qty: 4, note: 'A fragrant herb that glimmers at dusk.', ingredientId: 'starlight_mint', growSeconds: 35 },
+    { id: 'seed_ember_thyme', name: 'Ember-Thyme Sprig', icon: '🌱', qty: 2, note: 'Copper savory herb for Hearthcraft pots.', ingredientId: 'ember_thyme', growSeconds: 30 },
+    { id: 'seed_mooncap', name: 'Mooncap Spore', icon: '🍄', qty: 2, note: 'Velvety forest mushroom spore.', ingredientId: 'mooncap', growSeconds: 40 },
   ],
   runes: [
-    { id: 'rune_hearth', name: 'Hearth Ember Rune', icon: '🔥', qty: 3, note: 'Infuses ovens with cozy warmth' },
-    { id: 'rune_verdant', name: 'Verdant Dew Rune', icon: '🍃', qty: 2, note: 'Attracts woodland critters' },
-    { id: 'rune_breeze', name: 'Zephyr Whisk Rune', icon: '💠', qty: 1, note: 'Speeds up Apothecary brews' },
+    { id: 'rune_hearth', name: 'Rune of Gentle Flame', icon: '🔥', qty: 3, note: 'Inscribes steady amber heat across Bakery Ovens and Cast-Iron Stoves.' },
+    { id: 'rune_verdant', name: 'Verdant Dew Rune', icon: '🍃', qty: 2, note: 'Attracts woodland critters and enriches Garden beds.' },
+    { id: 'rune_breeze', name: 'Zephyr Whisk Rune', icon: '💠', qty: 1, note: 'Aerates pastry doughs and brisk Cauldron stirs.' },
+    { id: 'rune_cinder_whisk', name: 'Cinder-Whisk Rune', icon: '🪵', qty: 0, note: 'Etched copper sigil keeping sauces glossy and golden.' },
+    { id: 'rune_bloomcraft', name: 'Briar-Bloom Rune', icon: '🌸', qty: 0, note: 'Twining blossom crest bound with morning dew.' },
+    { id: 'rune_tide_whisper', name: 'Tide-Whisper Rune', icon: '🌊', qty: 0, note: 'Sea-glass talisman radiating cool lunar mist.' },
+    { id: 'rune_starfall', name: 'Rune of Starfall', icon: '🌠', qty: 0, note: 'Celestial amethyst sigil humming like a pocket night sky.' },
+    { id: 'rune_solstice', name: 'Solstice Hearth Rune', icon: '☀️', qty: 0, note: 'Radiant solstice emblem celebrating every cozy craft.' },
   ],
 };
 
@@ -464,6 +485,72 @@ export const MARKET_TOP_CATALOG = [
     maxStock: 2,
     restockSec: 35,
   },
+  {
+    slotId: 'mkt_top_11',
+    itemType: 'ingredient',
+    itemId: 'whisper_oats',
+    name: 'Whisper-Mill Oats Sack',
+    icon: '🥣',
+    bundleQty: 3,
+    price: 42,
+    maxStock: 3,
+    restockSec: 25,
+  },
+  {
+    slotId: 'mkt_top_12',
+    itemType: 'ingredient',
+    itemId: 'moon_rice',
+    name: 'Arborio Moon-Rice Bag',
+    icon: '🍚',
+    bundleQty: 3,
+    price: 48,
+    maxStock: 3,
+    restockSec: 25,
+  },
+  {
+    slotId: 'mkt_top_13',
+    itemType: 'ingredient',
+    itemId: 'clover_cheese',
+    name: 'Clover-Aged Cheese Wheel',
+    icon: '🧀',
+    bundleQty: 2,
+    price: 60,
+    maxStock: 2,
+    restockSec: 30,
+  },
+  {
+    slotId: 'mkt_top_14',
+    itemType: 'ingredient',
+    itemId: 'dragon_pepper',
+    name: 'Ember-Pod Pepper Tin',
+    icon: '🌶️',
+    bundleQty: 3,
+    price: 54,
+    maxStock: 2,
+    restockSec: 28,
+  },
+  {
+    slotId: 'mkt_top_15',
+    itemType: 'ingredient',
+    itemId: 'amber_honey',
+    name: 'Amber Sun-Honey Jar',
+    icon: '🍯',
+    bundleQty: 3,
+    price: 56,
+    maxStock: 2,
+    restockSec: 28,
+  },
+  {
+    slotId: 'mkt_top_16',
+    itemType: 'seed',
+    itemId: 'seed_lavender',
+    name: 'Whispering Lavender Slips',
+    icon: '🪻',
+    bundleQty: 2,
+    price: 68,
+    maxStock: 2,
+    restockSec: 32,
+  },
 ];
 
 export const MARKET_BOTTOM_CATALOG = [
@@ -569,7 +656,7 @@ export const INITIAL_TASKS = {
     {
       id: 'm_serve_3',
       title: 'Warm Hearth Opening',
-      description: 'Cook and serve 3 dishes from your Oven, Coffee Machine, or Microwave.',
+      description: 'Cook and serve 3 dishes from your Oven, Stove, Coffee Brewer, or Warmer.',
       metric: 'dishesServed',
       target: 3,
       rewardGold: 90,
@@ -580,7 +667,7 @@ export const INITIAL_TASKS = {
     {
       id: 'm_harvest_3',
       title: 'First Garden Basket',
-      description: 'Harvest 3 garden crops from your Forage plots.',
+      description: 'Harvest 3 garden crops from your Garden plots.',
       metric: 'gardenHarvests',
       target: 3,
       rewardGold: 65,
@@ -592,7 +679,7 @@ export const INITIAL_TASKS = {
     {
       id: 'm_discover_recipe',
       title: 'A Recipe of Your Own',
-      description: 'Discover 1 new recipe by experimenting in Cook Mode.',
+      description: 'Craft 1 First-Discovery recipe in Bake, Cook, or Cauldron.',
       metric: 'recipesDiscovered',
       target: 1,
       rewardGold: 85,
@@ -778,6 +865,7 @@ export function createStarterGrid() {
   place(1, 2, 'oven', 'S', 1);
   place(1, 3, 'coffee_machine', 'S', 1);
   place(1, 4, 'microwave', 'S', 1);
+  place(1, 5, 'stove', 'S', 1);
   place(1, 6, 'pantry_crate', 'S');
   place(2, 1, 'woven_basket', 'S');
   place(2, 2, 'counter', 'S');
@@ -821,6 +909,8 @@ export function createInitialGameState() {
     wallSwatch: 'parchment_wainscot',
     wallSegments: {},
     wallCutaway: false,
+    entrancePos: { row: 11, col: 5, facing: 'N' },
+    exitPos: { row: 11, col: 7, facing: 'S' },
     customizeOpen: false,
     selectedTool: {
       tab: 'chairs',
@@ -835,6 +925,14 @@ export function createInitialGameState() {
     inventory: structuredClone(INVENTORY_ITEMS),
     recipes: structuredClone(RECIPES),
     gardenPlots: createInitialGardenPlots(),
+    gardenTiles: {},
+    compostPoints: 0,
+    gardenToolTiers: { scythe: 1, rake: 1, hoe: 1, watering_can: 1 },
+    activeTotemRune: null,
+    gardenActiveTool: 'smart',
+    gardenAoeChoice: null,
+    gardenSelectedSeedId: 'seed_honeyberry',
+    gardenSelectedFertilizerId: 'rich_loam_fertilizer',
     wildForageReadyAt: 0,
     discoveredCombinations: [],
     lastCookResult: null,
@@ -849,8 +947,8 @@ export function createInitialGameState() {
     customers: [],
     lastApothecaryResult: null,
     sparkles: [
-      { id: 'sp_1', row: 6, col: 5 },
-      { id: 'sp_2', row: 8, col: 7 },
+      { id: 'sp_1', row: 6, col: 5, stainVariant: 0 },
+      { id: 'sp_2', row: 8, col: 7, stainVariant: 2 },
     ],
     tasks: structuredClone(INITIAL_TASKS),
     mail: structuredClone(INITIAL_MAIL),

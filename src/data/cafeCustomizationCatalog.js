@@ -229,8 +229,20 @@ const themedFurniture = CUSTOMIZATION_THEMES.flatMap((theme) =>
   }))
 );
 
+const STOVE_THEME_NAMES = {
+  cozy_cartoon: 'Warmhearth Cast-Iron Stove',
+  fantasy: 'Elderflame Herb Stove',
+  celestial: 'Astral Brass Range',
+  oriental: 'Silk-Wok Hearth Stove',
+  pastel: 'Macaron Cream Range',
+  japanese: 'Hinoki Hibachi Stove',
+  medieval: 'Blacksmith Iron Range',
+  whimsical: 'Cottage Hearth & Kettle',
+};
+
 const applianceNames = {
   oven: { name: 'Oven', category: 'appliances' },
+  stove: { name: 'Hearth Stove', category: 'appliances' },
   coffee_machine: { name: 'Coffee Machine', category: 'appliances' },
   microwave: { name: 'Microwave', category: 'appliances' },
   refrigerator: { name: 'Refrigerator', category: 'counters_storage' },
@@ -238,9 +250,12 @@ const applianceNames = {
 
 const themedAppliances = CUSTOMIZATION_THEMES.flatMap((theme) =>
   Object.entries(applianceNames).flatMap(([baseType, { name, category }]) => {
+    const resolvedName = baseType === 'stove' && STOVE_THEME_NAMES[theme.id]
+      ? STOVE_THEME_NAMES[theme.id]
+      : `${theme.name} ${name}`;
     const item = {
       id: `${theme.id}_${baseType}`,
-      name: `${theme.name} ${name}`,
+      name: resolvedName,
       category,
       baseType,
       theme_id: theme.id,

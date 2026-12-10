@@ -45,9 +45,11 @@ export default function ApplianceModal({ target, onClose }) {
   const applianceIcon =
     cell.objectType === 'oven'
       ? 'oven'
-      : cell.objectType === 'coffee_machine'
-        ? 'coffee-brewer'
-        : 'appliance';
+      : cell.objectType === 'stove'
+        ? 'cook'
+        : cell.objectType === 'coffee_machine'
+          ? 'coffee-brewer'
+          : 'appliance';
   const { level, slots } = cell.applianceState;
   const upgradeCost = getApplianceUpgradeCost(level);
   const canAffordUpgrade = state.player.gold >= upgradeCost && level < 6;

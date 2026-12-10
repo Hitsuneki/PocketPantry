@@ -1,8 +1,16 @@
 import { WALL_HEIGHT } from '../../data/seedData';
+import { getStaffAssetUrl } from '../../data/cafeAssetManifest';
 
 export const TILE_W = 84;
 export const TILE_H = 42;
 export const WALL_UNIT_H = 21; // 7 units = 147px tall
+
+function getFloorBevelSvgPath(showLeftBevel, showRightBevel) {
+  if (showLeftBevel && showRightBevel) return 'M42 0 84 21 84 27 42 48 0 27 0 21Z';
+  if (showLeftBevel) return 'M42 0 84 21 42 42 42 48 0 27 0 21Z';
+  if (showRightBevel) return 'M42 0 84 21 84 27 42 48 42 42 0 21Z';
+  return 'M42 0 84 21 42 42 0 21Z';
+}
 
 export function IsoFloorTile({
   swatch,
@@ -12,12 +20,15 @@ export function IsoFloorTile({
   validChair,
   invalidChair,
   customizeMode,
+  showLeftBevel = false,
+  showRightBevel = false,
 }) {
   const light = swatch?.light || '#FDE68A';
   const mid = swatch?.mid || '#F59E0B';
   const dark = swatch?.dark || '#D97706';
   const grout = swatch?.grout || '#B45309';
   const clipId = `floor-asset-${assetKey}`;
+  const clipPathD = getFloorBevelSvgPath(showLeftBevel, showRightBevel);
 
   return (
     <svg width={TILE_W} height={TILE_H + 8} viewBox="0 0 84 50" className="overflow-visible block">
@@ -25,7 +36,7 @@ export function IsoFloorTile({
         <>
           <defs>
             <clipPath id={clipId}>
-              <path d="M42 0 84 21 84 27 42 48 0 27 0 21Z" />
+              <path d={clipPathD} />
             </clipPath>
           </defs>
           <image
@@ -40,8 +51,12 @@ export function IsoFloorTile({
         </>
       ) : (
         <>
-          <polygon points="0,21 42,42 42,48 0,27" fill={dark} stroke="#78350F" strokeWidth="1" />
-          <polygon points="42,42 84,21 84,27 42,48" fill={grout} stroke="#78350F" strokeWidth="1" />
+          {showLeftBevel && (
+            <polygon points="0,21 42,42 42,48 0,27" fill={dark} stroke="#78350F" strokeWidth="1" />
+          )}
+          {showRightBevel && (
+            <polygon points="42,42 84,21 84,27 42,48" fill={grout} stroke="#78350F" strokeWidth="1" />
+          )}
           <polygon
             points="42,0 84,21 42,42 0,21"
             fill={light}
@@ -324,6 +339,9 @@ export function IsoObjectSprite({
       case 'oven':
         sprite = <OvenSprite facing={facing} isCooking={isCooking} isReady={isReady} />;
         break;
+      case 'stove':
+        sprite = <StoveSprite facing={facing} isCooking={isCooking} isReady={isReady} />;
+        break;
       case 'coffee_machine':
         sprite = <CoffeeMachineSprite facing={facing} isCooking={isCooking} isReady={isReady} />;
         break;
@@ -560,6 +578,47 @@ function OvenSprite({ facing, isCooking, isReady }) {
   );
 }
 
+function StoveSprite({ facing, isCooking, isReady }) {
+  const faceRight = facing === 'E' || facing === 'N';
+  return (
+    <svg width="88" height="92" viewBox="0 0 88 92" className="overflow-visible pointer-events-none">
+      <ellipse cx="44" cy="70" rx="28" ry="14" fill="#78350F" fillOpacity="0.24" />
+      {/* Cast-Iron Stove Body */}
+      <polygon points="14,39 44,54 44,74 14,59" fill="#57534E" stroke="#292524" strokeWidth="2.2" strokeLinejoin="round" />
+      <polygon points="44,54 74,39 74,59 44,74" fill="#44403C" stroke="#292524" strokeWidth="2.2" strokeLinejoin="round" />
+      {/* Top Range Plate */}
+      <polygon points="44,24 74,39 44,54 14,39" fill="#78716C" stroke="#292524" strokeWidth="2.2" strokeLinejoin="round" />
+      {/* Control Knobs & Hearth Trim */}
+      {faceRight ? (
+        <g>
+          <polygon points="49,56 69,46 69,57 49,67" fill="#D97706" stroke="#292524" strokeWidth="1.6" />
+          <circle cx="54" cy="52" r="1.9" fill="#FDE68A" />
+          <circle cx="62" cy="48" r="1.9" fill="#FDE68A" />
+        </g>
+      ) : (
+        <g>
+          <polygon points="19,46 39,56 39,67 19,57" fill="#D97706" stroke="#292524" strokeWidth="1.6" />
+          <circle cx="26" cy="48" r="1.9" fill="#FDE68A" />
+          <circle cx="34" cy="52" r="1.9" fill="#FDE68A" />
+        </g>
+      )}
+      {/* Twin Iron Burners */}
+      <ellipse cx="35" cy="39" rx="7" ry="3.8" fill={isCooking ? '#FB923C' : '#292524'} stroke="#292524" strokeWidth="1.5" />
+      <ellipse cx="53" cy="39" rx="7" ry="3.8" fill={isCooking || isReady ? '#F59E0B' : '#292524'} stroke="#292524" strokeWidth="1.5" />
+      {/* Simmering Copper Skillet / Pot */}
+      <ellipse cx="53" cy="37" rx="7.5" ry="4" fill="#C86D51" stroke="#451A03" strokeWidth="1.6" />
+      <path d="M45.5 31 L45.5 37 A7.5 4 0 0 0 60.5 37 L60.5 31 Z" fill="#EA580C" stroke="#451A03" strokeWidth="1.6" />
+      <ellipse cx="53" cy="31" rx="7.5" ry="3.8" fill={isCooking || isReady ? '#FDE68A' : '#9A3412'} stroke="#451A03" strokeWidth="1.5" />
+      {(isCooking || isReady) && (
+        <g className="animate-float-slow">
+          <circle cx="50" cy="18" r="3.2" fill="#FFFBEB" opacity="0.85" />
+          <circle cx="56" cy="11" r="4" fill="#FDE68A" opacity="0.7" />
+        </g>
+      )}
+    </svg>
+  );
+}
+
 function CoffeeMachineSprite({ facing, isCooking, isReady }) {
   const spoutLeft = facing === 'S' || facing === 'W';
   return (
@@ -662,6 +721,23 @@ export function PetSprite({ petId }) {
 }
 
 export function StaffSprite({ role, fur }) {
+  const staffAssetUrl = getStaffAssetUrl(role);
+  if (staffAssetUrl) {
+    return (
+      <div className="relative h-[74px] w-[64px] select-none animate-float-slow">
+        <div className="pointer-events-none absolute bottom-[3px] left-1/2 h-[12px] w-[28px] -translate-x-1/2 rounded-full bg-[#4A3525]/24" />
+        <img
+          src={staffAssetUrl}
+          alt={role}
+          width={64}
+          height={74}
+          draggable={false}
+          className="relative h-full w-full object-contain drop-shadow-sm"
+        />
+      </div>
+    );
+  }
+
   const isMaid = role === 'Maid';
   const isWaiter = role === 'Waiter';
   const isChef = role === 'Chef';
@@ -923,6 +999,69 @@ export function AlchemyAnvilCauldronSvg({ brewing = false }) {
         <circle cx="88" cy="40" r="5" fill="#C4B5FD" stroke="#4C1D95" strokeWidth="1.5" />
         <circle cx="118" cy="30" r="6.5" fill="#FDE68A" stroke="#78350F" strokeWidth="1.5" />
         <circle cx="104" cy="46" r="3.8" fill="#34D399" />
+      </g>
+    </svg>
+  );
+}
+
+export function BakeOvenStationSvg({ warm = false }) {
+  return (
+    <svg width="210" height="190" viewBox="0 0 210 190" className="overflow-visible">
+      <ellipse cx="105" cy="166" rx="74" ry="16" fill="#4A3525" fillOpacity="0.22" />
+      {/* Stone Chimney */}
+      <rect x="86" y="16" width="38" height="36" rx="6" fill="#C86D51" stroke="#4A3525" strokeWidth="3" />
+      <rect x="80" y="12" width="50" height="11" rx="5" fill="#9A3412" stroke="#4A3525" strokeWidth="2.8" />
+      {/* Dome Brick Oven Body */}
+      <path
+        d="M42 152 L42 98 C42 52, 168 52, 168 98 L168 152 Z"
+        fill="#EA580C"
+        stroke="#4A3525"
+        strokeWidth="3.2"
+        strokeLinejoin="round"
+      />
+      <rect x="34" y="144" width="142" height="18" rx="8" fill="#D99B52" stroke="#4A3525" strokeWidth="3" />
+      {/* Arched Hearth Door */}
+      <path
+        d="M72 144 L72 104 C72 80, 138 80, 138 104 L138 144 Z"
+        fill={warm ? '#FDE047' : '#78350F'}
+        stroke="#4A3525"
+        strokeWidth="3"
+      />
+      <ellipse cx="105" cy="128" rx="22" ry="8" fill="#F59E0B" opacity={warm ? '0.9' : '0.45'} />
+      {/* Golden Croissant Motif */}
+      <path d="M90 128 Q105 114 120 128 Q105 134 90 128 Z" fill="#FDBA74" stroke="#4A3525" strokeWidth="2" />
+      {/* Rising Steam & Sparkles */}
+      <g className="animate-float-slow">
+        <circle cx="96" cy="4" r="5" fill="#FFFBEB" opacity="0.8" />
+        <circle cx="114" cy="-5" r="6" fill="#FDE68A" opacity="0.7" />
+      </g>
+    </svg>
+  );
+}
+
+export function RuneAltarVesselSvg({ active = false }) {
+  return (
+    <svg width="210" height="190" viewBox="0 0 210 190" className="overflow-visible">
+      <ellipse cx="105" cy="166" rx="74" ry="16" fill="#4A3525" fillOpacity="0.22" />
+      <ellipse cx="105" cy="148" rx="56" ry="14" fill="#6366F1" fillOpacity={active ? '0.42' : '0.2'} />
+      {/* Carved Mossy Pedestal */}
+      <path d="M64 156 L74 112 L136 112 L146 156 Z" fill="#64748B" stroke="#4A3525" strokeWidth="3" strokeLinejoin="round" />
+      <ellipse cx="105" cy="112" rx="48" ry="13" fill="#94A3B8" stroke="#4A3525" strokeWidth="3" />
+      <ellipse cx="105" cy="112" rx="34" ry="8.5" fill="#312E81" />
+      {/* Engraved Rune Ring */}
+      <text x="82" y="138" fontSize="14" fontWeight="bold" fill="#C4B5FD">ᚠ  ᚱ  ᛟ</text>
+      {/* Levitating Crystal Focus */}
+      <g className="animate-float-slow">
+        <polygon
+          points="105,28 128,64 105,100 82,64"
+          fill={active ? '#A78BFA' : '#818CF8'}
+          stroke="#312E81"
+          strokeWidth="3"
+          strokeLinejoin="round"
+        />
+        <polygon points="105,28 128,64 105,64" fill="#DDD6FE" opacity="0.7" />
+        <circle cx="72" cy="52" r="4" fill="#FDE68A" />
+        <circle cx="138" cy="48" r="4.5" fill="#34D399" />
       </g>
     </svg>
   );

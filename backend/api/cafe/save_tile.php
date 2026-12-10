@@ -16,7 +16,7 @@ $action = cleanString($body['action'] ?? '', 16);
 $object = cleanString($body['objectType'] ?? '', 50);
 $facing = cleanString($body['facing'] ?? 'S', 1);
 $swatch = cleanString($body['floorSwatch'] ?? '', 50);
-if ($row === null || $col === null || !in_array($action, ['place','move','rotate','remove','floor','wall'], true)) jsonError('Invalid tile action.', 400);
+if ($row === null || $col === null || !in_array($action, ['place','move','rotate','remove','floor','wall','entrance','exit','clear_entrance','clear_exit','stain_spawn','stain_clean'], true)) jsonError('Invalid tile action.', 400);
 if (!in_array($facing, ['N','S','E','W'], true)) jsonError('Invalid facing.', 400);
 
 $placeableObjects = $gameCatalog['placeable_objects'];
@@ -60,7 +60,7 @@ try {
                 ]);
             $tileId = (int)$pdo->lastInsertId();
         }
-        if (in_array($object, ['oven', 'coffee_machine', 'microwave'], true)) {
+        if (in_array($object, ['oven', 'stove', 'coffee_machine', 'microwave'], true)) {
             $existingAppliance = $pdo->prepare('SELECT id FROM appliances WHERE user_id = :uid AND tile_id = :tile_id AND is_stashed = 0 LIMIT 1');
             $existingAppliance->execute(['uid' => $uid, 'tile_id' => $tileId]);
             if (!$existingAppliance->fetch()) {
@@ -96,6 +96,31 @@ try {
         }
         $pdo->prepare('UPDATE cafe_tiles SET facing = :facing WHERE id = :id AND user_id = :uid')
             ->execute(['facing' => $facing, 'id' => (int)$tile['id'], 'uid' => $uid]);
+    } elseif ($action === 'entrance' || $action === 'exit') {
+        $colName = $action === 'entrance' ? 'entrance_pos' : 'exit_pos';
+        $payload = json_encode(['row' => $row, 'col' => $col, 'facing' => $facing], JSON_THROW_ON_ERROR);
+        $pdo->prepare("UPDATE player_profiles SET {$colName} = :pos WHERE user_id = :uid")
+            ->execute(['pos' => $payload, 'uid' => $uid]);
+    } elseif ($action === 'clear_entrance' || $action === 'clear_exit') {
+        $colName = $action === 'clear_entrance' ? 'entrance_pos' : 'exit_pos';
+        $pdo->prepare("UPDATE player_profiles SET {$colName} = NULL WHERE user_id = :uid")
+            ->execute(['uid' => $uid]);
+    } elseif ($action === 'stain_spawn') {
+        $stainKey = cleanString($body['stainKey'] ?? '', 64);
+        $stainVariant = cleanInt($body['stainVariant'] ?? 0, 0, 3) ?? 0;
+        if ($stainKey !== '') {
+            $pdo->prepare(
+                'INSERT INTO cafe_stains (user_id, stain_key, row_idx, col_idx, stain_variant)
+                 VALUES (:uid, :skey, :r, :c, :variant)
+                 ON DUPLICATE KEY UPDATE row_idx = VALUES(row_idx), col_idx = VALUES(col_idx), stain_variant = VALUES(stain_variant)'
+            )->execute(['uid' => $uid, 'skey' => $stainKey, 'r' => $row, 'c' => $col, 'variant' => $stainVariant]);
+        }
+    } elseif ($action === 'stain_clean') {
+        $stainKey = cleanString($body['stainKey'] ?? '', 64);
+        if ($stainKey !== '') {
+            $pdo->prepare('DELETE FROM cafe_stains WHERE user_id = :uid AND stain_key = :skey')
+                ->execute(['uid' => $uid, 'skey' => $stainKey]);
+        }
     } else {
         if ($tile) {
             $pdo->prepare('UPDATE cafe_tiles SET object_type = NULL, facing = \'S\' WHERE id = :id AND user_id = :uid')

@@ -17,10 +17,17 @@ try {
     $pdo->beginTransaction();
     $uid = (int)$_SESSION['user_id'];
     if ($action === 'compost') {
-        $pdo->prepare('UPDATE inventory_items SET quantity = 0, storage_type = \'composted\' WHERE user_id = :uid AND storage_type = \'spoiled\'')
+        $sumStmt = $pdo->prepare('SELECT COALESCE(SUM(qty), 0) AS total_spoiled FROM inventory_items WHERE user_id = :uid AND category = \'spoiled\'');
+        $sumStmt->execute(['uid' => $uid]);
+        $spoiledCount = (int)$sumStmt->fetch()['total_spoiled'];
+        $pdo->prepare('DELETE FROM inventory_items WHERE user_id = :uid AND category = \'spoiled\'')
             ->execute(['uid' => $uid]);
+        if ($spoiledCount > 0) {
+            $pdo->prepare('UPDATE player_profiles SET compost_points = compost_points + :pts WHERE user_id = :uid')
+                ->execute(['pts' => $spoiledCount * 35, 'uid' => $uid]);
+        }
         $pdo->commit();
-        jsonSuccess(['composted' => true]);
+        jsonSuccess(['composted' => true, 'addedCompostPoints' => $spoiledCount * 35]);
     }
     if (!in_array($target, ['satchel','fridge','basket','pantry'], true) || $itemId === '') jsonError('Invalid storage transfer.', 400);
 

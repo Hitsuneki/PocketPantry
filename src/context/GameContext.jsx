@@ -15,9 +15,18 @@ import {
   getStaffUpgradeCost,
 } from '../data/seedData';
 
-import { APOTHECARY_FORMULAS, WILD_RUNE } from '../data/apothecary';
-import { INGREDIENT_CATALOG, SPOIL_DURATION_MS, STORAGE_CONTAINERS } from '../data/catalog';
-import { FLOOR_SWATCHES, THEMED_PLACEABLE_ITEMS, WALL_SWATCHES } from '../data/cafeCustomizationCatalog';
+import { APOTHECARY_FORMULAS, CAULDRON_FORMULAS, RUNE_ALTAR_FORMULAS, WILD_RUNE } from '../data/apothecary';
+import { EXTRA_SEEDS_CATALOG, INGREDIENT_CATALOG, SPOIL_DURATION_MS, STORAGE_CONTAINERS, getBotanicaClass } from '../data/catalog';
+import {
+  DECAY_WINDOWS_MS,
+  GARDEN_GRID_SIZE,
+  GARDEN_TOTEM_COL,
+  GARDEN_TOTEM_ROW,
+  NEXT_DECAY_STATE,
+  TOOL_UPGRADE_TIERS,
+  getDeterministicGrassVariant,
+} from '../data/gardenCatalog';
+import { CUSTOMIZATION_THEMES, FLOOR_SWATCHES, THEMED_PLACEABLE_ITEMS, WALL_SWATCHES } from '../data/cafeCustomizationCatalog';
 import { COOK_RECIPES, sortItemIds } from '../data/recipes';
 import { evaluateCafeSeating, isChairValid } from '../utils/seatingValidator';
 import { playSfx } from '../utils/soundFx';
@@ -27,14 +36,266 @@ import { api } from '../services/api';
 const CHAIR_FACING_ORDER = ['N', 'W', 'S', 'E'];
 const STORAGE_KEY = 'pocket_pantry_milestone1_v1';
 const WILD_FORAGE_COOLDOWN_MS = 60_000;
-const HARVEST_CROPS = {
-  honeyberry: INGREDIENT_CATALOG.honeyberry,
-  golden_wheat: INGREDIENT_CATALOG.golden_wheat,
-  starlight_mint: INGREDIENT_CATALOG.starlight_mint,
-  starflower: INGREDIENT_CATALOG.starflower,
-  mooncap: INGREDIENT_CATALOG.mooncap,
-  sunstone_fruit: INGREDIENT_CATALOG.sunstone_fruit,
-};
+const HARVEST_CROPS = Object.fromEntries(
+  Object.values(INGREDIENT_CATALOG)
+    .filter((entry) => entry.harvested)
+    .map((entry) => [entry.id, entry])
+);
+
+function normalizeActiveMode(mode) {
+  if (mode === 'Forage') return 'Garden';
+  if (mode === 'Cook') return 'Bake';
+  if (mode === 'Apothecary') return 'Cauldron';
+  if (['Garden', 'Bake', 'Cafe', 'Cauldron'].includes(mode)) return mode;
+  return 'Cafe';
+}
+
+function parseServerDatetime(val) {
+  if (!val) return null;
+  if (typeof val === 'number') return val;
+  const iso = String(val).includes('T') ? String(val) : `${String(val).replace(' ', 'T')}Z`;
+  const parsed = Date.parse(iso);
+  return Number.isNaN(parsed) ? Date.parse(String(val)) || null : parsed;
+}
+
+export function mergeServerGardenData(serverGarden) {
+  if (!serverGarden) return null;
+  const tileMap = {};
+  for (const row of serverGarden.gardenTiles || []) {
+    const r = Number(row.row_idx);
+    const c = Number(row.col_idx);
+    if (!Number.isInteger(r) || !Number.isInteger(c)) continue;
+    tileMap[`${r},${c}`] = {
+      row: r,
+      col: c,
+      soilState: row.soil_state || 'grassland',
+      grassVariant: Number(row.grass_variant ?? 0),
+      seedId: row.seed_id || null,
+      isWatered: Boolean(Number(row.is_watered)),
+      fertilizerType: row.fertilizer_type || null,
+      plantedAt: row.planted_at_ms ? Number(row.planted_at_ms) : parseServerDatetime(row.planted_at),
+      harvestAt: row.harvest_at_ms ? Number(row.harvest_at_ms) : parseServerDatetime(row.harvest_at),
+      untendedSince: row.untended_since_ms ? Number(row.untended_since_ms) : parseServerDatetime(row.untended_since),
+    };
+  }
+  return {
+    gardenTiles: tileMap,
+    compostPoints: Number(serverGarden.compostPoints) || 0,
+    gardenToolTiers: serverGarden.gardenToolTiers || { scythe: 1, rake: 1, hoe: 1, watering_can: 1 },
+    activeTotemRune: serverGarden.activeTotemRune || null,
+  };
+}
+
+function syncLocalGardenOvergrowth(gardenTiles = {}, nowTs = Date.now()) {
+  let changed = false;
+  const next = { ...gardenTiles };
+  for (const [key, tile] of Object.entries(next)) {
+    if (!tile || !DECAY_WINDOWS_MS[tile.soilState] || !tile.untendedSince) continue;
+    let state = tile.soilState;
+    let cursor = tile.untendedSince;
+    let stepChanged = false;
+    let grassVariant = tile.grassVariant;
+
+    for (let i = 0; i < 3; i++) {
+      const win = DECAY_WINDOWS_MS[state];
+      if (!win || nowTs - cursor < win) break;
+      cursor += win;
+      state = NEXT_DECAY_STATE[state];
+      stepChanged = true;
+      if (state === 'grassland') {
+        grassVariant = Math.floor(Math.random() * 4);
+        break;
+      }
+    }
+
+    if (stepChanged) {
+      changed = true;
+      next[key] = {
+        ...tile,
+        soilState: state,
+        grassVariant,
+        untendedSince: state === 'grassland' ? null : cursor,
+        seedId: null,
+        isWatered: false,
+        fertilizerType: null,
+        plantedAt: null,
+        harvestAt: null,
+      };
+    }
+  }
+  return changed ? next : gardenTiles;
+}
+
+export function getGardenEcosystemStatus(gardenTiles = {}, seeds = [], nowTs = Date.now()) {
+  const entries = Object.values(gardenTiles || {});
+  const nonGrass = entries.filter((t) => t && t.soilState !== 'grassland').length;
+  const grasslandCount = GARDEN_GRID_SIZE * GARDEN_GRID_SIZE - nonGrass;
+  let bloomingNectarCount = 0;
+  for (const tile of entries) {
+    if (tile?.soilState === 'planted' && tile.harvestAt && tile.harvestAt <= nowTs) {
+      const seed = seeds.find((s) => s.id === tile.seedId) || EXTRA_SEEDS_CATALOG[tile.seedId];
+      if (seed && getBotanicaClass(seed.ingredientId) === 'Blossom & Nectar Flora') {
+        bloomingNectarCount += 1;
+      }
+    }
+  }
+  const active = grasslandCount >= 15 || bloomingNectarCount >= 1;
+  return {
+    grasslandCount,
+    bloomingNectarCount,
+    active,
+    farmFreshRepBonus: active ? 1 : 0,
+  };
+}
+
+export function getCafeSpatialBonuses(gameState) {
+  const grid = gameState?.grid || [];
+  const wallSegments = gameState?.wallSegments || {};
+  const wallSwatch = gameState?.wallSwatch || 'parchment_wainscot';
+  const entrancePos = gameState?.entrancePos || null;
+  const exitPos = gameState?.exitPos || null;
+
+  // 1) Entrance & Exit Flow (+10% speed when distinct, -15% slowdown when same tile)
+  const entranceReady = Boolean(entrancePos && exitPos);
+  const isBottleneck = Boolean(
+    entrancePos && exitPos && entrancePos.row === exitPos.row && entrancePos.col === exitPos.col
+  );
+  const oneWayFlow = Boolean(entranceReady && !isBottleneck);
+  const speedMultiplier = oneWayFlow ? 0.9 : isBottleneck ? 1.2 : 1;
+
+  // 2) Welcome Mat & Cleanliness Link (-30% stains when entrance is near rug/mat or decor)
+  let hasWelcomeMat = false;
+  if (entrancePos) {
+    const checkCoords = [
+      [entrancePos.row, entrancePos.col],
+      [entrancePos.row - 1, entrancePos.col],
+      [entrancePos.row + 1, entrancePos.col],
+      [entrancePos.row, entrancePos.col - 1],
+      [entrancePos.row, entrancePos.col + 1],
+    ];
+    for (const [r, c] of checkCoords) {
+      const cell = grid[r]?.[c];
+      if (!cell) continue;
+      if (
+        cell.objectType === 'decor' ||
+        ['cream_checker', 'moss_flagstone', 'amethyst_mosaic', 'terracotta_tile'].includes(cell.floorSwatch) ||
+        cell.floorSwatch?.endsWith('_checker') ||
+        cell.floorSwatch?.endsWith('_mosaic')
+      ) {
+        hasWelcomeMat = true;
+        break;
+      }
+    }
+  }
+
+  // 3) Theme Harmony Aura (60%+ shared theme across walls, floors, tables & chairs -> +15% Rep)
+  const themeCounts = {};
+  let totalThemed = 0;
+  const floorThemeById = new Map(FLOOR_SWATCHES.map((s) => [s.id, s.theme_id]));
+  const wallThemeById = new Map(WALL_SWATCHES.map((w) => [w.id, w.theme_id]));
+
+  for (let i = 0; i < GRID_SIZE; i++) {
+    for (const side of ['left', 'right']) {
+      const wid = wallSegments[`${side}-${i}`] || wallSwatch;
+      const wTheme = wallThemeById.get(wid);
+      if (wTheme) {
+        themeCounts[wTheme] = (themeCounts[wTheme] || 0) + 1;
+        totalThemed++;
+      }
+    }
+  }
+  for (let r = 0; r < GRID_SIZE; r++) {
+    for (let c = 0; c < GRID_SIZE; c++) {
+      const cell = grid[r]?.[c];
+      if (!cell) continue;
+      const fTheme = floorThemeById.get(cell.floorSwatch);
+      if (fTheme) {
+        themeCounts[fTheme] = (themeCounts[fTheme] || 0) + 1;
+        totalThemed++;
+      }
+      if (['table', 'chair'].includes(cell.objectType) && cell.theme_id) {
+        themeCounts[cell.theme_id] = (themeCounts[cell.theme_id] || 0) + 3;
+        totalThemed += 3;
+      }
+    }
+  }
+
+  let bestThemeId = null;
+  let bestCount = 0;
+  for (const [tId, cnt] of Object.entries(themeCounts)) {
+    if (cnt > bestCount) {
+      bestCount = cnt;
+      bestThemeId = tId;
+    }
+  }
+  const sharePct = totalThemed > 0 ? Math.round((bestCount / totalThemed) * 100) : 0;
+  const harmonyActive = sharePct >= 60 && Boolean(bestThemeId);
+  const harmonyThemeName =
+    CUSTOMIZATION_THEMES.find((t) => t.id === bestThemeId)?.name || bestThemeId || '';
+
+  return {
+    entranceReady,
+    oneWayFlow,
+    isBottleneck,
+    speedMultiplier,
+    hasWelcomeMat,
+    stainChanceFactor: hasWelcomeMat ? 0.7 : 1,
+    themeHarmony: {
+      active: harmonyActive,
+      themeId: bestThemeId,
+      themeName: harmonyThemeName,
+      sharePct,
+      repBonusPct: harmonyActive ? 15 : 0,
+    },
+  };
+}
+
+function getDailyChefsWhim(recipes, existingWhim) {
+  const dateKey = new Date().toISOString().slice(0, 10);
+  if (
+    existingWhim &&
+    existingWhim.dateKey === dateKey &&
+    existingWhim.patisserieId &&
+    existingWhim.hearthcraftId &&
+    existingWhim.cauldronBrewId
+  ) {
+    return existingWhim;
+  }
+  const patisserie = recipes.filter((r) => r.fantasyType === 'patisserie');
+  const hearthcraft = recipes.filter((r) => r.fantasyType === 'hearthcraft');
+  const cauldronBrews = recipes.filter((r) => r.fantasyType === 'cauldron_brews');
+  const seedHash = [...dateKey].reduce((acc, ch) => acc + ch.charCodeAt(0), 0);
+  const pick = (list, offset) =>
+    list.length > 0 ? list[(seedHash + offset) % list.length].id : null;
+  return {
+    dateKey,
+    patisserieId: pick(patisserie, 1),
+    hearthcraftId: pick(hearthcraft, 3),
+    cauldronBrewId: pick(cauldronBrews, 7),
+    served: { patisserie: false, hearthcraft: false, cauldron: false },
+    bonusClaimed: false,
+  };
+}
+
+function trackChefsWhimSale(prevWhim, purchasedItems, recipes) {
+  const whim = getDailyChefsWhim(recipes, prevWhim);
+  const nextServed = { ...(whim.served || {}) };
+  for (const item of purchasedItems || []) {
+    if (item.recipeId === whim.patisserieId) nextServed.patisserie = true;
+    if (item.recipeId === whim.hearthcraftId) nextServed.hearthcraft = true;
+    if (item.recipeId === whim.cauldronBrewId) nextServed.cauldron = true;
+  }
+  const allThree = nextServed.patisserie && nextServed.hearthcraft && nextServed.cauldron;
+  const newlyCompleted = allThree && !whim.bonusClaimed;
+  return {
+    chefsWhim: {
+      ...whim,
+      served: nextServed,
+      bonusClaimed: whim.bonusClaimed || newlyCompleted,
+    },
+    trioBonusRep: newlyCompleted ? 25 : 0,
+  };
+}
 
 function mergeSavedItems(defaultItems, savedItems = []) {
   const savedById = new Map(savedItems.map((item) => [item.id, item]));
@@ -206,10 +467,27 @@ export function migrateSavedState(parsed) {
   return {
     ...initial,
     ...parsed,
+    activeMode: normalizeActiveMode(parsed.activeMode || initial.activeMode),
+    kitchenSubView:
+      parsed.kitchenSubView === 'cook' || parsed.activeMode === 'Cook' ? 'cook' : 'bake',
+    alchemySubView: parsed.alchemySubView === 'runes' ? 'runes' : 'cauldron',
+    firstDiscoveries:
+      parsed.firstDiscoveries && typeof parsed.firstDiscoveries === 'object'
+        ? parsed.firstDiscoveries
+        : {},
     wallSegments:
       parsed.wallSegments && typeof parsed.wallSegments === 'object'
         ? parsed.wallSegments
         : initial.wallSegments,
+    entrancePos:
+      parsed.entrancePos !== undefined ? parsed.entrancePos : initial.entrancePos,
+    exitPos: parsed.exitPos !== undefined ? parsed.exitPos : initial.exitPos,
+    sparkles: (Array.isArray(parsed.sparkles) ? parsed.sparkles : initial.sparkles).map(
+      (sp, idx) => ({
+        ...sp,
+        stainVariant: Number.isInteger(sp.stainVariant) ? sp.stainVariant % 4 : idx % 4,
+      })
+    ),
     selectedTool: migrateSelectedTool(parsed.selectedTool, initial.selectedTool),
     inventory: {
       ...initial.inventory,
@@ -221,12 +499,32 @@ export function migrateSavedState(parsed) {
     },
     recipes: initial.recipes.map((recipe) => {
       const saved = savedRecipes.find((item) => item.id === recipe.id);
-      return saved ? { ...recipe, unlocked: saved.unlocked } : recipe;
+      return saved ? { ...recipe, ...saved, unlocked: true } : { ...recipe, unlocked: true };
     }),
+    chefsWhim: getDailyChefsWhim(initial.recipes, parsed.chefsWhim),
     gardenPlots:
       Array.isArray(parsed.gardenPlots) && parsed.gardenPlots.length === 6
         ? parsed.gardenPlots
         : createInitialGardenPlots(),
+    gardenTiles:
+      parsed.gardenTiles && typeof parsed.gardenTiles === 'object' && !Array.isArray(parsed.gardenTiles)
+        ? syncLocalGardenOvergrowth(parsed.gardenTiles, Date.now())
+        : {},
+    compostPoints: Number(parsed.compostPoints) || 0,
+    gardenToolTiers: {
+      scythe: 1,
+      rake: 1,
+      hoe: 1,
+      watering_can: 1,
+      ...(parsed.gardenToolTiers || {}),
+    },
+    activeTotemRune: parsed.activeTotemRune || null,
+    gardenActiveTool: parsed.gardenActiveTool || 'smart',
+    gardenAoeChoice: [1, 2, 3].includes(Number(parsed.gardenAoeChoice))
+      ? Number(parsed.gardenAoeChoice)
+      : null,
+    gardenSelectedSeedId: parsed.gardenSelectedSeedId || 'seed_honeyberry',
+    gardenSelectedFertilizerId: parsed.gardenSelectedFertilizerId || 'rich_loam_fertilizer',
     wildForageReadyAt: Number(parsed.wildForageReadyAt) || 0,
     discoveredCombinations: Array.isArray(parsed.discoveredCombinations)
       ? parsed.discoveredCombinations
@@ -468,6 +766,61 @@ function processCustomerPurchaseInState(gameState, customerId, purchasedAt) {
     };
   }
 
+  const foodDishes = availableDishes.filter(
+    ({ recipe }) => recipe.fantasyType === 'patisserie' || recipe.fantasyType === 'hearthcraft'
+  );
+  const brewDishes = availableDishes.filter(
+    ({ recipe }) => recipe.fantasyType === 'cauldron_brews' || recipe.appliance === 'coffee_machine'
+  );
+
+  // Pair a food dish + Cauldron Coffee for +20% Gold Combo Tip Bonus whenever both are stocked
+  if (foodDishes.length > 0 && brewDishes.length > 0 && Math.random() < 0.75) {
+    const chosenFood = foodDishes[Math.floor(Math.random() * foodDishes.length)];
+    const chosenBrew = brewDishes[Math.floor(Math.random() * brewDishes.length)];
+    const foodItem = {
+      recipeId: chosenFood.recipe.id,
+      quantity: 1,
+      unitPrice: chosenFood.recipe.unitPrice || 1,
+    };
+    const brewItem = {
+      recipeId: chosenBrew.recipe.id,
+      quantity: 1,
+      unitPrice: chosenBrew.recipe.unitPrice || 1,
+    };
+    const rawGold = foodItem.unitPrice + brewItem.unitPrice;
+    const comboBonusGold = Math.max(1, Math.round(rawGold * 0.2));
+    const purchase = {
+      items: [foodItem, brewItem],
+      unitsBought: 2,
+      isCombo: true,
+      comboBonusGold,
+      totalGold: rawGold + comboBonusGold,
+      startedAt: purchasedAt,
+    };
+    return {
+      state: {
+        ...gameState,
+        cafeStock: {
+          ...gameState.cafeStock,
+          [chosenFood.recipe.id]: chosenFood.quantity - 1,
+          [chosenBrew.recipe.id]: chosenBrew.quantity - 1,
+        },
+        customers: gameState.customers.map((customer) =>
+          customer.id === customerId
+            ? {
+                ...customer,
+                state: 'eating',
+                eatingAt: purchasedAt,
+                purchase,
+                thought: `☕🍽️ Combo +20% (+${comboBonusGold}G): ${chosenFood.recipe.name} & ${chosenBrew.recipe.name}`,
+              }
+            : customer
+        ),
+      },
+      purchase,
+    };
+  }
+
   const chosen = availableDishes[Math.floor(Math.random() * availableDishes.length)];
   const quantity = Math.min(chosen.quantity, 1 + Math.floor(Math.random() * 2));
   const item = {
@@ -478,6 +831,8 @@ function processCustomerPurchaseInState(gameState, customerId, purchasedAt) {
   const purchase = {
     items: [item],
     unitsBought: quantity,
+    isCombo: false,
+    comboBonusGold: 0,
     totalGold: quantity * item.unitPrice,
     startedAt: purchasedAt,
   };
@@ -506,7 +861,7 @@ function processCustomerPurchaseInState(gameState, customerId, purchasedAt) {
 
 function getCustomerPurchaseDetails(guest, recipes) {
   if (guest.purchase?.items?.length) {
-    return guest.purchase.items.reduce(
+    const base = guest.purchase.items.reduce(
       (totals, item) => {
         const recipe = recipes.find((entry) => entry.id === item.recipeId);
         const quantity = Math.max(0, item.quantity || 0);
@@ -519,6 +874,12 @@ function getCustomerPurchaseDetails(guest, recipes) {
       },
       { gold: 0, xp: 0, rep: 0, units: 0 }
     );
+    return {
+      ...base,
+      gold: base.gold + (guest.purchase.comboBonusGold || 0),
+      comboBonusGold: guest.purchase.comboBonusGold || 0,
+      isCombo: Boolean(guest.purchase.isCombo),
+    };
   }
 
   const legacyRecipe = recipes.find(
@@ -534,13 +895,14 @@ function getCustomerPurchaseDetails(guest, recipes) {
     : { gold: 0, xp: 0, rep: 0, units: 0 };
 }
 
-function collectFinishedBatches(grid, recipes, cafeStock, collectedAt) {
+function collectFinishedBatches(grid, recipes, cafeStock, collectedAt, canCollectTile = null) {
   let nextGrid = grid;
   let nextStock = cafeStock;
   const batches = [];
 
   for (let row = 0; row < grid.length; row += 1) {
     for (let col = 0; col < grid[row].length; col += 1) {
+      if (canCollectTile && !canCollectTile(row, col)) continue;
       const cell = nextGrid[row][col];
       if (!cell?.applianceState) continue;
 
@@ -610,7 +972,7 @@ export function getLegacyGameState() {
 }
 
 function loadSavedState() {
-  return getLegacyGameState() || createInitialGameState();
+  return getLegacyGameState() || migrateSavedState(createInitialGameState());
 }
 
 function getAssignedStaffIds(staffSlots) {
@@ -634,14 +996,157 @@ function getActiveStaffForRole(staffRoster, staffSlots, role) {
   );
 }
 
-function stepToward(currRow, currCol, targetRow, targetCol) {
-  let row = currRow;
-  let col = currCol;
-  if (row < targetRow) row += 1;
-  else if (row > targetRow) row -= 1;
-  else if (col < targetCol) col += 1;
-  else if (col > targetCol) col -= 1;
-  return { row, col };
+const ORTHO_WALK_DIRS = [
+  [-1, 0],
+  [0, 1],
+  [1, 0],
+  [0, -1],
+];
+
+function isValidCafeCoord(row, col) {
+  return row >= 0 && row < GRID_SIZE && col >= 0 && col < GRID_SIZE;
+}
+
+function isWalkableCafeTile(grid, row, col) {
+  if (!isValidCafeCoord(row, col)) return false;
+  return !grid[row]?.[col]?.objectType;
+}
+
+function manhattanDist(r1, c1, r2, c2) {
+  return Math.abs(r1 - r2) + Math.abs(c1 - c2);
+}
+
+/**
+ * Shortest-path BFS on the 12x12 cafe floor grid avoiding placed objects.
+ * Returns { row, col, arrived } representing the next 1-tile step (or staying put if arrived/blocked).
+ */
+function findNextBfsStep(
+  grid,
+  fromRow,
+  fromCol,
+  targetRow,
+  targetCol,
+  { allowOccupiedTarget = false, stopAdjacent = false } = {}
+) {
+  if (!isValidCafeCoord(fromRow, fromCol) || !isValidCafeCoord(targetRow, targetCol)) {
+    return { row: fromRow, col: fromCol, arrived: false };
+  }
+
+  const startDist = manhattanDist(fromRow, fromCol, targetRow, targetCol);
+  if (fromRow === targetRow && fromCol === targetCol) {
+    return { row: fromRow, col: fromCol, arrived: true };
+  }
+  if (stopAdjacent && startDist <= 1) {
+    return { row: fromRow, col: fromCol, arrived: true };
+  }
+
+  const key = (r, c) => `${r},${c}`;
+  const visited = new Set([key(fromRow, fromCol)]);
+  const firstStep = new Map();
+  const queue = [{ row: fromRow, col: fromCol }];
+
+  const isGoal = (r, c) => {
+    if (r === targetRow && c === targetCol) return true;
+    if (stopAdjacent && manhattanDist(r, c, targetRow, targetCol) === 1) return true;
+    return false;
+  };
+
+  while (queue.length > 0) {
+    const curr = queue.shift();
+    for (const [dr, dc] of ORTHO_WALK_DIRS) {
+      const nr = curr.row + dr;
+      const nc = curr.col + dc;
+      if (!isValidCafeCoord(nr, nc)) continue;
+      const nKey = key(nr, nc);
+      if (visited.has(nKey)) continue;
+
+      const reachingTargetTile = nr === targetRow && nc === targetCol;
+      const canStep =
+        isWalkableCafeTile(grid, nr, nc) || (allowOccupiedTarget && reachingTargetTile);
+      if (!canStep) continue;
+
+      visited.add(nKey);
+      const initialMove =
+        curr.row === fromRow && curr.col === fromCol
+          ? { row: nr, col: nc }
+          : firstStep.get(key(curr.row, curr.col));
+      firstStep.set(nKey, initialMove);
+
+      if (isGoal(nr, nc)) {
+        const nextCell = initialMove || { row: nr, col: nc };
+        const distAfter = manhattanDist(nextCell.row, nextCell.col, targetRow, targetCol);
+        const arrived =
+          (nextCell.row === targetRow && nextCell.col === targetCol) ||
+          (stopAdjacent && distAfter <= 1);
+        return { row: nextCell.row, col: nextCell.col, arrived };
+      }
+
+      queue.push({ row: nr, col: nc });
+    }
+  }
+
+  // Fallback if enclosed: take an adjacent walkable tile that gets closer without teleporting
+  let bestFallback = null;
+  let bestDist = startDist;
+  for (const [dr, dc] of ORTHO_WALK_DIRS) {
+    const nr = fromRow + dr;
+    const nc = fromCol + dc;
+    if (!isWalkableCafeTile(grid, nr, nc)) continue;
+    const d = manhattanDist(nr, nc, targetRow, targetCol);
+    if (d < bestDist) {
+      bestDist = d;
+      bestFallback = { row: nr, col: nc, arrived: stopAdjacent ? d <= 1 : d === 0 };
+    }
+  }
+  return bestFallback || { row: fromRow, col: fromCol, arrived: false };
+}
+
+function getNearestApplianceCell(grid, fromRow, fromCol, predicate) {
+  let best = null;
+  let bestDist = Infinity;
+  for (let r = 0; r < GRID_SIZE; r += 1) {
+    for (let c = 0; c < GRID_SIZE; c += 1) {
+      const cell = grid[r]?.[c];
+      if (!cell?.applianceState || !APPLIANCE_TYPES.includes(cell.objectType)) continue;
+      if (predicate && !predicate(cell, r, c)) continue;
+      const d = manhattanDist(fromRow, fromCol, r, c);
+      if (d < bestDist) {
+        bestDist = d;
+        best = { row: r, col: c, cell };
+      }
+    }
+  }
+  return best;
+}
+
+function findNearestCounterCell(grid, fromRow, fromCol) {
+  let best = null;
+  let bestDist = Infinity;
+  for (let r = 0; r < GRID_SIZE; r += 1) {
+    for (let c = 0; c < GRID_SIZE; c += 1) {
+      if (grid[r]?.[c]?.objectType !== 'counter') continue;
+      const d = manhattanDist(fromRow, fromCol, r, c);
+      if (d < bestDist) {
+        bestDist = d;
+        best = { row: r, col: c };
+      }
+    }
+  }
+  return best;
+}
+
+function pickPatrolWaypoint(grid, staffIndex, tickNow, seedOffset = 0) {
+  const openTiles = [];
+  for (let r = 2; r < GRID_SIZE - 1; r += 1) {
+    for (let c = 2; c < GRID_SIZE - 1; c += 1) {
+      if (isWalkableCafeTile(grid, r, c)) {
+        openTiles.push({ row: r, col: c });
+      }
+    }
+  }
+  if (openTiles.length === 0) return null;
+  const bucket = Math.floor(tickNow / 9000) + staffIndex * 7 + seedOffset;
+  return openTiles[bucket % openTiles.length];
 }
 
 function findCounterQueueTile(grid) {
@@ -687,11 +1192,15 @@ function getPersistentGameState(state) {
 }
 
 export function GameProvider({ children, initialState }) {
-  const [state, setState] = useState(() => initialState || loadSavedState());
+  const [state, setState] = useState(() =>
+    initialState ? migrateSavedState(initialState) : loadSavedState()
+  );
   const [now, setNow] = useState(() => Date.now());
   const [toast, setToast] = useState(null);
   const [lastPlacedKey, setLastPlacedKey] = useState(null);
   const lastMaidCleanAtRef = useRef(0);
+  const lastGardenSyncAtRef = useRef(0);
+  const lastPollinatorWaterAtRef = useRef(0);
   const lastPersistedStateRef = useRef('');
 
   const pushToast = useCallback((message, tone = 'amber') => {
@@ -771,10 +1280,36 @@ export function GameProvider({ children, initialState }) {
         let nextSparkles = prev.sparkles;
         let nextStats = prev.stats;
         let nextCafeStock = prev.cafeStock || {};
+        let nextGardenTiles = prev.gardenTiles || {};
         let nextRoster = prev.staffRoster;
         let nextCustomers = [...(prev.customers || [])];
         let nextPopups = (prev.floatingPopups || []).filter((p) => p.expiresAt > tickNow);
         let nextMarket = prev.market;
+
+        if (tickNow - lastGardenSyncAtRef.current >= 15_000) {
+          lastGardenSyncAtRef.current = tickNow;
+          nextGardenTiles = syncLocalGardenOvergrowth(nextGardenTiles, tickNow);
+        }
+
+        const ecoStatus = getGardenEcosystemStatus(nextGardenTiles, prev.inventory?.seeds, tickNow);
+        if (ecoStatus.active && tickNow - lastPollinatorWaterAtRef.current >= 60_000) {
+          lastPollinatorWaterAtRef.current = tickNow;
+          const dryEntry = Object.entries(nextGardenTiles).find(
+            ([, t]) => t?.soilState === 'planted' && !t.isWatered && t.harvestAt && t.harvestAt > tickNow
+          );
+          if (dryEntry) {
+            const [dryKey, dryTile] = dryEntry;
+            const rem = Math.max(0, dryTile.harvestAt - tickNow);
+            nextGardenTiles = {
+              ...nextGardenTiles,
+              [dryKey]: {
+                ...dryTile,
+                isWatered: true,
+                harvestAt: tickNow + Math.floor(rem * 0.75),
+              },
+            };
+          }
+        }
 
         let nextInventory = prev.inventory;
         const activePerishables = (nextInventory.ingredients || []).filter(
@@ -825,20 +1360,31 @@ export function GameProvider({ children, initialState }) {
           ];
         };
 
-        const addStaffTips = (staffId, tipAmount, nextStatus, tile) => {
+        const addStaffTips = (staffId, tipAmount, nextStatus) => {
           nextRoster = nextRoster.map((m) =>
             m.id === staffId
               ? applyStaffXpAndLevel(
                   {
                     ...m,
                     status: nextStatus,
-                    tile: tile || m.tile,
                     tasksCompleted: m.tasksCompleted + 1,
                     tipsEarned: Math.min(m.tipsCap, m.tipsEarned + tipAmount),
                     stamina: Math.max(15, m.stamina - 2),
                   },
                   12
                 )
+              : m
+          );
+        };
+
+        const moveStaffMember = (staffId, nextTile, nextStatus) => {
+          nextRoster = nextRoster.map((m) =>
+            m.id === staffId
+              ? {
+                  ...m,
+                  tile: nextTile || m.tile,
+                  status: nextStatus ?? m.status,
+                }
               : m
           );
         };
@@ -880,8 +1426,9 @@ export function GameProvider({ children, initialState }) {
           }
         }
 
-        // 2) Occasional Ambient Sparkle Spawn (up to 4)
-        if (nextSparkles.length < 4 && Math.random() < 0.14) {
+        // 2) Occasional Ambient Stain Spawn (up to 4, 1-time RNG variant 0..3)
+        const spatial = getCafeSpatialBonuses(prev);
+        if (nextSparkles.length < 4 && Math.random() < 0.14 * spatial.stainChanceFactor) {
           const openTiles = [];
           for (let r = 2; r < GRID_SIZE - 1; r++) {
             for (let c = 2; c < GRID_SIZE - 1; c++) {
@@ -892,10 +1439,19 @@ export function GameProvider({ children, initialState }) {
           }
           if (openTiles.length > 0) {
             const pick = openTiles[Math.floor(Math.random() * openTiles.length)];
+            const stainVariant = Math.floor(Math.random() * 4);
+            const stainId = `sp_${tickNow}_${Math.random().toString(36).slice(2, 5)}`;
             nextSparkles = [
               ...nextSparkles,
-              { id: `sp_${tickNow}_${Math.random().toString(36).slice(2, 5)}`, row: pick.row, col: pick.col },
+              { id: stainId, row: pick.row, col: pick.col, stainVariant },
             ];
+            api.post('/cafe/save_tile.php', {
+              action: 'stain_spawn',
+              row: pick.row,
+              col: pick.col,
+              stainKey: stainId,
+              stainVariant,
+            }).catch(() => {});
           }
         }
 
@@ -906,12 +1462,34 @@ export function GameProvider({ children, initialState }) {
         const updatedCustomers = [];
 
         for (const cust of nextCustomers) {
-          if (cust.state === 'leaving') continue;
+          if (cust.state === 'leaving') {
+            if (!prev.exitPos) continue;
+            const nextPos = findNextBfsStep(
+              nextGrid,
+              cust.row,
+              cust.col,
+              prev.exitPos.row,
+              prev.exitPos.col,
+              { allowOccupiedTarget: true }
+            );
+            if (nextPos.row === prev.exitPos.row && nextPos.col === prev.exitPos.col) {
+              continue;
+            }
+            updatedCustomers.push({ ...cust, row: nextPos.row, col: nextPos.col });
+            continue;
+          }
 
           if (cust.state === 'entering') {
             const stillValid = isChairValid(nextGrid, cust.seatRow, cust.seatCol);
             if (!stillValid) continue;
-            const nextPos = stepToward(cust.row, cust.col, cust.seatRow, cust.seatCol);
+            const nextPos = findNextBfsStep(
+              nextGrid,
+              cust.row,
+              cust.col,
+              cust.seatRow,
+              cust.seatCol,
+              { allowOccupiedTarget: true }
+            );
             if (nextPos.row === cust.seatRow && nextPos.col === cust.seatCol) {
               updatedCustomers.push({
                 ...cust,
@@ -933,19 +1511,29 @@ export function GameProvider({ children, initialState }) {
           }
 
           if (cust.state === 'eating') {
-            if (tickNow - (cust.eatingAt || tickNow) >= 4200) {
-              // 45% chance to leave a cozy floor crumb sparkle near the seat
-              if (nextSparkles.length < 5 && Math.random() < 0.45) {
+            const eatDuration = Math.round(4200 * spatial.speedMultiplier);
+            if (tickNow - (cust.eatingAt || tickNow) >= eatDuration) {
+              // Scaled chance (reduced 30% by Welcome Mat) to leave RNG floor stain near seat
+              if (nextSparkles.length < 5 && Math.random() < 0.45 * spatial.stainChanceFactor) {
                 const crumbRow = Math.min(GRID_SIZE - 1, cust.seatRow + 1);
                 const crumbCol = cust.seatCol;
                 if (
                   !nextGrid[crumbRow]?.[crumbCol]?.objectType &&
                   !nextSparkles.some((s) => s.row === crumbRow && s.col === crumbCol)
                 ) {
+                  const stainVariant = Math.floor(Math.random() * 4);
+                  const stainId = `sp_${tickNow}_c_${Math.random().toString(36).slice(2, 4)}`;
                   nextSparkles = [
                     ...nextSparkles,
-                    { id: `sp_${tickNow}_c`, row: crumbRow, col: crumbCol },
+                    { id: stainId, row: crumbRow, col: crumbCol, stainVariant },
                   ];
+                  api.post('/cafe/save_tile.php', {
+                    action: 'stain_spawn',
+                    row: crumbRow,
+                    col: crumbCol,
+                    stainKey: stainId,
+                    stainVariant,
+                  }).catch(() => {});
                 }
               }
               updatedCustomers.push({
@@ -971,7 +1559,14 @@ export function GameProvider({ children, initialState }) {
               });
               continue;
             }
-            const nextPos = stepToward(cust.row, cust.col, counterSpot.row, counterSpot.col);
+            const nextPos = findNextBfsStep(
+              nextGrid,
+              cust.row,
+              cust.col,
+              counterSpot.row,
+              counterSpot.col,
+              { allowOccupiedTarget: !isWalkableCafeTile(nextGrid, counterSpot.row, counterSpot.col) }
+            );
             if (nextPos.row === counterSpot.row && nextPos.col === counterSpot.col) {
               updatedCustomers.push({
                 ...cust,
@@ -990,9 +1585,9 @@ export function GameProvider({ children, initialState }) {
         }
         nextCustomers = updatedCustomers;
 
-        // 4) Spawn New Forest Critter Customers (scaled by Active Seats & Reputation)
+        // 4) Spawn New Forest Critter Customers (only when Entrance & Exit placed)
         const maxGuests = Math.min(validChairs.length, 6);
-        if (nextCustomers.length < maxGuests) {
+        if (spatial.entranceReady && nextCustomers.length < maxGuests) {
           const spawnChance = Math.min(0.65, 0.22 + validChairs.length * 0.06 + nextPlayer.reputation * 0.003);
           if (Math.random() < spawnChance) {
             const freeChairs = validChairs.filter(
@@ -1005,8 +1600,8 @@ export function GameProvider({ children, initialState }) {
                 id: `cust_${tickNow}_${Math.random().toString(36).slice(2, 6)}`,
                 critterId: critter.id,
                 name: critter.name,
-                row: 11,
-                col: 6,
+                row: prev.entrancePos.row,
+                col: prev.entrancePos.col,
                 seatRow: chosenChair.row,
                 seatCol: chosenChair.col,
                 state: 'entering',
@@ -1018,62 +1613,205 @@ export function GameProvider({ children, initialState }) {
           }
         }
 
-        // 5) Active Staff Automation
+        // 5) Active Staff Automation (Tile-by-Tile BFS Pathfinding, No Teleporting)
         const activeMaids = getActiveStaffForRole(nextRoster, prev.staffSlots, 'Maid');
         const activeWaiters = getActiveStaffForRole(nextRoster, prev.staffSlots, 'Waiter');
         const activeCashiers = getActiveStaffForRole(nextRoster, prev.staffSlots, 'Cashier');
+        const activeChefs = getActiveStaffForRole(nextRoster, prev.staffSlots, 'Chef');
         const equippedPet = prev.pets.find((p) => p.id === prev.equippedPetId);
         const petRepMult = equippedPet?.bonusType === 'rep' ? 1 + equippedPet.bonusPct / 100 : 1;
         const petGoldPct = equippedPet?.bonusType === 'gold' ? equippedPet.bonusPct : 0;
         const petXpPct = equippedPet?.bonusType === 'xp' ? equippedPet.bonusPct : 0;
+        const walkCadence = Math.floor(tickNow / 1500) % 2 === 0;
 
-        // 5a) Maid Auto-Clean + Cleaning Incentives
-        if (activeMaids.length > 0 && nextSparkles.length > 0) {
-          const maid = activeMaids[0];
-          const maidCooldown = Math.max(3000, 6200 - maid.level * 700);
-          if (tickNow - lastMaidCleanAtRef.current >= maidCooldown) {
-            lastMaidCleanAtRef.current = tickNow;
-            const [cleaned, ...restSparkles] = nextSparkles;
-            nextSparkles = restSparkles;
-            const gainedGold = (maid.cleanGold || 12) + (maid.level - 1) * 3;
-            const gainedRep = Math.max(1, Math.round(((maid.cleanRep || 2) + (maid.level - 1)) * petRepMult));
-            nextPlayer = applyProgression(nextPlayer, gainedGold, 5, gainedRep);
-            nextStats = { ...nextStats, sparklesCleaned: nextStats.sparklesCleaned + 1 };
-            addStaffTips(maid.id, 4 + maid.level, 'Cleaning', { row: cleaned.row, col: cleaned.col });
-            addPopup(cleaned.row, cleaned.col, `+${gainedGold}G +${gainedRep} Rep!`, 'emerald');
-          }
+        // 5a) Maid Walk-to-Stain & Clean + Gentle Floor Patrol
+        if (activeMaids.length > 0) {
+          const claimedStainIds = new Set();
+          activeMaids.forEach((maid, maidIdx) => {
+            const currTile = maid.tile || { row: 4, col: 5 };
+            const availableStains = nextSparkles.filter((s) => !claimedStainIds.has(s.id));
+            if (availableStains.length > 0) {
+              const targetStain = [...availableStains].sort(
+                (a, b) =>
+                  manhattanDist(currTile.row, currTile.col, a.row, a.col) -
+                  manhattanDist(currTile.row, currTile.col, b.row, b.col)
+              )[0];
+              claimedStainIds.add(targetStain.id);
+              const stainWalkable = isWalkableCafeTile(nextGrid, targetStain.row, targetStain.col);
+              const step = findNextBfsStep(
+                nextGrid,
+                currTile.row,
+                currTile.col,
+                targetStain.row,
+                targetStain.col,
+                { allowOccupiedTarget: false, stopAdjacent: !stainWalkable }
+              );
+              const nextMaidTile = { row: step.row, col: step.col };
+              const maidCooldown = Math.max(2400, 5200 - maid.level * 600);
+              const reachedStain =
+                step.arrived ||
+                (nextMaidTile.row === targetStain.row && nextMaidTile.col === targetStain.col) ||
+                (!stainWalkable && manhattanDist(nextMaidTile.row, nextMaidTile.col, targetStain.row, targetStain.col) <= 1);
+
+              if (reachedStain && tickNow - lastMaidCleanAtRef.current >= maidCooldown) {
+                lastMaidCleanAtRef.current = tickNow;
+                nextSparkles = nextSparkles.filter((s) => s.id !== targetStain.id);
+                api.post('/cafe/save_tile.php', {
+                  action: 'stain_clean',
+                  row: targetStain.row,
+                  col: targetStain.col,
+                  stainKey: targetStain.id,
+                }).catch(() => {});
+                const gainedGold = (maid.cleanGold || 12) + (maid.level - 1) * 3;
+                const gainedRep = Math.max(1, Math.round(((maid.cleanRep || 2) + (maid.level - 1)) * petRepMult));
+                nextPlayer = applyProgression(nextPlayer, gainedGold, 5, gainedRep);
+                nextStats = { ...nextStats, sparklesCleaned: nextStats.sparklesCleaned + 1 };
+                moveStaffMember(maid.id, nextMaidTile, 'Cleaning');
+                addStaffTips(maid.id, 4 + maid.level, 'Cleaning');
+                addPopup(targetStain.row, targetStain.col, `+${gainedGold}G +${gainedRep} Rep!`, 'emerald');
+              } else {
+                moveStaffMember(
+                  maid.id,
+                  nextMaidTile,
+                  reachedStain ? 'Sweeping' : 'Walking'
+                );
+              }
+            } else if (walkCadence) {
+              const patrolTarget = pickPatrolWaypoint(nextGrid, maidIdx, tickNow, 3);
+              if (patrolTarget) {
+                const step = findNextBfsStep(
+                  nextGrid,
+                  currTile.row,
+                  currTile.col,
+                  patrolTarget.row,
+                  patrolTarget.col
+                );
+                moveStaffMember(maid.id, { row: step.row, col: step.col }, 'Patrolling');
+              }
+            }
+          });
         }
 
-        // 5b) Server / Waiter Auto-Stock Finished Appliance Batches
+        // 5b) Waiter Walk-to-Appliance & Collect Ready Batches
+        let waiterLiveTile = activeWaiters[0]?.tile || { row: 3, col: 4 };
         if (activeWaiters.length > 0) {
           const waiter = activeWaiters[0];
-          const collected = collectFinishedBatches(
+          const readyApp = getNearestApplianceCell(
             nextGrid,
-            prev.recipes,
-            nextCafeStock,
-            tickNow
+            waiterLiveTile.row,
+            waiterLiveTile.col,
+            (cell) =>
+              cell.applianceState.slots.some(
+                (slot) => slot.recipeId && slot.completesAt && tickNow >= slot.completesAt
+              )
           );
-          nextGrid = collected.grid;
-          nextCafeStock = collected.cafeStock;
-          collected.batches.forEach(({ row, col, recipe, quantity }) => {
-            addStaffTips(
-              waiter.id,
-              (waiter.tipBonus || 6) + (waiter.level - 1) * 2,
-              'Stocking',
-              { row, col }
+          if (readyApp) {
+            const step = findNextBfsStep(
+              nextGrid,
+              waiterLiveTile.row,
+              waiterLiveTile.col,
+              readyApp.row,
+              readyApp.col,
+              { stopAdjacent: true }
             );
-            addPopup(row, col, `+${quantity} ${recipe.name} Stocked!`, 'emerald');
-          });
-          if (collected.batches.length > 0) {
-            nextStats = {
-              ...nextStats,
-              dishesStocked: (nextStats.dishesStocked || 0) + collected.batches.length,
-            };
+            waiterLiveTile = { row: step.row, col: step.col };
+            moveStaffMember(waiter.id, waiterLiveTile, step.arrived ? 'Stocking' : 'Walking');
+
+            if (step.arrived || manhattanDist(waiterLiveTile.row, waiterLiveTile.col, readyApp.row, readyApp.col) <= 1) {
+              const collected = collectFinishedBatches(
+                nextGrid,
+                prev.recipes,
+                nextCafeStock,
+                tickNow,
+                (r, c) => manhattanDist(waiterLiveTile.row, waiterLiveTile.col, r, c) <= 1
+              );
+              nextGrid = collected.grid;
+              nextCafeStock = collected.cafeStock;
+              collected.batches.forEach(({ row, col, recipe, quantity }) => {
+                addStaffTips(
+                  waiter.id,
+                  (waiter.tipBonus || 6) + (waiter.level - 1) * 2,
+                  'Stocking'
+                );
+                addPopup(row, col, `+${quantity} ${recipe.name} Stocked!`, 'emerald');
+              });
+              if (collected.batches.length > 0) {
+                nextStats = {
+                  ...nextStats,
+                  dishesStocked: (nextStats.dishesStocked || 0) + collected.batches.length,
+                };
+              }
+            }
           }
         }
 
-        // 5c) Open-shelf customers buy any available dish without a specific order.
-        for (const guest of nextCustomers.filter((customer) => customer.state === 'seated')) {
+        // 5c) Serve Seated Guests (Waiter walks to seated customer when assigned)
+        const seatedGuests = nextCustomers.filter((customer) => customer.state === 'seated');
+        if (activeWaiters.length > 0 && seatedGuests.length > 0) {
+          const waiter = activeWaiters[0];
+          const anyReadyApp = getNearestApplianceCell(
+            nextGrid,
+            waiterLiveTile.row,
+            waiterLiveTile.col,
+            (cell) =>
+              cell.applianceState.slots.some(
+                (slot) => slot.recipeId && slot.completesAt && tickNow >= slot.completesAt
+              )
+          );
+          if (!anyReadyApp) {
+            const nearestGuest = [...seatedGuests].sort(
+              (a, b) =>
+                manhattanDist(waiterLiveTile.row, waiterLiveTile.col, a.seatRow, a.seatCol) -
+                manhattanDist(waiterLiveTile.row, waiterLiveTile.col, b.seatRow, b.seatCol)
+            )[0];
+            if (nearestGuest) {
+              const step = findNextBfsStep(
+                nextGrid,
+                waiterLiveTile.row,
+                waiterLiveTile.col,
+                nearestGuest.seatRow,
+                nearestGuest.seatCol,
+                { stopAdjacent: true }
+              );
+              waiterLiveTile = { row: step.row, col: step.col };
+              moveStaffMember(waiter.id, waiterLiveTile, step.arrived ? 'Serving' : 'Walking');
+            }
+          }
+        } else if (activeWaiters.length > 0 && walkCadence) {
+          const waiter = activeWaiters[0];
+          const readyApp = getNearestApplianceCell(
+            nextGrid,
+            waiterLiveTile.row,
+            waiterLiveTile.col,
+            (cell) =>
+              cell.applianceState.slots.some(
+                (slot) => slot.recipeId && slot.completesAt && tickNow >= slot.completesAt
+              )
+          );
+          if (!readyApp) {
+            const idleTarget = counterSpot || pickPatrolWaypoint(nextGrid, 1, tickNow, 11);
+            if (idleTarget) {
+              const step = findNextBfsStep(
+                nextGrid,
+                waiterLiveTile.row,
+                waiterLiveTile.col,
+                idleTarget.row,
+                idleTarget.col,
+                { stopAdjacent: !isWalkableCafeTile(nextGrid, idleTarget.row, idleTarget.col) }
+              );
+              waiterLiveTile = { row: step.row, col: step.col };
+              moveStaffMember(waiter.id, waiterLiveTile, 'Working');
+            }
+          }
+        }
+
+        for (const guest of seatedGuests) {
+          const waiterAdjacent =
+            activeWaiters.length === 0 ||
+            manhattanDist(waiterLiveTile.row, waiterLiveTile.col, guest.seatRow, guest.seatCol) <= 1 ||
+            tickNow - (guest.seatedAt || tickNow) >= 6000;
+          if (!waiterAdjacent) continue;
+
           const purchaseResult = processCustomerPurchaseInState(
             {
               ...prev,
@@ -1099,8 +1837,7 @@ export function GameProvider({ children, initialState }) {
               addStaffTips(
                 waiter.id,
                 (waiter.tipBonus || 6) + (waiter.level - 1) * 2,
-                'Serving',
-                { row: guest.seatRow, col: guest.seatCol }
+                'Serving'
               );
               addPopup(
                 guest.seatRow,
@@ -1112,27 +1849,115 @@ export function GameProvider({ children, initialState }) {
           }
         }
 
-        // 5c) Cashier Auto-Checkout at Counter
+        // 5d) Cashier Walk-to-Counter & Auto-Checkout
+        let nextChefsWhim = getDailyChefsWhim(prev.recipes, prev.chefsWhim);
         if (counterCount > 0 && activeCashiers.length > 0) {
           const cashier = activeCashiers[0];
+          const currCashierTile = cashier.tile || { row: 2, col: 4 };
+          const counterCell = findNearestCounterCell(nextGrid, currCashierTile.row, currCashierTile.col);
+          let cashierAtCounter = true;
+          if (counterCell) {
+            const step = findNextBfsStep(
+              nextGrid,
+              currCashierTile.row,
+              currCashierTile.col,
+              counterCell.row,
+              counterCell.col,
+              { stopAdjacent: true }
+            );
+            const cashierLiveTile = { row: step.row, col: step.col };
+            cashierAtCounter =
+              step.arrived ||
+              manhattanDist(cashierLiveTile.row, cashierLiveTile.col, counterCell.row, counterCell.col) <= 1;
+            moveStaffMember(
+              cashier.id,
+              cashierLiveTile,
+              cashierAtCounter ? 'Working' : 'Walking'
+            );
+          }
+
           const payingGuest = nextCustomers.find((c) => c.state === 'paying');
-          if (payingGuest) {
+          if (payingGuest && cashierAtCounter) {
             const purchase = getCustomerPurchaseDetails(payingGuest, prev.recipes);
             const cashierGoldPct = (cashier.goldBonusPct || 12) + (cashier.level - 1) * 6;
             const earnedGold = Math.round(purchase.gold * (1 + (petGoldPct + cashierGoldPct) / 100));
-            const earnedRep = Math.round(purchase.rep * petRepMult);
+            const whimTrack = trackChefsWhimSale(nextChefsWhim, payingGuest.purchase?.items, prev.recipes);
+            nextChefsWhim = whimTrack.chefsWhim;
+            const harmonyMult = 1 + (spatial.themeHarmony.repBonusPct || 0) / 100;
+            const earnedRep = Math.round(purchase.rep * petRepMult * harmonyMult) + whimTrack.trioBonusRep + ecoStatus.farmFreshRepBonus;
             const earnedXp = Math.round(purchase.xp * (1 + petXpPct / 100));
 
             nextPlayer = applyProgression(nextPlayer, earnedGold, earnedXp, earnedRep);
-            nextCustomers = nextCustomers.filter((c) => c.id !== payingGuest.id);
-            addStaffTips(cashier.id, 6 + cashier.level * 2, 'Checking Out', counterSpot);
+            nextCustomers = prev.exitPos
+              ? nextCustomers.map((c) =>
+                  c.id === payingGuest.id
+                    ? { ...c, state: 'leaving', leavingAt: tickNow, thought: 'Bye-bye! ✨' }
+                    : c
+                )
+              : nextCustomers.filter((c) => c.id !== payingGuest.id);
+            addStaffTips(cashier.id, 6 + cashier.level * 2, 'Checking Out');
             addPopup(
               counterSpot.row,
               counterSpot.col,
-              `+${earnedGold}G · ${purchase.units} treats`,
+              purchase.isCombo
+                ? `+${earnedGold}G (+20% Combo Tip!)`
+                : `+${earnedGold}G · ${purchase.units} treats`,
               'emerald'
             );
+            if (whimTrack.trioBonusRep > 0) {
+              addPopup(counterSpot.row, counterSpot.col, "Chef's Whim Trio! +25 Rep", 'violet');
+            }
           }
+        }
+
+        // 5e) Chef Walk-to-Appliances in Kitchen
+        if (activeChefs.length > 0) {
+          activeChefs.forEach((chef, chefIdx) => {
+            const currTile = chef.tile || { row: 1, col: 5 };
+            const activeCookApp = getNearestApplianceCell(
+              nextGrid,
+              currTile.row,
+              currTile.col,
+              (cell) =>
+                cell.applianceState.slots.some(
+                  (slot) => slot.recipeId && slot.completesAt && tickNow < slot.completesAt
+                )
+            );
+            const fallbackApp =
+              activeCookApp || getNearestApplianceCell(nextGrid, currTile.row, currTile.col, null);
+
+            if (fallbackApp) {
+              const step = findNextBfsStep(
+                nextGrid,
+                currTile.row,
+                currTile.col,
+                fallbackApp.row,
+                fallbackApp.col,
+                { stopAdjacent: true }
+              );
+              const nextChefTile = { row: step.row, col: step.col };
+              const atApp =
+                step.arrived ||
+                manhattanDist(nextChefTile.row, nextChefTile.col, fallbackApp.row, fallbackApp.col) <= 1;
+              moveStaffMember(
+                chef.id,
+                nextChefTile,
+                activeCookApp ? (atApp ? 'Cooking' : 'Heading to Stove') : atApp ? 'Prepping' : 'Working'
+              );
+            } else if (walkCadence) {
+              const patrolTarget = pickPatrolWaypoint(nextGrid, chefIdx, tickNow, 17);
+              if (patrolTarget) {
+                const step = findNextBfsStep(
+                  nextGrid,
+                  currTile.row,
+                  currTile.col,
+                  patrolTarget.row,
+                  patrolTarget.col
+                );
+                moveStaffMember(chef.id, { row: step.row, col: step.col }, 'Prepping');
+              }
+            }
+          });
         }
 
         return {
@@ -1143,6 +1968,8 @@ export function GameProvider({ children, initialState }) {
           sparkles: nextSparkles,
           stats: nextStats,
           cafeStock: nextCafeStock,
+          gardenTiles: nextGardenTiles,
+          chefsWhim: nextChefsWhim,
           staffRoster: nextRoster,
           customers: nextCustomers,
           floatingPopups: nextPopups,
@@ -1449,9 +2276,45 @@ export function GameProvider({ children, initialState }) {
       grid: structuredClone(snapshot.grid),
       wallSwatch: snapshot.wallSwatch || prev.wallSwatch,
       wallSegments: structuredClone(snapshot.wallSegments || prev.wallSegments || {}),
+      entrancePos:
+        snapshot.entrancePos !== undefined ? structuredClone(snapshot.entrancePos) : prev.entrancePos,
+      exitPos:
+        snapshot.exitPos !== undefined ? structuredClone(snapshot.exitPos) : prev.exitPos,
       stash: structuredClone(snapshot.stash || prev.stash),
       player: { ...prev.player, gold: snapshot.gold ?? prev.player.gold },
     }));
+  }, []);
+
+  const setEntranceMarker = useCallback((pos) => {
+    setState((prev) => {
+      playSfx('pop', prev.settings);
+      return {
+        ...prev,
+        entrancePos: pos ? { row: pos.row, col: pos.col, facing: pos.facing || 'S' } : null,
+      };
+    });
+    api.post('/cafe/save_tile.php', {
+      action: pos ? 'entrance' : 'clear_entrance',
+      row: pos ? pos.row : 0,
+      col: pos ? pos.col : 0,
+      facing: pos?.facing || 'S',
+    }).catch(() => {});
+  }, []);
+
+  const setExitMarker = useCallback((pos) => {
+    setState((prev) => {
+      playSfx('pop', prev.settings);
+      return {
+        ...prev,
+        exitPos: pos ? { row: pos.row, col: pos.col, facing: pos.facing || 'S' } : null,
+      };
+    });
+    api.post('/cafe/save_tile.php', {
+      action: pos ? 'exit' : 'clear_exit',
+      row: pos ? pos.row : 0,
+      col: pos ? pos.col : 0,
+      facing: pos?.facing || 'S',
+    }).catch(() => {});
   }, []);
 
   const applyCafeTheme = useCallback((themeId) => {
@@ -1714,12 +2577,28 @@ export function GameProvider({ children, initialState }) {
             : r
         );
 
+        const isFirstDiscovery = !prev.firstDiscoveries?.[recipe.id];
+        const bonusGold = isFirstDiscovery ? recipe.firstDiscoveryGold || 25 : 0;
+        const bonusRep = isFirstDiscovery ? recipe.firstDiscoveryRep || 6 : 0;
+        const nextPlayer = isFirstDiscovery
+          ? applyProgression(prev.player, bonusGold, 0, bonusRep)
+          : prev.player;
+
         playSfx('collect', prev.settings);
-        pushToast(`+${quantity} ${recipe.name} Stocked!`, 'emerald');
+        pushToast(
+          isFirstDiscovery
+            ? `First Discovery! +${quantity} ${recipe.name} Stocked (+${bonusGold}G, +${bonusRep} Rep)`
+            : `+${quantity} ${recipe.name} Stocked!`,
+          isFirstDiscovery ? 'violet' : 'emerald'
+        );
 
         return {
           ...prev,
+          player: nextPlayer,
           grid: nextGrid,
+          firstDiscoveries: isFirstDiscovery
+            ? { ...(prev.firstDiscoveries || {}), [recipe.id]: { discoveredAt: collectTime, bonusGold, bonusRep } }
+            : prev.firstDiscoveries,
           cafeStock: {
             ...prev.cafeStock,
             [recipe.id]: (prev.cafeStock?.[recipe.id] || 0) + quantity,
@@ -1727,6 +2606,9 @@ export function GameProvider({ children, initialState }) {
           stats: {
             ...prev.stats,
             dishesStocked: (prev.stats.dishesStocked || 0) + 1,
+            recipesDiscovered: isFirstDiscovery
+              ? (prev.stats.recipesDiscovered || 0) + 1
+              : prev.stats.recipesDiscovered || 0,
           },
           floatingPopups: [
             ...(prev.floatingPopups || []).slice(-6),
@@ -2032,26 +2914,44 @@ export function GameProvider({ children, initialState }) {
           : 0;
 
         const earnedGold = Math.round(purchase.gold * (1 + (petGoldPct + cashierGoldPct) / 100));
-        const earnedRep = Math.round(purchase.rep * petRepMult);
+        const whimTrack = trackChefsWhimSale(prev.chefsWhim, guest.purchase?.items, prev.recipes);
+        const ecoStatus = getGardenEcosystemStatus(prev.gardenTiles, prev.inventory?.seeds, checkoutTime);
+        const spatial = getCafeSpatialBonuses(prev);
+        const harmonyMult = 1 + (spatial.themeHarmony.repBonusPct || 0) / 100;
+        const earnedRep = Math.round(purchase.rep * petRepMult * harmonyMult) + whimTrack.trioBonusRep + ecoStatus.farmFreshRepBonus;
         const earnedXp = Math.round(purchase.xp * (1 + petXpPct / 100));
 
         playSfx('collect', prev.settings);
         pushToast(
-          `Checked out ${guest.name}! +${earnedGold}G for ${purchase.units} treats`,
+          purchase.isCombo
+            ? `Food + Brew Combo (+20% Tip)! +${earnedGold}G from ${guest.name}`
+            : `Checked out ${guest.name}! +${earnedGold}G for ${purchase.units} treats`,
           'emerald'
         );
+        if (whimTrack.trioBonusRep > 0) {
+          pushToast("Daily Chef's Whim Cozy Trio Complete! +25 Reputation!", 'violet');
+        }
 
         return {
           ...prev,
           player: applyProgression(prev.player, earnedGold, earnedXp, earnedRep),
-          customers: prev.customers.filter((c) => c.id !== customerId),
+          chefsWhim: whimTrack.chefsWhim,
+          customers: prev.exitPos
+            ? prev.customers.map((c) =>
+                c.id === customerId
+                  ? { ...c, state: 'leaving', leavingAt: checkoutTime, thought: 'Bye-bye! ✨' }
+                  : c
+              )
+            : prev.customers.filter((c) => c.id !== customerId),
           floatingPopups: [
             ...(prev.floatingPopups || []).slice(-6),
             {
               id: `pop_${checkoutTime}`,
               row: guest.row,
               col: guest.col,
-              text: `+${earnedGold}G · ${purchase.units} treats`,
+              text: purchase.isCombo
+                ? `+${earnedGold}G (+20% Combo Tip!)`
+                : `+${earnedGold}G · ${purchase.units} treats`,
               tone: 'emerald',
               expiresAt: checkoutTime + 2200,
             },
@@ -2074,7 +2974,13 @@ export function GameProvider({ children, initialState }) {
         const gainedRep = Math.max(1, Math.round(3 * repMult));
 
         playSfx('sparkle', prev.settings);
-        pushToast(`Swept floor sparkle! +${gainedGold}G +${gainedRep} Rep`, 'emerald');
+        pushToast(`Cleaned floor stain! +${gainedGold}G +${gainedRep} Rep`, 'emerald');
+        api.post('/cafe/save_tile.php', {
+          action: 'stain_clean',
+          row: target.row,
+          col: target.col,
+          stainKey: target.id,
+        }).catch(() => {});
 
         return {
           ...prev,
@@ -2387,14 +3293,25 @@ export function GameProvider({ children, initialState }) {
         return prev;
       }
 
-      const seedId = ['seed_honeyberry', 'seed_wheat', 'seed_mint'][
-        Math.floor(Math.random() * 3)
+      const wildCropIds = [
+        'honeyberry',
+        'golden_wheat',
+        'starlight_mint',
+        'sunstone_fruit',
+        'bramble_fig',
+        'ember_thyme',
+        'starflower',
+        'mooncap',
+        'glowcap_mushroom',
+        'velvet_morel',
       ];
-      const ingredientId = ['honeyberry', 'golden_wheat', 'starlight_mint'][
-        Math.floor(Math.random() * 3)
-      ];
-      const seed = prev.inventory.seeds.find((item) => item.id === seedId);
-      const crop = HARVEST_CROPS[ingredientId];
+      const ingredientId = wildCropIds[Math.floor(Math.random() * wildCropIds.length)];
+      const crop = HARVEST_CROPS[ingredientId] || INGREDIENT_CATALOG.honeyberry;
+      const seedId = crop.seedId || 'seed_honeyberry';
+      const seed =
+        prev.inventory.seeds.find((item) => item.id === seedId) ||
+        EXTRA_SEEDS_CATALOG[seedId] ||
+        prev.inventory.seeds[0];
       const ingQty = 1 + Math.floor(Math.random() * 2);
       const ingReward = {
         type: 'ingredient',
@@ -2435,7 +3352,7 @@ export function GameProvider({ children, initialState }) {
   }, [pushToast]);
 
   const experimentCook = useCallback(
-    (ingredientIds) => {
+    (ingredientIds, stationWing = null) => {
       setState((prev) => {
         if (
           !Array.isArray(ingredientIds) ||
@@ -2447,41 +3364,55 @@ export function GameProvider({ children, initialState }) {
           return prev;
         }
 
-        const catalogRecipe = COOK_RECIPES.find(
-          (recipe) => sortItemIds(recipe.ingredients) === sortItemIds(ingredientIds)
+        const sortedInput = sortItemIds(ingredientIds);
+        const wingMatches = COOK_RECIPES.filter(
+          (recipe) =>
+            (!stationWing || recipe.stationWing === stationWing) &&
+            sortItemIds(recipe.ingredients) === sortedInput
         );
-        const savedRecipe = catalogRecipe && prev.recipes.find((item) => item.id === catalogRecipe.id);
-        const isNewDiscovery = Boolean(catalogRecipe && savedRecipe && !savedRecipe.unlocked);
-        const isKnownRecipe = Boolean(catalogRecipe && savedRecipe?.unlocked);
+        const catalogRecipe =
+          wingMatches[0] ||
+          COOK_RECIPES.find((recipe) => sortItemIds(recipe.ingredients) === sortedInput);
+
+        const isFirstDiscovery = Boolean(catalogRecipe && !prev.firstDiscoveries?.[catalogRecipe.id]);
         const nextInventory = consumeInventoryItems(prev.inventory, ingredientIds);
         let nextPlayer = prev.player;
-        let nextRecipes = prev.recipes;
+        let nextFirstDiscoveries = prev.firstDiscoveries || {};
         let result;
         let stats = prev.stats;
 
-        if (isNewDiscovery) {
-          nextRecipes = prev.recipes.map((recipe) =>
-            recipe.id === catalogRecipe.id ? { ...recipe, unlocked: true } : recipe
+        if (catalogRecipe && isFirstDiscovery) {
+          const bonusGold = catalogRecipe.firstDiscoveryGold || 30;
+          const bonusRep = catalogRecipe.firstDiscoveryRep || 8;
+          nextPlayer = applyProgression(
+            prev.player,
+            bonusGold + Math.round(catalogRecipe.sellGold / 2),
+            catalogRecipe.xpReward || 12,
+            bonusRep
           );
+          nextFirstDiscoveries = {
+            ...nextFirstDiscoveries,
+            [catalogRecipe.id]: { discoveredAt: Date.now(), bonusGold, bonusRep },
+          };
           stats = { ...stats, recipesDiscovered: (prev.stats.recipesDiscovered || 0) + 1 };
           result = {
             id: Date.now(),
             type: 'discovery',
             recipeId: catalogRecipe.id,
-            message: `${catalogRecipe.name} is now available at the ${catalogRecipe.applianceType.replace('_', ' ')}!`,
+            message: `First ${catalogRecipe.stationWing === 'cook' ? 'Cook' : 'Bake'} Discovery! +${bonusGold} Gold & +${bonusRep} Rep! Brew batches at your ${catalogRecipe.applianceType.replace('_', ' ')} anytime.`,
           };
-          pushToast(`New Café Recipe Unlocked: ${catalogRecipe.name}!`, 'violet');
-        } else if (isKnownRecipe) {
-          const sampleGold = Math.max(1, Math.round(catalogRecipe.sellGold / 2));
-          const sampleXp = Math.max(1, Math.round(catalogRecipe.xpReward / 2));
-          nextPlayer = applyProgression(prev.player, sampleGold, sampleXp, 0);
+          pushToast(`First Discovery Bonus: ${catalogRecipe.name} (+${bonusGold}G, +${bonusRep} Rep)!`, 'violet');
+        } else if (catalogRecipe) {
+          const sampleGold = Math.max(2, Math.round(catalogRecipe.sellGold / 2));
+          const sampleXp = Math.max(2, Math.round(catalogRecipe.xpReward / 2));
+          nextPlayer = applyProgression(prev.player, sampleGold, sampleXp, 1);
           result = {
             id: Date.now(),
             type: 'sample',
             recipeId: catalogRecipe.id,
-            message: `Made a bonus ${catalogRecipe.name} sample! +${sampleGold} Gold and +${sampleXp} XP. It’s already in your Index.`,
+            message: `Prepared fresh ${catalogRecipe.name}! +${sampleGold} Gold, +${sampleXp} XP & +1 Rep.`,
           };
-          pushToast(`Bonus ${catalogRecipe.name} sample crafted!`, 'emerald');
+          pushToast(`Fresh ${catalogRecipe.name} prepared! (+${sampleGold}G)`, 'emerald');
         } else {
           const snackXp = 3 + ingredientIds.length;
           nextPlayer = applyProgression(prev.player, 0, snackXp, 0);
@@ -2489,7 +3420,7 @@ export function GameProvider({ children, initialState }) {
             id: Date.now(),
             type: 'stew',
             recipeId: null,
-            message: `Experimental Stew! The cozy snack grants +${snackXp} XP.`,
+            message: `Experimental Hearth Stew! The cozy snack grants +${snackXp} XP.`,
           };
           pushToast('Your experiment became a cozy Experimental Stew!', 'amber');
         }
@@ -2498,7 +3429,7 @@ export function GameProvider({ children, initialState }) {
           ...prev,
           player: nextPlayer,
           inventory: { ...prev.inventory, ingredients: nextInventory.ingredients },
-          recipes: nextRecipes,
+          firstDiscoveries: nextFirstDiscoveries,
           stats,
           lastCookResult: result,
         };
@@ -2516,13 +3447,67 @@ export function GameProvider({ children, initialState }) {
           inputIds.length > 6 ||
           !hasInventoryItems(prev.inventory, inputIds)
         ) {
-          pushToast('Choose 2–6 ingredients or runes you have in your satchel.', 'rose');
+          pushToast('Choose 2–6 plants, reagents, or coffee beans from your satchel.', 'rose');
           return prev;
         }
 
-        const formula = APOTHECARY_FORMULAS.find(
-          (entry) => sortItemIds(entry.inputs) === sortItemIds(inputIds)
+        const sortedInput = sortItemIds(inputIds);
+
+        // 1) Check Cauldron Brews (Coffee & Elixirs -> stocks straight onto Café Counter!)
+        const brewRecipe = COOK_RECIPES.find(
+          (entry) =>
+            entry.fantasyType === 'cauldron_brews' && sortItemIds(entry.ingredients) === sortedInput
         );
+        if (brewRecipe) {
+          const consumed = consumeInventoryItems(prev.inventory, inputIds);
+          const isFirstDiscovery = !prev.firstDiscoveries?.[brewRecipe.id];
+          const bonusGold = isFirstDiscovery ? brewRecipe.firstDiscoveryGold || 35 : 0;
+          const bonusRep = isFirstDiscovery ? brewRecipe.firstDiscoveryRep || 8 : 3;
+          const batchQty = brewRecipe.batchYield || 3;
+          playSfx('upgrade', prev.settings);
+          pushToast(
+            isFirstDiscovery
+              ? `First Brew Discovery! +${batchQty} ${brewRecipe.name} stocked to Café (+${bonusGold}G, +${bonusRep} Rep)`
+              : `Brewed +${batchQty} ${brewRecipe.name} onto Café Display Counter!`,
+            isFirstDiscovery ? 'violet' : 'emerald'
+          );
+          return {
+            ...prev,
+            player: applyProgression(prev.player, bonusGold, brewRecipe.xpReward || 14, bonusRep),
+            inventory: consumed,
+            cafeStock: {
+              ...prev.cafeStock,
+              [brewRecipe.id]: (prev.cafeStock?.[brewRecipe.id] || 0) + batchQty,
+            },
+            firstDiscoveries: isFirstDiscovery
+              ? {
+                  ...(prev.firstDiscoveries || {}),
+                  [brewRecipe.id]: { discoveredAt: Date.now(), bonusGold, bonusRep },
+                }
+              : prev.firstDiscoveries,
+            lastApothecaryResult: {
+              id: Date.now(),
+              type: 'brew',
+              isNewDiscovery: isFirstDiscovery,
+              stars: isFirstDiscovery ? 5 : 4,
+              name: brewRecipe.name,
+              icon: brewRecipe.emoji,
+              badge: 'Cauldron Brew · Café Stock',
+              message: `+${batchQty} stocked onto Café Counter! Pair with food for +20% Gold Combo Tips.`,
+            },
+            stats: {
+              ...prev.stats,
+              syntheses: (prev.stats.syntheses || 0) + 1,
+              dishesStocked: (prev.stats.dishesStocked || 0) + 1,
+              recipesDiscovered: isFirstDiscovery
+                ? (prev.stats.recipesDiscovered || 0) + 1
+                : prev.stats.recipesDiscovered || 0,
+            },
+          };
+        }
+
+        // 2) Check Cauldron Flora Evolution & Pantry Synthesis formulas
+        const formula = CAULDRON_FORMULAS.find((entry) => sortItemIds(entry.inputs) === sortedInput);
         if (!formula) {
           const consumed = consumeInventoryItems(prev.inventory, inputIds);
           const ashXp = 4 + inputIds.length;
@@ -2545,9 +3530,9 @@ export function GameProvider({ children, initialState }) {
           };
         }
 
-        const alreadyDiscovered = (prev.discoveredCombinations || []).some(
-          (c) => c.formulaId === formula.id
-        );
+        const alreadyDiscovered =
+          Boolean(prev.firstDiscoveries?.[formula.id]) ||
+          (prev.discoveredCombinations || []).some((c) => c.formulaId === formula.id);
         const consumed = consumeInventoryItems(prev.inventory, inputIds);
         const output = { ...formula.output, type: formula.output.type, qty: 1 };
         if (
@@ -2566,11 +3551,17 @@ export function GameProvider({ children, initialState }) {
         const nextInventory = addInventoryItems(consumed, [output], prev.grid);
         const outputLabel = formula.output.name;
         playSfx('upgrade', prev.settings);
-        pushToast(`Synthesis complete: ${outputLabel}!`, 'violet');
+        pushToast(`Cauldron synthesis complete: ${outputLabel}!`, 'violet');
         return {
           ...prev,
           player: applyProgression(prev.player, 0, alreadyDiscovered ? 8 : 18, alreadyDiscovered ? 2 : 6),
           inventory: nextInventory,
+          firstDiscoveries: alreadyDiscovered
+            ? prev.firstDiscoveries
+            : {
+                ...(prev.firstDiscoveries || {}),
+                [formula.id]: { discoveredAt: Date.now(), bonusGold: 0, bonusRep: 6 },
+              },
           discoveredCombinations: [
             ...prev.discoveredCombinations,
             {
@@ -2585,11 +3576,107 @@ export function GameProvider({ children, initialState }) {
             id: Date.now(),
             type: 'formula',
             isNewDiscovery: !alreadyDiscovered,
-            stars: formula.output.type === 'rune' ? 5 : 4,
+            stars: 4,
             name: outputLabel,
             icon: formula.output.icon,
-            badge: formula.output.type === 'rune' ? 'Arcane Rune' : formula.output.type === 'seed' ? 'Rare Seed' : 'Rare Essence',
-            message: formula.output.note || formula.output.lore || `Crafted ${outputLabel} at the Alchemy Anvil!`,
+            badge: formula.output.type === 'seed' ? 'Evolved Flora Seed' : 'Rare Pantry Good',
+            message: formula.output.note || `Synthesized ${outputLabel} in the Enchanted Cauldron!`,
+          },
+          stats: { ...prev.stats, syntheses: (prev.stats.syntheses || 0) + 1 },
+        };
+      });
+    },
+    [pushToast]
+  );
+
+  const inscribeRune = useCallback(
+    (inputIds) => {
+      setState((prev) => {
+        if (
+          !Array.isArray(inputIds) ||
+          inputIds.length !== 4 ||
+          !hasInventoryItems(prev.inventory, inputIds)
+        ) {
+          pushToast('Fill all 4 Rune Altar slots with materials from your satchel.', 'rose');
+          return prev;
+        }
+
+        const sortedInput = sortItemIds(inputIds);
+        const formula = RUNE_ALTAR_FORMULAS.find(
+          (entry) => sortItemIds(entry.inputs) === sortedInput
+        );
+        const consumed = consumeInventoryItems(prev.inventory, inputIds);
+
+        if (!formula) {
+          const ashXp = 8;
+          playSfx('pop', prev.settings);
+          pushToast('Unstable inscription left shimmering Stardust Ash (+8 XP).', 'amber');
+          return {
+            ...prev,
+            player: applyProgression(prev.player, 0, ashXp, 1),
+            inventory: consumed,
+            lastApothecaryResult: {
+              id: Date.now(),
+              type: 'fizz',
+              isNewDiscovery: false,
+              stars: 2,
+              name: 'Flickering Rune Spark',
+              icon: '✨',
+              badge: 'Faded Inscription',
+              message: 'Check Arcane Runes in the Grimoire Index for an exact 4-slot formula! (+8 XP)',
+            },
+          };
+        }
+
+        const runeOut = formula.output;
+        const alreadyDiscovered =
+          Boolean(prev.firstDiscoveries?.[runeOut.id]) ||
+          (prev.discoveredCombinations || []).some((c) => c.formulaId === formula.id);
+        const bonusGold = alreadyDiscovered ? 0 : formula.firstDiscoveryGold || 45;
+        const bonusRep = alreadyDiscovered ? 4 : formula.firstDiscoveryRep || 12;
+
+        const nextInventory = addInventoryItems(
+          consumed,
+          [{ ...runeOut, type: 'rune', qty: 1 }],
+          prev.grid
+        );
+        playSfx('upgrade', prev.settings);
+        pushToast(
+          alreadyDiscovered
+            ? `Inscribed ${runeOut.name}!`
+            : `First Rune Inscription! ${runeOut.name} (+${bonusGold}G, +${bonusRep} Rep)`,
+          'violet'
+        );
+
+        return {
+          ...prev,
+          player: applyProgression(prev.player, bonusGold, alreadyDiscovered ? 12 : 24, bonusRep),
+          inventory: nextInventory,
+          firstDiscoveries: alreadyDiscovered
+            ? prev.firstDiscoveries
+            : {
+                ...(prev.firstDiscoveries || {}),
+                [runeOut.id]: { discoveredAt: Date.now(), bonusGold, bonusRep },
+              },
+          discoveredCombinations: [
+            ...prev.discoveredCombinations,
+            {
+              id: `${formula.id}_${Date.now()}`,
+              formulaId: formula.id,
+              inputs: [...inputIds],
+              output: { type: 'rune', id: runeOut.id, name: runeOut.name },
+              createdAt: Date.now(),
+            },
+          ],
+          lastApothecaryResult: {
+            id: Date.now(),
+            type: 'rune',
+            isNewDiscovery: !alreadyDiscovered,
+            stars: 5,
+            name: runeOut.name,
+            icon: runeOut.icon,
+            badge: formula.fantasyCategory,
+            message: `${formula.effect} (${alreadyDiscovered ? '+12 XP, +4 Rep' : `+${bonusGold}G, +${bonusRep} Rep`})`,
           },
           stats: { ...prev.stats, syntheses: (prev.stats.syntheses || 0) + 1 },
         };
@@ -2787,10 +3874,16 @@ export function GameProvider({ children, initialState }) {
       const spoiledList = prev.inventory.spoiled || [];
       const freedCount = spoiledList.reduce((sum, item) => sum + (item.qty || 0), 0);
       if (freedCount <= 0) return prev;
+      const addedPts = freedCount * 35;
       playSfx('sparkle', prev.settings);
-      pushToast(`Composted ${freedCount} spoiled items — freed ${freedCount} storage slots!`, 'emerald');
+      pushToast(
+        `Composted ${freedCount} spoiled items (+${addedPts} Compost Points)!`,
+        'emerald'
+      );
+      api.post('/storage/manage.php', { action: 'compost' }).catch(() => {});
       return {
         ...prev,
+        compostPoints: (prev.compostPoints || 0) + addedPts,
         inventory: {
           ...prev.inventory,
           spoiled: [],
@@ -2836,13 +3929,430 @@ export function GameProvider({ children, initialState }) {
     [pushToast]
   );
 
+  const setGardenPref = useCallback((partial) => {
+    setState((prev) => ({
+      ...prev,
+      ...partial,
+    }));
+  }, []);
+
+  const performGardenSweep = useCallback(
+    (action, tiles = [], options = {}) => {
+      if (!Array.isArray(tiles) || tiles.length === 0) return;
+      const nowTs = Date.now();
+      const userId = options.userId || 1;
+      const seedIdOption = options.seedId || null;
+      const fertTypeOption = options.fertilizerType || null;
+
+      setState((prev) => {
+        const syncedTiles = syncLocalGardenOvergrowth(prev.gardenTiles || {}, nowTs);
+        let nextTiles = { ...syncedTiles };
+        let nextInventory = prev.inventory;
+        let nextStats = { ...prev.stats };
+        let nextPlayer = prev.player;
+        let affected = 0;
+        const syncCoords = [];
+        const activeTotem = prev.activeTotemRune;
+
+        const seedCatalogMap = {
+          ...EXTRA_SEEDS_CATALOG,
+          ...Object.fromEntries((prev.inventory?.seeds || []).map((s) => [s.id, s])),
+        };
+
+        for (const coord of tiles.slice(0, 9)) {
+          const r = Number(coord.row);
+          const c = Number(coord.col);
+          if (r < 0 || r >= GARDEN_GRID_SIZE || c < 0 || c >= GARDEN_GRID_SIZE) continue;
+          const key = `${r},${c}`;
+          const existing = nextTiles[key] || {
+            row: r,
+            col: c,
+            soilState: 'grassland',
+            grassVariant: getDeterministicGrassVariant(userId, r, c),
+            seedId: null,
+            isWatered: false,
+            fertilizerType: null,
+            plantedAt: null,
+            harvestAt: null,
+            untendedSince: null,
+          };
+
+          if (action === 'mow' && existing.soilState === 'grassland') {
+            const clipQty = 1 + Math.floor(Math.random() * 2);
+            const rewards = [
+              {
+                type: 'ingredient',
+                id: 'grass_clippings',
+                ...INGREDIENT_CATALOG.grass_clippings,
+                qty: clipQty,
+              },
+            ];
+            if (Math.random() < 0.15) {
+              const starterSeeds = ['seed_honeyberry', 'seed_wheat', 'seed_mint'];
+              const dropId = starterSeeds[Math.floor(Math.random() * starterSeeds.length)];
+              const dropMeta = seedCatalogMap[dropId];
+              if (dropMeta) rewards.push({ type: 'seed', ...dropMeta, qty: 1 });
+            }
+            nextInventory = addInventoryItems(nextInventory, rewards, prev.grid);
+            nextTiles[key] = {
+              ...existing,
+              soilState: 'pebbly_soil',
+              untendedSince: nowTs,
+            };
+            affected++;
+            syncCoords.push({ row: r, col: c });
+          } else if (action === 'clear_pebbles' && existing.soilState === 'pebbly_soil') {
+            const pebQty = 1 + Math.floor(Math.random() * 2);
+            nextInventory = addInventoryItems(
+              nextInventory,
+              [
+                {
+                  type: 'ingredient',
+                  id: 'mossy_pebble',
+                  ...INGREDIENT_CATALOG.mossy_pebble,
+                  qty: pebQty,
+                },
+              ],
+              prev.grid
+            );
+            nextTiles[key] = {
+              ...existing,
+              soilState: 'raw_soil',
+              untendedSince: nowTs,
+            };
+            affected++;
+            syncCoords.push({ row: r, col: c });
+          } else if (action === 'till' && existing.soilState === 'raw_soil') {
+            nextTiles[key] = {
+              ...existing,
+              soilState: 'tilled_soil',
+              untendedSince: nowTs,
+            };
+            affected++;
+            syncCoords.push({ row: r, col: c });
+          } else if (action === 'plant' && existing.soilState === 'tilled_soil') {
+            const sId = seedIdOption || prev.gardenSelectedSeedId;
+            const seedEntry = (nextInventory.seeds || []).find((s) => s.id === sId);
+            const seedMeta = seedEntry || seedCatalogMap[sId];
+            if (!seedEntry || (seedEntry.qty || 0) < 1 || !seedMeta) continue;
+            nextInventory = {
+              ...nextInventory,
+              seeds: nextInventory.seeds.map((s) => (s.id === sId ? { ...s, qty: s.qty - 1 } : s)),
+            };
+            const inTotem =
+              Boolean(activeTotem) &&
+              Math.abs(r - GARDEN_TOTEM_ROW) <= 1 &&
+              Math.abs(c - GARDEN_TOTEM_COL) <= 1;
+            const growSec = Math.max(
+              10,
+              Math.round((seedMeta.growSeconds || 30) * (inTotem ? 0.85 : 1))
+            );
+            nextTiles[key] = {
+              ...existing,
+              soilState: 'planted',
+              seedId: sId,
+              isWatered: inTotem,
+              fertilizerType: null,
+              plantedAt: nowTs,
+              harvestAt: nowTs + growSec * 1000,
+              untendedSince: null,
+            };
+            affected++;
+            syncCoords.push({ row: r, col: c });
+          } else if (
+            action === 'water' &&
+            existing.soilState === 'planted' &&
+            !existing.isWatered &&
+            existing.harvestAt
+          ) {
+            const rem = Math.max(0, existing.harvestAt - nowTs);
+            nextTiles[key] = {
+              ...existing,
+              isWatered: true,
+              harvestAt: nowTs + Math.floor(rem * 0.75),
+            };
+            affected++;
+            syncCoords.push({ row: r, col: c });
+          } else if (
+            action === 'fertilize' &&
+            existing.soilState === 'planted' &&
+            !existing.fertilizerType &&
+            existing.plantedAt &&
+            existing.harvestAt
+          ) {
+            const fertType = fertTypeOption || 'rich_loam';
+            const fertItemId =
+              fertType === 'star_dust' ? 'star_dust_fertilizer' : 'rich_loam_fertilizer';
+            const fertEntry = (nextInventory.ingredients || []).find((i) => i.id === fertItemId);
+            const span = Math.max(1, existing.harvestAt - existing.plantedAt);
+            const elapsedPct = (nowTs - existing.plantedAt) / span;
+            if (!fertEntry || (fertEntry.qty || 0) < 1 || elapsedPct > 0.85) continue;
+            nextInventory = {
+              ...nextInventory,
+              ingredients: nextInventory.ingredients.map((i) =>
+                i.id === fertItemId ? { ...i, qty: i.qty - 1 } : i
+              ),
+            };
+            nextTiles[key] = {
+              ...existing,
+              fertilizerType: fertType,
+            };
+            affected++;
+            syncCoords.push({ row: r, col: c });
+          } else if (
+            action === 'harvest' &&
+            existing.soilState === 'planted' &&
+            existing.harvestAt &&
+            existing.harvestAt <= nowTs
+          ) {
+            const seedMeta = seedCatalogMap[existing.seedId];
+            if (seedMeta) {
+              const crop = HARVEST_CROPS[seedMeta.ingredientId] || INGREDIENT_CATALOG[seedMeta.ingredientId];
+              let qty = 2 + Math.floor(Math.random() * 3);
+              if (existing.fertilizerType === 'rich_loam') qty = Math.ceil(qty * 1.5);
+              else if (existing.fertilizerType === 'star_dust') qty *= 2;
+              const rewards = [{ type: 'ingredient', ...(crop || {}), id: seedMeta.ingredientId, qty }];
+              const runeChance = 0.2 + (existing.fertilizerType === 'star_dust' ? 0.15 : 0);
+              if (Math.random() < runeChance) {
+                const vRune = (nextInventory.runes || []).find((rn) => rn.id === 'rune_verdant');
+                if (vRune) rewards.push({ type: 'rune', ...vRune, qty: 1 });
+              }
+              nextInventory = addInventoryItems(nextInventory, rewards, prev.grid);
+              nextStats.gardenHarvests = (nextStats.gardenHarvests || 0) + 1;
+              nextPlayer = applyProgression(nextPlayer, 0, 8, 2);
+            }
+            nextTiles[key] = {
+              ...existing,
+              soilState: 'raw_soil',
+              seedId: null,
+              isWatered: false,
+              fertilizerType: null,
+              plantedAt: null,
+              harvestAt: null,
+              untendedSince: nowTs,
+            };
+            affected++;
+            syncCoords.push({ row: r, col: c });
+          }
+        }
+
+        if (affected === 0) return prev;
+
+        playSfx(action === 'harvest' ? 'collect' : 'pop', prev.settings);
+        if (action === 'harvest') {
+          pushToast(`Harvested ${affected} ripe crop${affected > 1 ? 's' : ''}!`, 'emerald');
+        }
+
+        api
+          .post('/stations/garden_action.php', {
+            action,
+            tiles: syncCoords,
+            seedId: seedIdOption || prev.gardenSelectedSeedId,
+            fertilizerType: fertTypeOption || 'rich_loam',
+          })
+          .catch(() => {});
+
+        return {
+          ...prev,
+          player: nextPlayer,
+          gardenTiles: nextTiles,
+          inventory: nextInventory,
+          stats: nextStats,
+        };
+      });
+    },
+    [pushToast]
+  );
+
+  const harvestAllRipeGarden = useCallback(() => {
+    const nowTs = Date.now();
+    const ripe = Object.values(state.gardenTiles || {})
+      .filter((t) => t?.soilState === 'planted' && t.harvestAt && t.harvestAt <= nowTs)
+      .map((t) => ({ row: t.row, col: t.col }));
+    if (ripe.length === 0) {
+      pushToast('No ripe crops ready to harvest yet!', 'amber');
+      return;
+    }
+    for (let i = 0; i < ripe.length; i += 9) {
+      performGardenSweep('harvest', ripe.slice(i, i + 9));
+    }
+  }, [performGardenSweep, pushToast, state.gardenTiles]);
+
+  const craftCompost = useCallback(
+    (convertBatch = true, clippingsLimit = null) => {
+      setState((prev) => {
+        const spoiledList = prev.inventory.spoiled || [];
+        const spoiledCount = spoiledList.reduce((sum, item) => sum + (item.qty || 0), 0);
+        const clipItem = (prev.inventory.ingredients || []).find((i) => i.id === 'grass_clippings');
+        const haveClips = clipItem?.qty || 0;
+        const clippingsUsed =
+          clippingsLimit === null ? haveClips : Math.min(haveClips, Math.max(0, clippingsLimit));
+
+        let nextPts = (prev.compostPoints || 0) + spoiledCount * 35 + clippingsUsed * 20;
+        let nextInventory = {
+          ...prev.inventory,
+          spoiled: spoiledCount > 0 ? [] : prev.inventory.spoiled,
+          ingredients: prev.inventory.ingredients.map((i) =>
+            i.id === 'grass_clippings' ? { ...i, qty: Math.max(0, (i.qty || 0) - clippingsUsed) } : i
+          ),
+        };
+
+        let crafted = 0;
+        if (convertBatch && nextPts >= 100) {
+          crafted = Math.floor(nextPts / 100);
+          nextPts %= 100;
+          nextInventory = addInventoryItems(
+            nextInventory,
+            [
+              {
+                type: 'ingredient',
+                id: 'rich_loam_fertilizer',
+                ...INGREDIENT_CATALOG.rich_loam_fertilizer,
+                qty: crafted,
+              },
+            ],
+            prev.grid
+          );
+        }
+
+        if (spoiledCount === 0 && clippingsUsed === 0 && crafted === 0) {
+          pushToast('Add spoiled items or Grass Clippings (or collect 100+ Compost Pts) first!', 'amber');
+          return prev;
+        }
+
+        playSfx('upgrade', prev.settings);
+        pushToast(
+          crafted > 0
+            ? `Composted into +${crafted} Rich Loam Fertilizer! (${nextPts}/100 pts left)`
+            : `Fed Compost Bin! (${nextPts}/100 pts toward Rich Loam Fertilizer)`,
+          'emerald'
+        );
+
+        api
+          .post('/stations/garden_action.php', {
+            action: 'craft_compost',
+            spoiledCount,
+            clippingsCount: clippingsUsed,
+            convertBatch,
+          })
+          .catch(() => {});
+
+        return {
+          ...prev,
+          compostPoints: nextPts,
+          inventory: nextInventory,
+        };
+      });
+    },
+    [pushToast]
+  );
+
+  const upgradeGardenTool = useCallback(
+    (toolKey) => {
+      setState((prev) => {
+        const tiers = prev.gardenToolTiers || { scythe: 1, rake: 1, hoe: 1, watering_can: 1 };
+        const curr = tiers[toolKey] || 1;
+        if (curr >= 3) return prev;
+        const nextTierMeta = TOOL_UPGRADE_TIERS.find((t) => t.tier === curr + 1);
+        const cost = nextTierMeta?.cost || 120;
+        if (prev.player.gold < cost) {
+          playSfx('error', prev.settings);
+          pushToast(`Need ${cost} Gold to upgrade tool!`, 'rose');
+          return prev;
+        }
+        playSfx('upgrade', prev.settings);
+        pushToast(
+          `Upgraded ${toolKey.replace('_', ' ')} to ${nextTierMeta?.name} (${nextTierMeta?.footprint})!`,
+          'emerald'
+        );
+        api.post('/stations/garden_action.php', { action: 'upgrade_tool', toolKey }).catch(() => {});
+        return {
+          ...prev,
+          player: { ...prev.player, gold: prev.player.gold - cost },
+          gardenToolTiers: { ...tiers, [toolKey]: curr + 1 },
+        };
+      });
+    },
+    [pushToast]
+  );
+
+  const socketTotemRune = useCallback(
+    (runeId) => {
+      const nowTs = Date.now();
+      setState((prev) => {
+        if (!runeId) {
+          api.post('/stations/garden_action.php', { action: 'socket_totem', runeId: '' }).catch(() => {});
+          return { ...prev, activeTotemRune: null };
+        }
+        const runeEntry = (prev.inventory.runes || []).find((r) => r.id === runeId);
+        if (!runeEntry || (runeEntry.qty || 0) < 1) {
+          pushToast('You need at least 1 matching Rune in your satchel.', 'rose');
+          return prev;
+        }
+        const nextTiles = { ...(prev.gardenTiles || {}) };
+        for (let dr = -1; dr <= 1; dr++) {
+          for (let dc = -1; dc <= 1; dc++) {
+            const k = `${GARDEN_TOTEM_ROW + dr},${GARDEN_TOTEM_COL + dc}`;
+            const t = nextTiles[k];
+            if (t?.soilState === 'planted' && !t.isWatered && t.harvestAt) {
+              const rem = Math.max(0, t.harvestAt - nowTs);
+              nextTiles[k] = {
+                ...t,
+                isWatered: true,
+                harvestAt: nowTs + Math.floor(rem * 0.85),
+              };
+            }
+          }
+        }
+        playSfx('upgrade', prev.settings);
+        pushToast(`Socketed ${runeEntry.name} at Central 3×3 Irrigation Totem!`, 'violet');
+        api.post('/stations/garden_action.php', { action: 'socket_totem', runeId }).catch(() => {});
+        return {
+          ...prev,
+          activeTotemRune: runeId,
+          gardenTiles: nextTiles,
+          inventory: {
+            ...prev.inventory,
+            runes: prev.inventory.runes.map((r) => (r.id === runeId ? { ...r, qty: r.qty - 1 } : r)),
+          },
+        };
+      });
+    },
+    [pushToast]
+  );
+
   const setActiveMode = useCallback((mode) => {
+    const normalized = normalizeActiveMode(mode);
     setState((prev) => {
       playSfx('pop', prev.settings);
       return {
         ...prev,
-        activeMode: mode,
-        customizeOpen: mode === 'Cafe' ? prev.customizeOpen : false,
+        activeMode: normalized,
+        kitchenSubView: normalized === 'Bake' ? 'bake' : prev.kitchenSubView || 'bake',
+        alchemySubView: normalized === 'Cauldron' ? 'cauldron' : prev.alchemySubView || 'cauldron',
+        customizeOpen: normalized === 'Cafe' ? prev.customizeOpen : false,
+      };
+    });
+  }, []);
+
+  const setKitchenSubView = useCallback((subView) => {
+    setState((prev) => {
+      playSfx('pop', prev.settings);
+      return {
+        ...prev,
+        activeMode: 'Bake',
+        kitchenSubView: subView === 'cook' ? 'cook' : 'bake',
+      };
+    });
+  }, []);
+
+  const setAlchemySubView = useCallback((subView) => {
+    setState((prev) => {
+      playSfx('pop', prev.settings);
+      return {
+        ...prev,
+        activeMode: 'Cauldron',
+        alchemySubView: subView === 'runes' ? 'runes' : 'cauldron',
       };
     });
   }, []);
@@ -2979,6 +4489,8 @@ export function GameProvider({ children, initialState }) {
     [state.grid, state.inventory]
   );
 
+  const spatialBonuses = useMemo(() => getCafeSpatialBonuses(state), [state]);
+
   const value = {
     state,
     now,
@@ -2986,6 +4498,7 @@ export function GameProvider({ children, initialState }) {
     lastPlacedKey,
     seating,
     bonuses,
+    spatialBonuses,
     storageInfo,
     pushToast,
     saveGameState,
@@ -2998,6 +4511,8 @@ export function GameProvider({ children, initialState }) {
     restoreCafeLayout,
     applyCafeTheme,
     setWallSwatch,
+    setEntranceMarker,
+    setExitMarker,
     upgradeAppliance,
     startApplianceJob,
     collectApplianceBatch,
@@ -3023,6 +4538,7 @@ export function GameProvider({ children, initialState }) {
     forageWildThicket,
     experimentCook,
     synthesizeApothecary,
+    inscribeRune,
     clearCookResult,
     clearApothecaryResult,
     claimTaskReward,
@@ -3034,6 +4550,14 @@ export function GameProvider({ children, initialState }) {
     compostSpoiledFood,
     restockIngredient,
     setActiveMode,
+    setKitchenSubView,
+    setAlchemySubView,
+    performGardenSweep,
+    harvestAllRipeGarden,
+    craftCompost,
+    upgradeGardenTool,
+    socketTotemRune,
+    setGardenPref,
     toggleWallCutaway,
     toggleCustomize,
     setSelectedTool,

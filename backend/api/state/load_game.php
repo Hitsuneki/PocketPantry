@@ -4,19 +4,28 @@ require_once __DIR__ . '/../../middleware/cors.php';
 require_once __DIR__ . '/../../middleware/auth_guard.php';
 require_once __DIR__ . '/../../config/database.php';
 require_once __DIR__ . '/../../helpers/response.php';
+require_once __DIR__ . '/../../helpers/garden_helper.php';
 
 try {
     $uid = (int)$_SESSION['user_id'];
     $pdo = db();
+    syncGardenOvergrowth($pdo, $uid);
 
     $snapshot = $pdo->prepare('SELECT state_json FROM player_game_saves WHERE user_id = :uid');
     $snapshot->execute(['uid' => $uid]);
     $snapshotJson = $snapshot->fetchColumn();
     $stateSnapshot = is_string($snapshotJson) ? json_decode($snapshotJson, true, 512, JSON_THROW_ON_ERROR) : null;
 
-    $profile = $pdo->prepare('SELECT cafe_name AS display_name, level, xp, 100 AS xp_to_next, gold, reputation, cleanliness, active_pet_id FROM player_profiles WHERE user_id = :uid');
+    $profile = $pdo->prepare('SELECT cafe_name AS display_name, level, xp, 100 AS xp_to_next, gold, reputation, cleanliness, active_pet_id, entrance_pos, exit_pos FROM player_profiles WHERE user_id = :uid');
     $profile->execute(['uid' => $uid]);
     $profileRow = $profile->fetch() ?: [];
+    $entrancePos = !empty($profileRow['entrance_pos']) ? json_decode((string)$profileRow['entrance_pos'], true) : null;
+    $exitPos = !empty($profileRow['exit_pos']) ? json_decode((string)$profileRow['exit_pos'], true) : null;
+    unset($profileRow['entrance_pos'], $profileRow['exit_pos']);
+
+    $stainStmt = $pdo->prepare('SELECT stain_key, row_idx, col_idx, stain_variant FROM cafe_stains WHERE user_id = :uid');
+    $stainStmt->execute(['uid' => $uid]);
+    $stainRows = $stainStmt->fetchAll();
 
     $tiles = $pdo->prepare("SELECT row_idx AS row_index, col_idx AS col_index, swatch_id AS floor_swatch, object_type, facing FROM cafe_tiles WHERE user_id = :uid AND grid_type = 'floor'");
     $tiles->execute(['uid' => $uid]);
@@ -61,6 +70,10 @@ try {
             'storageContainers' => $containerRows,
             'inventoryItems' => $inventoryRows,
             'gardenPlots' => $plotRows,
+            'garden' => fetchGardenSnapshot($pdo, $uid),
+            'entrancePos' => is_array($entrancePos) ? $entrancePos : null,
+            'exitPos' => is_array($exitPos) ? $exitPos : null,
+            'stains' => $stainRows,
             'staff' => $staffRows,
         ],
     ]);

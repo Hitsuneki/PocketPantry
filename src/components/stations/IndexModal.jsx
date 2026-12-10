@@ -1,186 +1,549 @@
-import { useState } from 'react';
-import { Lock, Sparkles, Unlock, X } from 'lucide-react';
-import { APOTHECARY_FORMULAS } from '../../data/apothecary';
-import { PLACEABLE_CATALOG } from '../../data/seedData';
+import { useEffect, useMemo, useState } from 'react';
+import { BookOpen, Check, Clock, Flame, Search, Snowflake, Sparkles, Star, X } from 'lucide-react';
+import { CAULDRON_FORMULAS, RUNE_ALTAR_FORMULAS } from '../../data/apothecary';
+import { GRIMOIRE_TYPES, INGREDIENT_CATALOG } from '../../data/catalog';
 import { useGame } from '../../context/useGame';
-import GameIcon from '../assets/GameIcon';
 
-const TABS = [
-  { id: 'recipes', label: 'Café Recipes', icon: 'recipes' },
-  { id: 'runes', label: 'Runes & Synthesis', icon: 'runes' },
-  { id: 'catalog', label: 'Café Catalog', icon: 'appliance' },
-  { id: 'pets', label: 'Critter Pets', icon: 'pet' },
-];
+function getItemMeta(id, runes = []) {
+  const ing = INGREDIENT_CATALOG[id];
+  if (ing) return { id, name: ing.name, icon: ing.icon };
+  const rune = runes.find((r) => r.id === id);
+  if (rune) return { id, name: rune.name, icon: rune.icon };
+  const formulaRune = RUNE_ALTAR_FORMULAS.find((f) => f.output.id === id)?.output;
+  if (formulaRune) return { id, name: formulaRune.name, icon: formulaRune.icon };
+  return { id, name: id.replace(/_/g, ' '), icon: '✨' };
+}
 
-const APPLIANCE_NAMES = {
-  oven: 'Oven',
-  coffee_machine: 'Coffee Machine',
-  microwave: 'Microwave',
-};
+function getOwnedCount(inventory, itemId) {
+  const ing = (inventory?.ingredients || []).find((i) => i.id === itemId);
+  if (ing) return ing.qty || 0;
+  const rune = (inventory?.runes || []).find((r) => r.id === itemId);
+  if (rune) return rune.qty || 0;
+  return 0;
+}
 
-export default function IndexModal({ open, onClose }) {
-  const { state } = useGame();
-  const [activeTab, setActiveTab] = useState('recipes');
+export default function IndexModal({ open = true, onClose }) {
+  useEffect(() => {
+    if (!open) return undefined;
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') onClose?.();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [open, onClose]);
+
   if (!open) return null;
+  return <IndexModalContent onClose={onClose} />;
+}
 
-  const unlockedRecipes = state.recipes.filter((recipe) => recipe.unlocked).length;
-  const runeOutputs = APOTHECARY_FORMULAS.filter((formula) => formula.output.type === 'rune');
-  const knownRuneIds = new Set(state.inventory.runes.map((rune) => rune.id));
-  const totalRuneCount = new Set([
-    ...state.inventory.runes.map((rune) => rune.id),
-    ...runeOutputs.map((formula) => formula.output.id),
-  ]).size;
-  const getItemName = (id) =>
-    [...state.inventory.ingredients, ...state.inventory.seeds, ...state.inventory.runes]
-      .find((item) => item.id === id)?.name ||
-    APOTHECARY_FORMULAS.find((formula) => formula.output.id === id)?.output.name ||
-    id.replaceAll('_', ' ');
+function IndexModalContent({ onClose }) {
+  const { state } = useGame();
+  const [activeTypeId, setActiveTypeId] = useState('patisserie');
+  const [activeCategory, setActiveCategory] = useState('ALL');
+  const [search, setSearch] = useState('');
+
+  const activeType = GRIMOIRE_TYPES.find((t) => t.id === activeTypeId) || GRIMOIRE_TYPES[0];
+  const whimIds = useMemo(
+    () =>
+      new Set(
+        [
+          state.chefsWhim?.patisserieId,
+          state.chefsWhim?.hearthcraftId,
+          state.chefsWhim?.cauldronBrewId,
+        ].filter(Boolean)
+      ),
+    [state.chefsWhim]
+  );
+
+  // Build "Used In" cross-link lookup for Botanica, Pantry Goods & Runes
+  const usedInLookup = useMemo(() => {
+    const map = {};
+    const addUse = (itemId, label) => {
+      if (!map[itemId]) map[itemId] = [];
+      if (!map[itemId].includes(label)) map[itemId].push(label);
+    };
+    state.recipes.forEach((r) => {
+      Object.keys(r.ingredients || {}).forEach((ingId) => addUse(ingId, `${r.emoji} ${r.name}`));
+    });
+    RUNE_ALTAR_FORMULAS.forEach((f) => {
+      f.inputs.forEach((inpId) => addUse(inpId, `${f.output.icon} ${f.output.name}`));
+    });
+    return map;
+  }, [state.recipes]);
+
+  // Lookup Cauldron evolution/synthesis source if applicable
+  const cauldronSourceByOutId = useMemo(() => {
+    const map = {};
+    CAULDRON_FORMULAS.forEach((f) => {
+      const targetId = f.output.ingredientId || f.output.id;
+      map[targetId] = f;
+    });
+    return map;
+  }, []);
+
+  const handleTypeSelect = (typeId) => {
+    setActiveTypeId(typeId);
+    setActiveCategory('ALL');
+  };
+
+  const query = search.trim().toLowerCase();
+
+  // Gather items matching Type + Category + Search (100% unlocked, zero hidden gates)
+  const items = useMemo(() => {
+    let list = [];
+    if (['patisserie', 'hearthcraft', 'cauldron_brews'].includes(activeTypeId)) {
+      list = state.recipes.filter((r) => r.fantasyType === activeTypeId);
+    } else if (activeTypeId === 'botanica' || activeTypeId === 'pantry_goods') {
+      list = Object.values(INGREDIENT_CATALOG).filter((entry) => entry.fantasyType === activeTypeId);
+    } else if (activeTypeId === 'arcane_runes') {
+      list = RUNE_ALTAR_FORMULAS;
+    }
+
+    return list.filter((entry) => {
+      const category = entry.fantasyCategory || '';
+      if (activeCategory !== 'ALL' && category !== activeCategory) return false;
+      if (!query) return true;
+      const name = entry.output?.name || entry.name || '';
+      const desc = entry.description || entry.note || entry.effect || '';
+      return name.toLowerCase().includes(query) || desc.toLowerCase().includes(query) || category.toLowerCase().includes(query);
+    });
+  }, [activeTypeId, activeCategory, query, state.recipes]);
 
   return (
-    <div className="pointer-events-auto fixed inset-0 z-50 flex items-center justify-center bg-amber-950/45 p-4 backdrop-blur-[2px]">
-      <div className="w-full max-w-3xl rounded-3xl border-2 border-b-4 border-amber-950 bg-[#FFFBEB] p-5 shadow-2xl">
-        <div className="flex items-center justify-between border-b-2 border-violet-900/15 pb-3">
+    <div
+      onClick={onClose}
+      className="pointer-events-auto fixed inset-0 z-50 flex items-center justify-center bg-amber-950/45 p-3 backdrop-blur-[2px] sm:p-4"
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="flex max-h-[88vh] w-full max-w-4xl flex-col rounded-3xl border-2 border-b-4 border-[#4A3525] bg-[#FFFBEB] p-4 shadow-2xl sm:p-5"
+      >
+        {/* Header */}
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-[#4A3525]/15 pb-3">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-10 w-10 items-center justify-center rounded-2xl border-2 border-amber-950 bg-[#7C3AED] text-white">
-              <GameIcon name="recipes" className="h-5 w-5" />
+            <div className="flex h-10 w-10 items-center justify-center rounded-2xl border-2 border-[#4A3525] bg-[#7C3AED] text-white">
+              <BookOpen className="h-5 w-5" />
             </div>
             <div>
-              <h2 className="font-display text-xl font-bold text-amber-950">Almanac & Recipe Index</h2>
-              <p className="text-xs font-semibold text-violet-800">
-                {unlockedRecipes}/{state.recipes.length} Café recipes discovered
+              <h2 className="font-display text-lg font-extrabold text-[#4A3525] sm:text-xl">
+                Grand Pantry Grimoire · 100% Unlocked Guide
+              </h2>
+              <p className="text-[11px] font-bold text-[#4A3525]/75">
+                Every pastry, hearth dish, cauldron brew, herb, reagent, and arcane rune visible from Turn 1
               </p>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close Index"
-            className="cursor-pointer rounded-xl border-2 border-amber-900 bg-[#FEF3C7] p-1.5 text-amber-900 hover:bg-[#FDE68A]"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
 
-        <div className="mt-3 grid grid-cols-2 gap-1.5 rounded-2xl border-2 border-violet-900/20 bg-violet-100/70 p-1 sm:grid-cols-4">
-          {TABS.map((tab) => (
+          <div className="flex items-center gap-2">
+            <div className="relative">
+              <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#4A3525]/55" />
+              <input
+                type="text"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search item or ingredient..."
+                className="w-44 rounded-xl border-2 border-[#4A3525]/35 bg-[#F3EAD8] py-1 pl-8 pr-2 text-xs font-bold text-[#4A3525] outline-none focus:border-[#7C3AED] sm:w-56"
+              />
+            </div>
             <button
-              key={tab.id}
               type="button"
-              onClick={() => setActiveTab(tab.id)}
-              className={`cursor-pointer rounded-xl px-2 py-1.5 text-xs font-extrabold transition ${
-                activeTab === tab.id
-                  ? 'border-2 border-amber-950 bg-[#7C3AED] text-white shadow-sm'
-                  : 'text-violet-950 hover:bg-white/60'
-              }`}
+              onClick={onClose}
+              aria-label="Close Index"
+              className="cursor-pointer rounded-xl border-2 border-[#4A3525] bg-[#FEF3C7] p-1.5 text-[#4A3525] hover:bg-[#FDE68A]"
             >
-              <GameIcon name={tab.icon} className="mr-1 inline h-3.5 w-3.5" />
-              {tab.label}
+              <X className="h-4 w-4" />
             </button>
-          ))}
+          </div>
         </div>
 
-        <div className="cozy-scroll mt-4 max-h-[min(60vh,480px)] space-y-2.5 overflow-y-auto pr-1">
-          {activeTab === 'recipes' && state.recipes.map((recipe) => {
-            const ingredients = recipe.ingredientIds || Object.keys(recipe.ingredients);
+        {/* Tier 1: 6 Primary Type Tabs */}
+        <div className="mt-3 grid grid-cols-3 gap-1.5 sm:grid-cols-6">
+          {GRIMOIRE_TYPES.map((typeMeta) => {
+            const active = activeTypeId === typeMeta.id;
             return (
-              <article
-                key={recipe.id}
-                className={`flex items-start gap-3 rounded-2xl border-2 p-3 ${
-                  recipe.unlocked ? 'border-amber-900/40 bg-[#FEF3C7]/80' : 'border-violet-900/30 bg-violet-50/70'
+              <button
+                key={typeMeta.id}
+                type="button"
+                onClick={() => handleTypeSelect(typeMeta.id)}
+                className={`cursor-pointer rounded-2xl border-2 px-2 py-2 text-left transition ${
+                  active
+                    ? 'border-[#4A3525] bg-[#8EA276] text-white shadow-sm'
+                    : 'border-[#4A3525]/25 bg-[#F3EAD8] text-[#4A3525] hover:bg-[#FDE68A]/70'
                 }`}
               >
-                <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-amber-900/30 ${
-                  recipe.unlocked ? 'bg-[#FFFBEB] text-2xl' : 'bg-violet-200 text-xl text-violet-700'
-                }`}>
-                  {recipe.unlocked ? recipe.emoji : '✦'}
-                </span>
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h3 className="font-display text-sm font-bold text-amber-950">
-                      {recipe.unlocked ? recipe.name : '???'}
-                    </h3>
-                    <span className="rounded-md bg-amber-900/10 px-1.5 py-0.5 text-[10px] font-bold uppercase text-amber-900">
-                      {recipe.unlocked ? APPLIANCE_NAMES[recipe.appliance] || recipe.appliance : 'Undiscovered'}
-                    </span>
-                  </div>
-                  {recipe.unlocked ? (
-                    <>
-                      <p className="mt-1 text-xs text-amber-900/80">
-                        Ingredients: {ingredients.map(getItemName).join(' + ')}
-                      </p>
-                    </>
-                  ) : (
-                    <p className="mt-1 text-xs text-violet-800">Experiment with ingredients in Cook Mode to discover this dish.</p>
-                  )}
-                  <p className="mt-1 text-xs font-bold text-amber-900/80">
-                    Yield: ×{recipe.batchYield} • Sell: {recipe.unitPrice}g ea • {recipe.xpPerUnit} XP / {recipe.repPerUnit} Rep per unit
-                  </p>
+                <div className="font-display text-xs font-extrabold leading-tight">{typeMeta.label}</div>
+                <div className={`mt-0.5 truncate text-[10px] font-bold ${active ? 'text-white/90' : 'text-[#4A3525]/65'}`}>
+                  {typeMeta.subtitle}
                 </div>
-                {recipe.unlocked
-                  ? <Unlock className="mt-1 h-4 w-4 shrink-0 text-emerald-700" />
-                  : <Lock className="mt-1 h-4 w-4 shrink-0 text-violet-600" />}
-              </article>
+              </button>
             );
           })}
+        </div>
 
-          {activeTab === 'runes' && (
-            <>
-              <div className="rounded-xl border border-violet-900/20 bg-violet-100 px-3 py-2 text-xs font-extrabold text-violet-950">
-                {knownRuneIds.size}/{totalRuneCount} Runes discovered • {state.discoveredCombinations.length} synthesis records
-              </div>
-              {state.inventory.runes.map((rune) => (
-                <article key={rune.id} className="flex items-start gap-3 rounded-2xl border-2 border-violet-900/30 bg-violet-50 p-3">
-                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-violet-900/20 bg-white text-2xl">{rune.icon}</span>
-                  <div className="min-w-0 flex-1">
-                    <h3 className="font-display text-sm font-bold text-violet-950">{rune.name} <span className="text-xs">x{rune.qty}</span></h3>
-                    <p className="mt-0.5 text-xs text-violet-900">{rune.lore || rune.note}</p>
-                    <p className="mt-1 text-xs font-semibold text-violet-800">{rune.passive || 'A base woodland rune used in Apothecary formulas.'}</p>
-                  </div>
-                  <Sparkles className="h-4 w-4 shrink-0 text-violet-600" />
-                </article>
-              ))}
-              <h3 className="pt-2 font-display font-bold text-amber-950">Synthesis Log</h3>
-              {state.discoveredCombinations.length === 0 ? (
-                <p className="rounded-xl bg-[#FEF3C7] p-3 text-xs font-semibold text-amber-800">Your successful formulas will be recorded here.</p>
-              ) : state.discoveredCombinations.map((record) => (
-                <article key={record.id} className="rounded-2xl border-2 border-amber-900/30 bg-[#FEF3C7]/80 p-3">
-                  <div className="font-display text-sm font-bold text-amber-950">{record.output.name}</div>
-                  <p className="mt-1 text-xs font-semibold text-amber-900">
-                    {record.inputs.map(getItemName).join(' + ')}
-                  </p>
-                </article>
-              ))}
-              <h3 className="pt-2 font-display font-bold text-amber-950">Unknown Rune Formulas</h3>
-              {runeOutputs.filter((formula) => !knownRuneIds.has(formula.output.id)).map((formula) => (
-                <div key={formula.id} className="flex items-center gap-2 rounded-xl border border-violet-900/20 bg-violet-50/60 p-2 text-xs font-bold text-violet-800">
-                  <Lock className="h-3.5 w-3.5" /> ??? — {formula.inputs.length} materials
-                </div>
-              ))}
-            </>
+        {/* Tier 2: 4 Category Filter Pills */}
+        <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => setActiveCategory('ALL')}
+            className={`cursor-pointer rounded-full border px-3 py-1 text-[11px] font-extrabold transition ${
+              activeCategory === 'ALL'
+                ? 'border-[#4A3525] bg-[#C86D51] text-white'
+                : 'border-[#4A3525]/25 bg-[#F3EAD8] text-[#4A3525] hover:bg-[#FDE68A]'
+            }`}
+          >
+            All {activeType.label}
+          </button>
+          {activeType.categories.map((cat) => {
+            const active = activeCategory === cat;
+            return (
+              <button
+                key={cat}
+                type="button"
+                onClick={() => setActiveCategory(cat)}
+                className={`cursor-pointer rounded-full border px-3 py-1 text-[11px] font-extrabold transition ${
+                  active
+                    ? 'border-[#4A3525] bg-[#D99B52] text-[#4A3525]'
+                    : 'border-[#4A3525]/25 bg-[#F3EAD8] text-[#4A3525] hover:bg-[#FDE68A]'
+                }`}
+              >
+                {cat}
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Daily Chef's Whim Cozy Trio Callout */}
+        {state.chefsWhim && (
+          <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-2xl border-2 border-[#4A3525]/25 bg-[#FDE68A]/55 px-3 py-1.5 text-[11px]">
+            <div className="flex flex-wrap items-center gap-1.5 font-bold text-[#4A3525]">
+              <Sparkles className="h-3.5 w-3.5 text-[#C86D51]" />
+              <span className="font-display font-extrabold">Today&apos;s Chef&apos;s Whim Cozy Trio:</span>
+              {[
+                state.recipes.find((r) => r.id === state.chefsWhim.patisserieId),
+                state.recipes.find((r) => r.id === state.chefsWhim.hearthcraftId),
+                state.recipes.find((r) => r.id === state.chefsWhim.cauldronBrewId),
+              ]
+                .filter(Boolean)
+                .map((pick) => (
+                  <span
+                    key={pick.id}
+                    className="rounded-full border border-[#4A3525]/30 bg-[#FFFBEB] px-2 py-0.5 text-[10px] font-extrabold"
+                  >
+                    {pick.emoji} {pick.name}
+                  </span>
+                ))}
+            </div>
+            <span className="text-[10px] font-extrabold text-[#4F6D4E]">
+              Serve all 3 (+25 Rep) • Pair Food + Brew (+20% Gold Tip)
+            </span>
+          </div>
+        )}
+
+        {/* Tier 3: Rich Item Guide Grid */}
+        <div className="mt-3 grid flex-1 gap-3 overflow-y-auto pr-1 sm:grid-cols-2">
+          {items.length === 0 && (
+            <div className="col-span-full rounded-2xl border-2 border-dashed border-[#4A3525]/30 bg-[#F3EAD8] p-6 text-center text-xs font-bold text-[#4A3525]/70">
+              No grimoire entries matched your search.
+            </div>
           )}
 
-          {activeTab === 'catalog' && Object.values(PLACEABLE_CATALOG).map((entry) => (
-            <article key={entry.id} className="flex items-center justify-between rounded-2xl border-2 border-amber-900/40 bg-[#FEF3C7]/80 p-3">
-              <div>
-                <h3 className="font-display text-sm font-bold text-amber-950">{entry.name}</h3>
-                <p className="text-xs text-amber-900/85">{entry.description}</p>
-              </div>
-              <span className="shrink-0 rounded-xl border border-amber-900/40 bg-[#FDE68A] px-2.5 py-1 text-xs font-extrabold text-amber-950">{entry.cost}G</span>
-            </article>
-          ))}
+          {/* Recipe Cards: Patisserie / Hearthcraft / Cauldron Brews */}
+          {['patisserie', 'hearthcraft', 'cauldron_brews'].includes(activeTypeId) &&
+            items.map((recipe) => {
+              const firstDone = Boolean(state.firstDiscoveries?.[recipe.id]);
+              const isWhim = whimIds.has(recipe.id);
+              const stationLabel =
+                recipe.appliance === 'oven'
+                  ? 'Oven (Bake)'
+                  : recipe.appliance === 'stove'
+                    ? 'Stove (Cook)'
+                    : recipe.appliance === 'coffee_machine'
+                      ? 'Cauldron / Brewer'
+                      : 'Warmer (Bake)';
 
-          {activeTab === 'pets' && state.pets.map((pet) => (
-            <article key={pet.id} className="flex items-center justify-between rounded-2xl border-2 border-amber-900/40 bg-[#FEF3C7]/80 p-3">
-              <div>
-                <div className="flex items-center gap-2">
-                  <h3 className="font-display text-sm font-bold text-amber-950">{pet.name}</h3>
-                  <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-extrabold text-emerald-800">{pet.bonusLabel}</span>
+              return (
+                <div
+                  key={recipe.id}
+                  className="flex flex-col justify-between rounded-2xl border-2 border-b-4 border-[#4A3525] bg-[#F3EAD8]/75 p-3.5"
+                >
+                  <div>
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex items-center gap-2.5">
+                        <span className="flex h-11 w-11 items-center justify-center rounded-2xl border-2 border-[#4A3525]/30 bg-[#FFFBEB] text-2xl">
+                          {recipe.emoji}
+                        </span>
+                        <div>
+                          <div className="flex flex-wrap items-center gap-1">
+                            <h3 className="font-display text-sm font-extrabold text-[#4A3525]">
+                              {recipe.name}
+                            </h3>
+                            {isWhim && (
+                              <span className="rounded-full bg-[#C86D51] px-2 py-0.5 text-[9px] font-extrabold text-white">
+                                ✨ Chef&apos;s Whim
+                              </span>
+                            )}
+                          </div>
+                          <div className="text-[10px] font-extrabold text-[#4F6D4E]">
+                            {recipe.fantasyCategory} • {stationLabel}
+                          </div>
+                        </div>
+                      </div>
+
+                      <span
+                        className={`shrink-0 rounded-full px-2 py-0.5 text-[9px] font-extrabold ${
+                          firstDone
+                            ? 'bg-emerald-100 text-[#4F6D4E]'
+                            : 'border border-amber-700/40 bg-[#FDE68A] text-[#4A3525]'
+                        }`}
+                      >
+                        {firstDone
+                          ? '✔ Discovery Claimed'
+                          : `First Bonus: +${recipe.firstDiscoveryGold}G +${recipe.firstDiscoveryRep}★`}
+                      </span>
+                    </div>
+
+                    <p className="mt-1.5 text-[11px] font-semibold text-[#4A3525]/80">
+                      {recipe.description}
+                    </p>
+
+                    {/* Exact Ingredients with Live Stock Checkmarks */}
+                    <div className="mt-2 flex flex-wrap gap-1.5">
+                      {Object.entries(recipe.ingredients || {}).map(([ingId, reqQty]) => {
+                        const meta = getItemMeta(ingId, state.inventory.runes);
+                        const owned = getOwnedCount(state.inventory, ingId);
+                        const enough = owned >= reqQty;
+                        return (
+                          <span
+                            key={ingId}
+                            className={`inline-flex items-center gap-1 rounded-xl border px-2 py-0.5 text-[10px] font-extrabold ${
+                              enough
+                                ? 'border-emerald-700/40 bg-emerald-100/90 text-[#4F6D4E]'
+                                : 'border-[#4A3525]/25 bg-[#FFFBEB] text-[#4A3525]/75'
+                            }`}
+                          >
+                            <span>{meta.icon}</span>
+                            <span>{meta.name}</span>
+                            <span>
+                              {enough ? '✔' : '•'} {owned}/{reqQty}
+                            </span>
+                          </span>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Metadata Footer */}
+                  <div className="mt-2.5 flex flex-wrap items-center justify-between gap-1.5 border-t border-[#4A3525]/15 pt-2 text-[10px] font-extrabold text-[#4A3525]/80">
+                    <span className="inline-flex items-center gap-1">
+                      <Clock className="h-3 w-3 text-[#C86D51]" /> {recipe.durationSec}s •{' '}
+                      {recipe.unitPrice}G ({recipe.batchYield}× = {recipe.sellGold}G)
+                    </span>
+                    <span className="inline-flex items-center gap-1 text-[#7C3AED]">
+                      <Star className="h-3 w-3 fill-current" /> +{recipe.repPerUnit} Rep
+                    </span>
+                    <span className="inline-flex items-center gap-1 rounded-full bg-[#FFFBEB] px-2 py-0.5 text-[9px]">
+                      {recipe.storageTier === 'Refrigerator' ? (
+                        <Snowflake className="h-2.5 w-2.5 text-sky-600" />
+                      ) : (
+                        <Flame className="h-2.5 w-2.5 text-amber-600" />
+                      )}
+                      {recipe.storageTier}
+                    </span>
+                  </div>
+                  <div className="mt-1 text-[10px] font-bold text-[#4A3525]/65">
+                    Obtain: {recipe.obtainHint}
+                  </div>
                 </div>
-                <p className="mt-0.5 text-xs text-amber-900/85">{pet.bio}</p>
-              </div>
-              <Sparkles className="h-5 w-5 shrink-0 text-[#7C3AED]" />
-            </article>
-          ))}
+              );
+            })}
+
+          {/* Botanica & Pantry Goods Cards */}
+          {(activeTypeId === 'botanica' || activeTypeId === 'pantry_goods') &&
+            items.map((entry) => {
+              const owned = getOwnedCount(state.inventory, entry.id);
+              const uses = usedInLookup[entry.id] || [];
+              const cauldronFormula = cauldronSourceByOutId[entry.id];
+
+              return (
+                <div
+                  key={entry.id}
+                  className="flex flex-col justify-between rounded-2xl border-2 border-b-4 border-[#4A3525] bg-[#F3EAD8]/75 p-3.5"
+                >
+                  <div>
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex items-center gap-2.5">
+                        <span className="flex h-11 w-11 items-center justify-center rounded-2xl border-2 border-[#4A3525]/30 bg-[#FFFBEB] text-2xl">
+                          {entry.icon}
+                        </span>
+                        <div>
+                          <h3 className="font-display text-sm font-extrabold text-[#4A3525]">
+                            {entry.name}
+                          </h3>
+                          <div className="text-[10px] font-extrabold text-[#4F6D4E]">
+                            {entry.fantasyCategory} • {entry.obtainFrom}
+                          </div>
+                        </div>
+                      </div>
+                      <span
+                        className={`rounded-full px-2.5 py-0.5 text-[10px] font-extrabold ${
+                          owned > 0 ? 'bg-emerald-100 text-[#4F6D4E]' : 'bg-[#FFFBEB] text-[#4A3525]/65'
+                        }`}
+                      >
+                        Owned: x{owned}
+                      </span>
+                    </div>
+
+                    <p className="mt-1.5 text-[11px] font-semibold text-[#4A3525]/80">{entry.note}</p>
+
+                    {cauldronFormula && (
+                      <div className="mt-2 rounded-xl border border-violet-300 bg-violet-50 px-2.5 py-1 text-[10px] font-extrabold text-violet-900">
+                        Cauldron Formula:{' '}
+                        {cauldronFormula.inputs
+                          .map((id) => {
+                            const m = getItemMeta(id, state.inventory.runes);
+                            return `${m.icon} ${m.name}`;
+                          })
+                          .join(' + ')}
+                      </div>
+                    )}
+
+                    {uses.length > 0 && (
+                      <div className="mt-2 flex flex-wrap items-center gap-1">
+                        <span className="text-[9px] font-extrabold uppercase text-[#4A3525]/60">
+                          Used in:
+                        </span>
+                        {uses.slice(0, 5).map((label) => (
+                          <span
+                            key={label}
+                            className="rounded-lg border border-[#4A3525]/20 bg-[#FFFBEB] px-1.5 py-0.5 text-[9px] font-bold text-[#4A3525]"
+                          >
+                            {label}
+                          </span>
+                        ))}
+                        {uses.length > 5 && (
+                          <span className="text-[9px] font-extrabold text-[#4A3525]/60">
+                            +{uses.length - 5} more
+                          </span>
+                        )}
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="mt-2.5 flex items-center justify-between border-t border-[#4A3525]/15 pt-2 text-[10px] font-extrabold text-[#4A3525]/80">
+                    <span className="inline-flex items-center gap-1">
+                      {entry.requiresCold ? (
+                        <Snowflake className="h-3 w-3 text-sky-600" />
+                      ) : (
+                        <Check className="h-3 w-3 text-[#4F6D4E]" />
+                      )}
+                      Storage: {entry.storageTier || (entry.requiresCold ? 'Refrigerator' : 'Basket')}
+                    </span>
+                    <span className="text-[#4F6D4E]">{entry.obtainFrom}</span>
+                  </div>
+                </div>
+              );
+            })}
+
+          {/* Arcane Runes 4-Slot Guide Cards */}
+          {activeTypeId === 'arcane_runes' &&
+            items.map((formula) => {
+              const rune = formula.output;
+              const owned = getOwnedCount(state.inventory, rune.id);
+              const firstDone = Boolean(state.firstDiscoveries?.[rune.id]);
+              const reqCounts = formula.inputs.reduce((acc, id) => {
+                acc[id] = (acc[id] || 0) + 1;
+                return acc;
+              }, {});
+
+              return (
+                <div
+                  key={formula.id}
+                  className="flex flex-col justify-between rounded-2xl border-2 border-b-4 border-[#4A3525] bg-gradient-to-br from-[#F3EAD8] to-violet-100/75 p-3.5"
+                >
+                  <div>
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex items-center gap-2.5">
+                        <span className="flex h-11 w-11 items-center justify-center rounded-2xl border-2 border-[#4A3525]/35 bg-[#FFFBEB] text-2xl">
+                          {rune.icon}
+                        </span>
+                        <div>
+                          <h3 className="font-display text-sm font-extrabold text-[#4A3525]">
+                            {rune.name}
+                          </h3>
+                          <div className="text-[10px] font-extrabold text-[#7C3AED]">
+                            {formula.fantasyCategory} • Element: {formula.element}
+                          </div>
+                        </div>
+                      </div>
+
+                      <span
+                        className={`shrink-0 rounded-full px-2 py-0.5 text-[9px] font-extrabold ${
+                          firstDone
+                            ? 'bg-emerald-100 text-[#4F6D4E]'
+                            : 'bg-[#7C3AED] text-white'
+                        }`}
+                      >
+                        {firstDone
+                          ? `Owned: x${owned}`
+                          : `First Bonus: +${formula.firstDiscoveryGold}G +${formula.firstDiscoveryRep}★`}
+                      </span>
+                    </div>
+
+                    <p className="mt-1.5 text-[11px] font-bold text-[#4A3525]/85">
+                      {formula.effect}
+                    </p>
+
+                    <div className="mt-2 text-[10px] font-extrabold uppercase text-violet-900/75">
+                      4-Slot Rune Altar Formula
+                    </div>
+                    <div className="mt-1 flex flex-wrap gap-1.5">
+                      {Object.entries(reqCounts).map(([inpId, reqQty]) => {
+                        const meta = getItemMeta(inpId, state.inventory.runes);
+                        const have = getOwnedCount(state.inventory, inpId);
+                        const enough = have >= reqQty;
+                        return (
+                          <span
+                            key={inpId}
+                            className={`inline-flex items-center gap-1 rounded-xl border px-2 py-0.5 text-[10px] font-extrabold ${
+                              enough
+                                ? 'border-emerald-700/40 bg-emerald-100/90 text-[#4F6D4E]'
+                                : 'border-[#4A3525]/25 bg-[#FFFBEB] text-[#4A3525]/75'
+                            }`}
+                          >
+                            <span>{meta.icon}</span>
+                            <span>{meta.name}</span>
+                            <span>
+                              {enough ? '✔' : '•'} {have}/{reqQty}
+                            </span>
+                          </span>
+                        );
+                      })}
+                    </div>
+
+                    {formula.usedIn?.length > 0 && (
+                      <div className="mt-2 flex flex-wrap items-center gap-1">
+                        <span className="text-[9px] font-extrabold uppercase text-[#4A3525]/60">
+                          Used in:
+                        </span>
+                        {formula.usedIn.map((targetName) => (
+                          <span
+                            key={targetName}
+                            className="rounded-lg border border-violet-300 bg-[#FFFBEB] px-1.5 py-0.5 text-[9px] font-bold text-violet-900"
+                          >
+                            {targetName}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="mt-2.5 flex items-center justify-between border-t border-[#4A3525]/15 pt-2 text-[10px] font-extrabold text-[#4A3525]/75">
+                    <span>Inscribed: {owned} in satchel</span>
+                    <span>Station: Rune Inscription Altar (Cauldron &gt; Runes)</span>
+                  </div>
+                </div>
+              );
+            })}
         </div>
       </div>
     </div>

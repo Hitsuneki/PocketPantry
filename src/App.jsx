@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { GameProvider, getLegacyGameState, migrateSavedState } from './context/GameContext';
+import { GameProvider, getLegacyGameState, mergeServerGardenData, migrateSavedState } from './context/GameContext';
 import { useGame } from './context/useGame';
 import ProfileCard from './components/hud/ProfileCard';
 import TopRightBar from './components/hud/TopRightBar';
@@ -9,8 +9,10 @@ import ModeBar from './components/hud/ModeBar';
 import CafeViewport from './components/cafe/CafeViewport';
 import CustomizeDrawer from './components/cafe/CustomizeDrawer';
 import ForageView from './components/stations/ForageView';
+import BakeView from './components/stations/BakeView';
 import CookView from './components/stations/CookView';
-import ApothecaryView from './components/stations/ApothecaryView';
+import CauldronView from './components/stations/CauldronView';
+import RuneAltarView from './components/stations/RuneAltarView';
 import StaffModal from './components/hud/StaffModal';
 import MarketModal from './components/hud/MarketModal';
 import AuthScreen from './components/auth/AuthScreen';
@@ -18,6 +20,45 @@ import { api } from './services/api';
 import { createInitialGameState } from './data/seedData';
 import DevCheatPanel from './components/dev/DevCheatPanel';
 import GameIcon from './components/assets/GameIcon';
+
+function ChefsWhimBanner() {
+  const { state } = useGame();
+  const whim = state.chefsWhim;
+  if (!whim) return null;
+
+  const findRecipe = (id) => state.recipes.find((r) => r.id === id);
+  const picks = [
+    { key: 'patisserie', label: 'Patisserie', recipe: findRecipe(whim.patisserieId), done: whim.served?.patisserie },
+    { key: 'hearthcraft', label: 'Hearthcraft', recipe: findRecipe(whim.hearthcraftId), done: whim.served?.hearthcraft },
+    { key: 'cauldron', label: 'Brew', recipe: findRecipe(whim.cauldronBrewId), done: whim.served?.cauldron },
+  ].filter((p) => p.recipe);
+
+  if (picks.length === 0) return null;
+
+  return (
+    <div className="pointer-events-auto absolute left-1/2 top-4 hidden -translate-x-1/2 items-center gap-2 rounded-full border-2 border-b-4 border-amber-900 bg-[#FFFBEB]/95 px-3 py-1 text-[11px] font-bold text-[#4A3525] shadow-md xl:inline-flex">
+      <span className="font-display font-extrabold text-[#C86D51]">✨ Chef&apos;s Whim:</span>
+      {picks.map((pick) => (
+        <span
+          key={pick.key}
+          title={`${pick.label}: ${pick.recipe.name}`}
+          className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 ${
+            pick.done ? 'bg-emerald-100 text-[#4F6D4E] line-through' : 'bg-[#F3EAD8] text-[#4A3525]'
+          }`}
+        >
+          <span>{pick.recipe.emoji}</span>
+          <span className="max-w-[95px] truncate">{pick.recipe.name}</span>
+          {pick.done && <span>✔</span>}
+        </span>
+      ))}
+      {whim.bonusClaimed && (
+        <span className="rounded-full bg-[#7C3AED] px-2 py-0.5 text-[10px] font-extrabold text-white">
+          +25 Rep!
+        </span>
+      )}
+    </div>
+  );
+}
 
 function MasterGameShell({ onLogout }) {
   const { state, toast, toggleCustomize } = useGame();
@@ -31,9 +72,11 @@ function MasterGameShell({ onLogout }) {
       {/* Main Viewport Layer */}
       <main className="h-full w-full overflow-hidden">
         {state.activeMode === 'Cafe' && <CafeViewport />}
-        {state.activeMode === 'Forage' && <ForageView />}
-        {state.activeMode === 'Cook' && <CookView />}
-        {state.activeMode === 'Apothecary' && <ApothecaryView />}
+        {state.activeMode === 'Garden' && <ForageView />}
+        {state.activeMode === 'Bake' &&
+          (state.kitchenSubView === 'cook' ? <CookView /> : <BakeView />)}
+        {state.activeMode === 'Cauldron' &&
+          (state.alchemySubView === 'runes' ? <RuneAltarView /> : <CauldronView />)}
       </main>
 
       {/* Persistent Master HUD Shell */}
@@ -46,6 +89,9 @@ function MasterGameShell({ onLogout }) {
             <ProfileCard />
           </div>
         )}
+
+        {/* Top-Center: Daily Chef's Whim Cozy Trio */}
+        {!isCustomizing && isCafeMode && <ChefsWhimBanner />}
 
         {/* Top-Right: Mail and Settings remain available while customizing */}
         <div className="absolute right-4 top-4">
@@ -140,7 +186,37 @@ export default function App() {
       await api.get('/auth/me.php');
       const response = await api.get('/state/load_game.php');
       if (response.game?.stateSnapshot) {
-        setInitialGameState(migrateSavedState(response.game.stateSnapshot));
+        const migrated = migrateSavedState(response.game.stateSnapshot);
+        const serverGarden = mergeServerGardenData(response.game.garden);
+        const serverStains = Array.isArray(response.game.stains) && response.game.stains.length > 0
+          ? response.game.stains.map((s) => ({
+              id: s.stain_key,
+              row: Number(s.row_idx),
+              col: Number(s.col_idx),
+              stainVariant: Number(s.stain_variant ?? 0),
+            }))
+          : migrated.sparkles;
+        setInitialGameState({
+          ...migrated,
+          ...(serverGarden
+            ? {
+                ...serverGarden,
+                gardenTiles:
+                  Object.keys(serverGarden.gardenTiles).length > 0
+                    ? serverGarden.gardenTiles
+                    : migrated.gardenTiles,
+              }
+            : {}),
+          entrancePos:
+            response.game.entrancePos !== undefined
+              ? response.game.entrancePos
+              : migrated.entrancePos,
+          exitPos:
+            response.game.exitPos !== undefined
+              ? response.game.exitPos
+              : migrated.exitPos,
+          sparkles: serverStains,
+        });
       } else if (response.game) {
         const legacyState = getLegacyGameState();
         const starter = legacyState || createInitialGameState();

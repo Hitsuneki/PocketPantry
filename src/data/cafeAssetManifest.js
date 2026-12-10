@@ -272,3 +272,24 @@ export function getFurnitureAssetUrl(baseType, themeId, facing = 'S', variantId 
   const direction = ASSET_DIRECTIONS[facing] || ASSET_DIRECTIONS.S;
   return publicAssetUrl('placeables', ...assetFolders, THEME_FOLDERS[selectedTheme], `${fileBase}_${direction}.svg`);
 }
+
+export const STAIN_TEXTURES = [
+  'Stain artwork.svg',
+  'Stain artwork-1.svg',
+  'Stain artwork-2.svg',
+  'Stain artwork-3.svg',
+].map((name) => publicAssetUrl('cafe', 'stain', name));
+
+export function getStainAssetUrl(variantIndex = 0) {
+  const idx = Math.abs(Number(variantIndex) || 0) % STAIN_TEXTURES.length;
+  return STAIN_TEXTURES[idx];
+}
+
+export const STAFF_TEXTURES = {
+  Maid: publicAssetUrl('cafe', 'staffs', 'The maid.svg'),
+  Chef: publicAssetUrl('cafe', 'staffs', 'The chef.svg'),
+};
+
+export function getStaffAssetUrl(role) {
+  return STAFF_TEXTURES[role] || null;
+}
