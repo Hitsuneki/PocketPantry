@@ -464,6 +464,13 @@
     background-size: 140px 140px;
   }
 
+  /* Subtle wheat, swirl & star watermark backdrop for Bake & Cook stations */
+  .bg-cozy-kitchen {
+    background-color: var(--color-oat);
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='150' height='150' viewBox='0 0 150 150'%3E%3Cg fill='none' stroke='%23FAF6EC' stroke-width='2.2' stroke-linecap='round' opacity='0.85'%3E%3Cpath d='M36 28c6-10 18-10 20 0-8 2-14 8-20 0z' fill='%23FAF6EC'/%3E%3Cpath d='M36 42c6-10 18-10 20 0-8 2-14 8-20 0z' fill='%23FAF6EC'/%3E%3Cpath d='M34 52V20'/%3E%3Cpath d='M106 96c0-9 12-9 12 0 0 6-6 9-12 6'/%3E%3Ccircle cx='112' cy='34' r='2.5' fill='%23FAF6EC' stroke='none'/%3E%3Cpath d='M78 72l1.8 5 5 1.8-5 1.8-1.8 5-1.8-5-5-1.8 5-1.8z' fill='%23FAF6EC' stroke='none'/%3E%3Ccircle cx='30' cy='116' r='3' fill='%23FAF6EC' stroke='none'/%3E%3C/g%3E%3C/svg%3E");
+    background-size: 150px 150px;
+  }
+
   /* Scalloped (cloud-edge) left silhouette for right-docked drawers.
      Apply to a background layer so children are never clipped. */
   .cozy-scallop-left {
@@ -725,6 +732,37 @@
 
 .animate-wing-flutter {
   animation: wingFlutter 0.75s ease-in-out infinite;
+}
+
+@keyframes steamDrift {
+  0% {
+    transform: translateY(6px) scale(0.8);
+    opacity: 0;
+  }
+  35% {
+    opacity: 0.7;
+  }
+  100% {
+    transform: translateY(-28px) scale(1.25);
+    opacity: 0;
+  }
+}
+
+@keyframes slowOrbitSpin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.animate-steam-drift {
+  animation: steamDrift 2.8s ease-in-out infinite;
+}
+
+.animate-slow-spin {
+  animation: slowOrbitSpin 28s linear infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {

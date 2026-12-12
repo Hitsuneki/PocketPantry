@@ -12,15 +12,12 @@ export default function RuneAltarView() {
       slotCount={4}
       minRequired={4}
       slotLabel="Sigil"
-      title="Arcane Rune Inscription Altar · Combine 4 Reagents"
+      title="Arcane Rune Inscription Altar"
       badgeIcon={<Sparkles className="h-4 w-4" />}
-      bgClass="bg-[radial-gradient(ellipse_at_top,#e5e2f3_0%,#efead9_52%,#e8e1cf_100%)]"
-      earClass="bg-lilac"
       actionLabel="Inscribe"
-      actionBtnClass="cozy-pill-dark"
       renderVessel={(active) => <RuneAltarVesselSvg active={active} />}
       edgeArrow={
-        <div className="fixed left-4 top-[calc(50%+64px)] z-30">
+        <div className="fixed left-4 top-[calc(50%+88px)] z-30">
           <button
             type="button"
             onClick={() => setAlchemySubView('cauldron')}

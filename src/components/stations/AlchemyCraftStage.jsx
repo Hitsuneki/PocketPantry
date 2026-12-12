@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { ChevronDown, ChevronUp, Minus, Play, Plus, RotateCcw, Sparkles, Star } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { LayoutGrid, Package, Sparkles, Sprout, Star } from 'lucide-react';
 import { CAULDRON_FORMULAS, RUNE_ALTAR_FORMULAS } from '../../data/apothecary';
 import { COOK_RECIPES, sortItemIds } from '../../data/recipes';
 import { useGame } from '../../context/useGame';
@@ -7,69 +7,14 @@ import GameArtIcon from '../assets/GameArtIcon';
 import GameIcon from '../assets/GameIcon';
 import { CustomerCritterSprite, PetSprite } from '../assets/IsometricSprites';
 import CozyModal from '../ui/CozyModal';
+import CozyStationLayout from './CozyStationLayout';
 
-const PAGE_SIZE = 5;
-
-function ArcaneSlotCard({ index, item, onRemove, slotLabel, earClass }) {
-  return (
-    <button
-      type="button"
-      onClick={() => item && onRemove(index)}
-      disabled={!item}
-      aria-label={
-        item ? `Remove ${item.name} from ${slotLabel} ${index + 1}` : `Empty ${slotLabel} ${index + 1}`
-      }
-      title={item ? `Tap to remove ${item.name}` : `Pick a reagent below for ${slotLabel} ${index + 1}`}
-      className={`group relative flex h-20 w-20 flex-col items-center justify-center rounded-full p-1.5 text-center transition sm:h-24 sm:w-24 ${
-        item
-          ? 'bg-cream-light shadow-[0_10px_24px_-16px_rgb(62_49_38/0.4)] ring-2 ring-lilac hover:-translate-y-0.5'
-          : 'bg-slot/95 shadow-[inset_0_0_0_2px_var(--color-slot-ring)]'
-      }`}
-    >
-      <span
-        aria-hidden
-        className={`pointer-events-none absolute -top-1.5 left-3.5 -z-0 h-3.5 w-3.5 rounded-full opacity-80 ${earClass}`}
-      />
-      <span
-        aria-hidden
-        className={`pointer-events-none absolute -top-1.5 right-3.5 -z-0 h-3.5 w-3.5 rounded-full opacity-80 ${earClass}`}
-      />
-
-      {item && (
-        <span
-          aria-hidden
-          className="absolute right-0 top-0 z-20 flex h-5 w-5 items-center justify-center rounded-full bg-coral text-white ring-2 ring-cream-light transition group-hover:scale-110"
-        >
-          <Minus className="h-3 w-3" strokeWidth={3} />
-        </span>
-      )}
-
-      <span className="relative z-10 max-w-full truncate px-1 text-[10px] font-extrabold uppercase tracking-tight text-taupe">
-        {slotLabel} {index + 1}
-      </span>
-
-      {item ? (
-        <>
-          <GameArtIcon
-            type={item.id.startsWith('rune_') ? 'rune' : 'ingredient'}
-            id={item.id}
-            className="relative z-10 h-9 w-9 sm:h-11 sm:w-11"
-          />
-          <span className="relative z-10 mt-0.5 line-clamp-1 w-full px-1 font-display text-[10px] font-bold text-espresso">
-            {item.name}
-          </span>
-        </>
-      ) : (
-        <>
-          <span className="relative z-10 mt-0.5 flex h-6 w-6 items-center justify-center rounded-full bg-cream-light/90 text-lilac">
-            <Plus className="h-3.5 w-3.5" strokeWidth={2.5} />
-          </span>
-          <span className="relative z-10 mt-0.5 text-[10px] font-bold text-taupe">Add</span>
-        </>
-      )}
-    </button>
-  );
-}
+const ALCHEMY_TABS = [
+  { id: 'all', label: 'All Reagents', icon: LayoutGrid },
+  { id: 'crops', label: 'Flora & Herbs', icon: Sprout },
+  { id: 'pantry', label: 'Pantry & Beans', icon: Package },
+  { id: 'runes', label: 'Arcane Runes', icon: Sparkles },
+];
 
 export default function AlchemyCraftStage({
   mode, // 'cauldron' | 'runes'
@@ -78,16 +23,12 @@ export default function AlchemyCraftStage({
   slotLabel,
   title,
   badgeIcon,
-  bgClass,
-  earClass,
   actionLabel,
-  actionBtnClass,
   renderVessel,
   edgeArrow,
 }) {
   const { state, synthesizeApothecary, inscribeRune, clearApothecaryResult } = useGame();
   const [slots, setSlots] = useState(() => Array(slotCount).fill(null));
-  const [page, setPage] = useState(0);
 
   const slottedItems = slots.filter(Boolean);
   const counts = slottedItems.reduce((acc, id) => {
@@ -95,22 +36,21 @@ export default function AlchemyCraftStage({
     return acc;
   }, {});
 
-  const materials = [
-    ...state.inventory.ingredients.map((item) => ({
-      ...item,
-      badge: item.harvested ? 'Herb' : 'Pantry',
-    })),
-    ...state.inventory.runes.map((item) => ({
-      ...item,
-      badge: 'Rune',
-    })),
-  ].filter((item) => item.qty > 0);
-
-  const totalPages = Math.max(1, Math.ceil(materials.length / PAGE_SIZE));
-  const safePage = Math.min(page, totalPages - 1);
-  const visibleMaterials = materials.slice(
-    safePage * PAGE_SIZE,
-    safePage * PAGE_SIZE + PAGE_SIZE
+  const materials = useMemo(
+    () =>
+      [
+        ...(state.inventory?.ingredients || []).map((item) => ({
+          ...item,
+          drawerCategory: item.fantasyType === 'botanica' || item.harvested ? 'crops' : 'pantry',
+          categoryLabel: item.fantasyCategory || (item.harvested ? 'Flora' : 'Pantry'),
+        })),
+        ...(state.inventory?.runes || []).map((item) => ({
+          ...item,
+          drawerCategory: 'runes',
+          categoryLabel: 'Arcane Rune',
+        })),
+      ].filter((item) => (item.qty || 0) > 0),
+    [state.inventory?.ingredients, state.inventory?.runes]
   );
 
   const addItem = (itemId) => {
@@ -144,204 +84,61 @@ export default function AlchemyCraftStage({
         state.firstDiscoveries?.[formulaMatch.output?.id])
   );
 
-  const matchLabel = brewKnown
-    ? `Known brew: ${brewMatch.name}`
-    : formulaKnown
-      ? `Known formula: ${formulaMatch.output.name}`
+  const outcomePreview =
+    slottedItems.length >= 2
+      ? brewKnown
+        ? {
+            known: true,
+            name: brewMatch.name,
+            artType: 'recipe',
+            artId: brewMatch.id,
+            caption: 'Ready to Brew!',
+          }
+        : formulaKnown
+          ? {
+              known: true,
+              name: formulaMatch.output.name,
+              artType: formulaMatch.output.type === 'rune' ? 'rune' : 'ingredient',
+              artId: formulaMatch.output.id,
+              caption: mode === 'runes' ? 'Ready to Inscribe!' : 'Ready to Craft!',
+            }
+          : { known: false }
       : null;
 
-  const canCraft = slottedItems.length >= minRequired;
-  const neededCount = Math.max(0, minRequired - slottedItems.length);
-  const half = slotCount / 2;
-  const leftIndices = Array.from({ length: half }, (_, idx) => idx);
-  const rightIndices = Array.from({ length: half }, (_, idx) => idx + half);
+  const slotLabels = useMemo(
+    () => Array.from({ length: slotCount }, (_, idx) => `${slotLabel} ${idx + 1}`),
+    [slotCount, slotLabel]
+  );
+
   const result = state.lastApothecaryResult;
   const isNoDiscovery = result?.type === 'no_discovery';
 
   return (
-    <section
-      className={`relative flex h-full w-full flex-col items-center justify-between overflow-hidden px-6 pb-20 pt-16 sm:px-20 sm:pb-22 sm:pt-20 ${bgClass}`}
+    <CozyStationLayout
+      theme={mode}
+      title={title}
+      badgeIcon={badgeIcon}
+      badgeToneClass="text-lilac"
+      drawerTitle="Reagents & Flora"
+      slotCount={slotCount}
+      minRequired={minRequired}
+      slots={slots}
+      slotLabels={slotLabels}
+      materials={materials}
+      categoryTabs={ALCHEMY_TABS}
+      onAddMaterial={addItem}
+      onRemoveSlot={removeItem}
+      onClearSlots={() => setSlots(Array(slotCount).fill(null))}
+      onCraft={() => {
+        if (mode === 'runes') inscribeRune(slottedItems);
+        else synthesizeApothecary(slottedItems);
+        setSlots(Array(slotCount).fill(null));
+      }}
+      actionLabel={actionLabel}
+      outcomePreview={outcomePreview}
+      renderVessel={renderVessel}
+      edgeArrow={edgeArrow}
     >
-      {edgeArrow}
-
-      <header className="flex flex-col items-center text-center">
-        <div className="cozy-float inline-flex flex-wrap items-center justify-center gap-2 rounded-full px-4 py-1.5 text-xs font-extrabold text-espresso">
-          <span className="inline-flex items-center gap-1.5 text-lilac">
-            {badgeIcon}
-            <span className="font-display text-sm font-bold text-espresso">{title}</span>
-          </span>
-        </div>
-      </header>
-
-      <div className="flex flex-col items-center justify-center">
-        <div className="flex items-center justify-center gap-4 sm:gap-8">
-          <div className="flex flex-col gap-3">
-            {leftIndices.map((idx) => {
-              const item = slots[idx] ? materials.find((e) => e.id === slots[idx]) : null;
-              return (
-                <ArcaneSlotCard
-                  key={idx}
-                  index={idx}
-                  item={item}
-                  onRemove={removeItem}
-                  slotLabel={slotLabel}
-                  earClass={earClass}
-                />
-              );
-            })}
-          </div>
-
-          <div className="flex flex-col items-center">
-            {renderVessel(canCraft)}
-
-            <div className="mt-2 flex items-center gap-2.5">
-              <button
-                type="button"
-                disabled={!canCraft}
-                title={
-                  !canCraft
-                    ? `Add ${neededCount} more reagent${neededCount === 1 ? '' : 's'} to ${actionLabel.toLowerCase()}`
-                    : undefined
-                }
-                onClick={() => {
-                  if (mode === 'runes') inscribeRune(slottedItems);
-                  else synthesizeApothecary(slottedItems);
-                  setSlots(Array(slotCount).fill(null));
-                }}
-                className={`cozy-pill px-6 py-2.5 text-xs sm:text-sm ${
-                  canCraft ? actionBtnClass : 'cozy-pill-soft'
-                }`}
-              >
-                <Play className="h-3.5 w-3.5 fill-current" />
-                <span>{actionLabel}</span>
-              </button>
-
-              <button
-                type="button"
-                disabled={slottedItems.length === 0}
-                title={slottedItems.length === 0 ? 'No reagents slotted' : 'Clear all slots'}
-                onClick={() => setSlots(Array(slotCount).fill(null))}
-                className="cozy-pill cozy-pill-soft px-4 py-2.5 text-xs sm:text-sm"
-              >
-                <RotateCcw className="h-3.5 w-3.5" />
-                <span>Clear</span>
-              </button>
-            </div>
-
-            <p className="mt-1.5 min-h-[16px] text-[11px] font-bold text-taupe">
-              {canCraft
-                ? matchLabel || `Ready to ${actionLabel.toLowerCase()} ${slottedItems.length} reagents`
-                : `Add ${neededCount} more reagent${neededCount === 1 ? '' : 's'} to ${actionLabel.toLowerCase()}`}
-            </p>
-          </div>
-
-          <div className="flex flex-col gap-3">
-            {rightIndices.map((idx) => {
-              const item = slots[idx] ? materials.find((e) => e.id === slots[idx]) : null;
-              return (
-                <ArcaneSlotCard
-                  key={idx}
-                  index={idx}
-                  item={item}
-                  onRemove={removeItem}
-                  slotLabel={slotLabel}
-                  earClass={earClass}
-                />
-              );
-            })}
-          </div>
-        </div>
-      </div>
-
-      {/* Bottom Material Ribbon */}
-      <div className="cozy-float w-full max-w-3xl rounded-[26px] px-3.5 py-2.5">
-        {materials.length === 0 ? (
-          <div className="py-3 text-center text-xs font-bold text-taupe">
-            No herbs, ingredients, or runes available yet — forage in the Garden or gather reagents first.
-          </div>
-        ) : (
-          <div className="flex items-center justify-between gap-2.5">
-            <div className="grid flex-1 grid-cols-5 gap-2">
-              {visibleMaterials.map((item) => {
-                const remaining = item.qty - (counts[item.id] || 0);
-                const disabled = remaining <= 0 || slots.every(Boolean);
-                const badgeColor =
-                  item.badge === 'Rune'
-                    ? 'text-lilac'
-                    : item.badge === 'Herb'
-                      ? 'text-sage-deep'
-                      : 'text-amber-ink';
-
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    disabled={disabled}
-                    title={
-                      remaining <= 0
-                        ? `All ${item.name} are already slotted`
-                        : slots.every(Boolean)
-                          ? `All ${slotCount} slots are full`
-                          : `Add ${item.name} (${remaining} left)`
-                    }
-                    onClick={() => addItem(item.id)}
-                    className={`relative flex items-center gap-2 rounded-[20px] px-2.5 py-2 text-left transition ${
-                      disabled
-                        ? 'cursor-not-allowed bg-slot/65 opacity-50'
-                        : 'bg-card hover:-translate-y-0.5 hover:bg-cream-light hover:ring-2 hover:ring-lilac/70'
-                    }`}
-                  >
-                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-cream-light text-lg">
-                      <GameArtIcon
-                        type={item.id.startsWith('rune_') ? 'rune' : 'ingredient'}
-                        id={item.id}
-                        className="h-7 w-7"
-                      />
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <div className="truncate font-display text-xs font-bold text-espresso">
-                        {item.name}
-                      </div>
-                      <div className={`text-[10px] font-extrabold ${badgeColor}`}>
-                        {item.badge} · ×{remaining}
-                      </div>
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-
-            <div className="flex shrink-0 flex-col items-center gap-1">
-              <button
-                type="button"
-                disabled={safePage === 0}
-                onClick={() => setPage((p) => Math.max(0, p - 1))}
-                aria-label="Previous materials"
-                title="Previous materials"
-                className="cozy-icon-btn h-7 w-7"
-              >
-                <ChevronUp className="h-4 w-4" />
-              </button>
-              {totalPages > 1 && (
-                <span className="text-[10px] font-extrabold tabular-nums text-taupe">
-                  {safePage + 1}/{totalPages}
-                </span>
-              )}
-              <button
-                type="button"
-                disabled={safePage >= totalPages - 1}
-                onClick={() => setPage((p) => Math.min(totalPages - 1, p + 1))}
-                aria-label="Next materials"
-                title="Next materials"
-                className="cozy-icon-btn h-7 w-7"
-              >
-                <ChevronDown className="h-4 w-4" />
-              </button>
-            </div>
-          </div>
-        )}
-      </div>
-
       {/* Discovery / Craft Result Modal */}
       <CozyModal
         open={Boolean(result)}
@@ -438,6 +235,6 @@ export default function AlchemyCraftStage({
           </div>
         )}
       </CozyModal>
-    </section>
+    </CozyStationLayout>
   );
 }

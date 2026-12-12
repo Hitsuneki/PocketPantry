@@ -20,7 +20,7 @@ export default function CookView() {
       rightCritterId="fox"
       renderVessel={(active) => <HearthCookingPotSvg simmering={active} />}
       edgeArrow={
-        <div className="fixed left-4 top-[calc(50%+64px)] z-30">
+        <div className="fixed left-4 top-[calc(50%+88px)] z-30">
           <button
             type="button"
             onClick={() => setKitchenSubView('bake')}

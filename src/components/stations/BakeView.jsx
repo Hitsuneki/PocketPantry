@@ -20,7 +20,7 @@ export default function BakeView() {
       rightCritterId="fox"
       renderVessel={(active) => <BakeOvenStationSvg warm={active} />}
       edgeArrow={
-        <div className="fixed right-4 top-1/2 z-30 -translate-y-1/2">
+        <div className="fixed right-4 top-1/2 z-30 -translate-y-1/2 lg:right-[376px]">
           <button
             type="button"
             onClick={() => setKitchenSubView('cook')}
