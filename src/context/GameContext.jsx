@@ -30,8 +30,9 @@ import {
 } from '../data/gardenCatalog';
 import { CUSTOMIZATION_THEMES, FLOOR_SWATCHES, THEMED_PLACEABLE_ITEMS, WALL_SWATCHES } from '../data/cafeCustomizationCatalog';
 import { COOK_RECIPES, sortItemIds } from '../data/recipes';
-import { evaluateCafeSeating, isChairValid } from '../utils/seatingValidator';
+import { evaluateCafeSeating, getAdjacentTile, isChairValid } from '../utils/seatingValidator';
 import { playSfx } from '../utils/soundFx';
+import { getWaiterCarryLimits } from '../utils/staffCarry';
 import { GameContext } from './useGame';
 import { api } from '../services/api';
 
@@ -906,46 +907,6 @@ function getCustomerPurchaseDetails(guest, recipes) {
     : { gold: 0, xp: 0, rep: 0, units: 0 };
 }
 
-function collectFinishedBatches(grid, recipes, cafeStock, collectedAt, canCollectTile = null) {
-  let nextGrid = grid;
-  let nextStock = cafeStock;
-  const batches = [];
-
-  for (let row = 0; row < grid.length; row += 1) {
-    for (let col = 0; col < grid[row].length; col += 1) {
-      if (canCollectTile && !canCollectTile(row, col)) continue;
-      const cell = nextGrid[row][col];
-      if (!cell?.applianceState) continue;
-
-      const completedSlots = cell.applianceState.slots
-        .map((slot, slotIndex) => ({ slot, slotIndex }))
-        .filter(({ slot }) => slot.recipeId && slot.completesAt && collectedAt >= slot.completesAt);
-      if (completedSlots.length === 0) continue;
-
-      const slots = [...cell.applianceState.slots];
-      completedSlots.forEach(({ slot, slotIndex }) => {
-        const recipe = recipes.find((item) => item.id === slot.recipeId);
-        if (!recipe) return;
-        const quantity = recipe.batchYield || 1;
-        if (nextStock === cafeStock) nextStock = { ...cafeStock };
-        nextStock[recipe.id] = (nextStock[recipe.id] || 0) + quantity;
-        batches.push({ row, col, recipe, quantity });
-        slots[slotIndex] = { recipeId: null, startedAt: null, completesAt: null };
-      });
-
-      if (slots.some((slot, index) => slot !== cell.applianceState.slots[index])) {
-        if (nextGrid === grid) nextGrid = grid.map((gridRow) => [...gridRow]);
-        nextGrid[row][col] = {
-          ...cell,
-          applianceState: { ...cell.applianceState, slots },
-        };
-      }
-    }
-  }
-
-  return { grid: nextGrid, cafeStock: nextStock, batches };
-}
-
 function applyProgression(player, addedGold, addedXp, addedRep) {
   let nextLevel = player.level;
   let nextXp = player.xp + addedXp;
@@ -1120,38 +1081,56 @@ function findNextBfsStep(
   return bestFallback || { row: fromRow, col: fromCol, arrived: false };
 }
 
-function getNearestApplianceCell(grid, fromRow, fromCol, predicate) {
-  let best = null;
-  let bestDist = Infinity;
+const APPLIANCE_FACING_CYCLE = ['N', 'E', 'S', 'W'];
+
+/**
+ * Tile the chef stands on to work an appliance: the tile it faces (in front),
+ * or the nearest open side if that front tile is blocked.
+ */
+function getApplianceStandTile(grid, appRow, appCol, fromRow, fromCol) {
+  const facing = grid[appRow]?.[appCol]?.facing || 'S';
+  const start = APPLIANCE_FACING_CYCLE.indexOf(facing);
+  const origin = start === -1 ? 2 : start;
+  const order = [0, 1, 3, 2].map((offset) => APPLIANCE_FACING_CYCLE[(origin + offset) % 4]);
+  const options = [];
+  order.forEach((face, index) => {
+    const tile = getAdjacentTile(appRow, appCol, face);
+    if (!tile || !isWalkableCafeTile(grid, tile.row, tile.col)) return;
+    options.push({
+      row: tile.row,
+      col: tile.col,
+      applianceRow: appRow,
+      applianceCol: appCol,
+      inFront: index === 0,
+    });
+  });
+  if (options.length === 0) return null;
+  const front = options.find((option) => option.inFront);
+  if (front) return front;
+  return [...options].sort(
+    (a, b) =>
+      manhattanDist(fromRow, fromCol, a.row, a.col) - manhattanDist(fromRow, fromCol, b.row, b.col)
+  )[0];
+}
+
+function listApplianceStations(grid, fromRow, fromCol, predicate) {
+  const stations = [];
   for (let r = 0; r < GRID_SIZE; r += 1) {
     for (let c = 0; c < GRID_SIZE; c += 1) {
       const cell = grid[r]?.[c];
       if (!cell?.applianceState || !APPLIANCE_TYPES.includes(cell.objectType)) continue;
       if (predicate && !predicate(cell, r, c)) continue;
-      const d = manhattanDist(fromRow, fromCol, r, c);
-      if (d < bestDist) {
-        bestDist = d;
-        best = { row: r, col: c, cell };
-      }
+      const stand = getApplianceStandTile(grid, r, c, fromRow, fromCol);
+      if (!stand) continue;
+      stations.push({ row: r, col: c, cell, stand });
     }
   }
-  return best;
-}
-
-function findNearestCounterCell(grid, fromRow, fromCol) {
-  let best = null;
-  let bestDist = Infinity;
-  for (let r = 0; r < GRID_SIZE; r += 1) {
-    for (let c = 0; c < GRID_SIZE; c += 1) {
-      if (grid[r]?.[c]?.objectType !== 'counter') continue;
-      const d = manhattanDist(fromRow, fromCol, r, c);
-      if (d < bestDist) {
-        bestDist = d;
-        best = { row: r, col: c };
-      }
-    }
-  }
-  return best;
+  stations.sort(
+    (a, b) =>
+      manhattanDist(fromRow, fromCol, a.stand.row, a.stand.col) -
+      manhattanDist(fromRow, fromCol, b.stand.row, b.stand.col)
+  );
+  return stations;
 }
 
 function pickPatrolWaypoint(grid, staffIndex, tickNow, seedOffset = 0) {
@@ -1168,19 +1147,120 @@ function pickPatrolWaypoint(grid, staffIndex, tickNow, seedOffset = 0) {
   return openTiles[bucket % openTiles.length];
 }
 
-function findCounterQueueTile(grid) {
+function getFoodCategory(recipe) {
+  if (recipe?.appliance === 'coffee_machine' || recipe?.fantasyType === 'cauldron_brews') {
+    return 'coffee';
+  }
+  return recipe?.fantasyType === 'hearthcraft' ? 'dish' : 'pantry';
+}
+
+const FOOD_CATEGORY_ORDER = ['coffee', 'dish', 'pantry'];
+
+function sortFoodSlots(slots) {
+  return [...slots].sort(
+    (a, b) =>
+      FOOD_CATEGORY_ORDER.indexOf(a.category) - FOOD_CATEGORY_ORDER.indexOf(b.category) ||
+      String(a.recipeId).localeCompare(String(b.recipeId))
+  );
+}
+
+/**
+ * Staff and guests always use the tile directly SOUTH of a counter.
+ * In this café's isometric mapping 'S' is col + 1 (bottom-right), matching
+ * FACING_DELTAS in seatingValidator — never the sides (row ± 1) or north.
+ */
+function getCounterSouthTile(grid, counterRow, counterCol) {
+  const tile = getAdjacentTile(counterRow, counterCol, 'S');
+  if (!tile || !isWalkableCafeTile(grid, tile.row, tile.col)) return null;
+  return { row: tile.row, col: tile.col, counterRow, counterCol };
+}
+
+function listCounterSouthTiles(grid) {
+  const spots = [];
   for (let r = 0; r < GRID_SIZE; r++) {
     for (let c = 0; c < GRID_SIZE; c++) {
-      if (grid[r][c]?.objectType === 'counter') {
-        const frontRow = Math.min(GRID_SIZE - 1, r + 1);
-        if (!grid[frontRow][c]?.objectType) {
-          return { row: frontRow, col: c };
-        }
-        return { row: r, col: c };
-      }
+      if (grid[r]?.[c]?.objectType !== 'counter') continue;
+      const spot = getCounterSouthTile(grid, r, c);
+      if (spot) spots.push(spot);
     }
   }
-  return { row: 3, col: 3 };
+  return spots;
+}
+
+function findNearestCounterSouthTile(grid, fromRow, fromCol, predicate = null) {
+  let best = null;
+  let bestDist = Infinity;
+  for (const spot of listCounterSouthTiles(grid)) {
+    const counter = grid[spot.counterRow][spot.counterCol];
+    if (predicate && !predicate(counter, spot.counterRow, spot.counterCol)) continue;
+    const distance = manhattanDist(fromRow, fromCol, spot.row, spot.col);
+    if (distance < bestDist) {
+      bestDist = distance;
+      best = spot;
+    }
+  }
+  return best;
+}
+
+/**
+ * Picks any free counter south tile for a guest to pay at. Guests spread
+ * across every counter: tiles already claimed by another queuing/paying guest
+ * are skipped and the pick is random among the remaining counters.
+ */
+function findCounterQueueTile(grid, customers = [], customerId = null) {
+  const claimedTiles = new Set(
+    customers
+      .filter(
+        (customer) =>
+          customer.id !== customerId &&
+          (customer.state === 'queuing_counter' || customer.state === 'paying')
+      )
+      .map((customer) =>
+        customer.state === 'paying'
+          ? `${customer.row},${customer.col}`
+          : `${customer.targetRow},${customer.targetCol}`
+      )
+  );
+  const freeSpots = listCounterSouthTiles(grid).filter(
+    (spot) => !claimedTiles.has(`${spot.row},${spot.col}`)
+  );
+  if (freeSpots.length === 0) return null;
+  return freeSpots[Math.floor(Math.random() * freeSpots.length)];
+}
+
+function addCounterFood(grid, row, col, recipe, quantity) {
+  if (!recipe || quantity <= 0) return grid;
+  const foodSlots = grid[row]?.[col]?.counterState?.foodSlots || [];
+  const category = getFoodCategory(recipe);
+  const existingSlot = foodSlots.find(
+    (slot) => slot.category === category && slot.recipeId === recipe.id
+  );
+  const nextFoodSlots = sortFoodSlots(existingSlot
+    ? foodSlots.map((slot) =>
+        slot === existingSlot ? { ...slot, quantity: slot.quantity + quantity } : slot
+      )
+    : [...foodSlots, { category, recipeId: recipe.id, quantity }]);
+  return grid.map((gridRow, rowIndex) =>
+    rowIndex === row
+      ? gridRow.map((cell, colIndex) =>
+          colIndex === col
+            ? { ...cell, counterState: { foodSlots: nextFoodSlots } }
+            : cell
+        )
+      : gridRow
+  );
+}
+
+function setCounterFoodSlots(grid, row, col, foodSlots) {
+  return grid.map((gridRow, rowIndex) =>
+    rowIndex === row
+      ? gridRow.map((cell, colIndex) =>
+          colIndex === col
+            ? { ...cell, counterState: { foodSlots } }
+            : cell
+        )
+      : gridRow
+  );
 }
 
 function findAllValidChairs(grid) {
@@ -1282,7 +1362,6 @@ export function GameProvider({ children, initialState, isAdmin = false }) {
   const [toast, setToast] = useState(null);
   const [activeDialogue, setActiveDialogue] = useState(null);
   const [lastPlacedKey, setLastPlacedKey] = useState(null);
-  const lastMaidCleanAtRef = useRef(0);
   const lastGardenSyncAtRef = useRef(0);
   const lastPollinatorWaterAtRef = useRef(0);
   const lastPersistedStateRef = useRef('');
@@ -1482,6 +1561,12 @@ export function GameProvider({ children, initialState, isAdmin = false }) {
           );
         };
 
+        const setStaffCarrySlots = (staffId, carrySlots) => {
+          nextRoster = nextRoster.map((m) =>
+            m.id === staffId ? { ...m, carrySlots } : m
+          );
+        };
+
         // 1) Market Restock Timers
         if (nextMarket) {
           let marketChanged = false;
@@ -1549,7 +1634,6 @@ export function GameProvider({ children, initialState, isAdmin = false }) {
         }
 
         // 3) Advance Existing Customers
-        const counterSpot = findCounterQueueTile(nextGrid);
         const counterCount = nextGrid.flat().filter((cell) => cell.objectType === 'counter').length;
         const validChairs = findAllValidChairs(nextGrid);
         const updatedCustomers = [];
@@ -1629,11 +1713,16 @@ export function GameProvider({ children, initialState, isAdmin = false }) {
                   }).catch(() => {});
                 }
               }
+              const counterSpot = findCounterQueueTile(
+                nextGrid,
+                [...nextCustomers, ...updatedCustomers],
+                cust.id
+              );
               updatedCustomers.push({
                 ...cust,
                 state: 'queuing_counter',
-                targetRow: counterSpot?.row ?? cust.row,
-                targetCol: counterSpot?.col ?? cust.col,
+                targetRow: counterSpot?.row ?? null,
+                targetCol: counterSpot?.col ?? null,
                 thought: counterCount === 0 ? 'No Counter! Place a Counter to collect payment' : cust.thought,
               });
             } else {
@@ -1643,7 +1732,7 @@ export function GameProvider({ children, initialState, isAdmin = false }) {
           }
 
           if (cust.state === 'queuing_counter') {
-            if (!counterSpot || counterCount === 0) {
+            if (counterCount === 0) {
               updatedCustomers.push({
                 ...cust,
                 state: 'paying',
@@ -1652,24 +1741,60 @@ export function GameProvider({ children, initialState, isAdmin = false }) {
               });
               continue;
             }
+            // Keep the counter this guest already chose while its south tile is
+            // still valid; otherwise claim any other free counter.
+            const othersForQueue = [
+              ...updatedCustomers,
+              ...nextCustomers.slice(nextCustomers.indexOf(cust) + 1),
+            ];
+            const keptSpot =
+              cust.targetRow != null && cust.targetCol != null
+                ? listCounterSouthTiles(nextGrid).find(
+                    (spot) =>
+                      spot.row === cust.targetRow &&
+                      spot.col === cust.targetCol &&
+                      !othersForQueue.some(
+                        (other) =>
+                          (other.state === 'paying' &&
+                            other.row === spot.row &&
+                            other.col === spot.col) ||
+                          (other.state === 'queuing_counter' &&
+                            other.targetRow === spot.row &&
+                            other.targetCol === spot.col)
+                      )
+                  )
+                : null;
+            const counterSpot =
+              keptSpot || findCounterQueueTile(nextGrid, othersForQueue, cust.id);
+            if (!counterSpot) {
+              updatedCustomers.push({ ...cust, targetRow: null, targetCol: null });
+              continue;
+            }
             const nextPos = findNextBfsStep(
               nextGrid,
               cust.row,
               cust.col,
               counterSpot.row,
-              counterSpot.col,
-              { allowOccupiedTarget: !isWalkableCafeTile(nextGrid, counterSpot.row, counterSpot.col) }
+              counterSpot.col
             );
             if (nextPos.row === counterSpot.row && nextPos.col === counterSpot.col) {
               updatedCustomers.push({
                 ...cust,
                 row: nextPos.row,
                 col: nextPos.col,
+                targetRow: counterSpot.row,
+                targetCol: counterSpot.col,
                 state: 'paying',
                 payingAt: tickNow,
               });
             } else {
-              updatedCustomers.push({ ...cust, row: nextPos.row, col: nextPos.col });
+              updatedCustomers.push({
+                ...cust,
+                row: nextPos.row,
+                col: nextPos.col,
+                targetRow: counterSpot.row,
+                targetCol: counterSpot.col,
+              });
             }
             continue;
           }
@@ -1717,229 +1842,405 @@ export function GameProvider({ children, initialState, isAdmin = false }) {
         const petXpPct = equippedPet?.bonusType === 'xp' ? equippedPet.bonusPct : 0;
         const walkCadence = Math.floor(tickNow / 1500) % 2 === 0;
 
-        // 5a) Maid Walk-to-Stain & Clean + Gentle Floor Patrol
+        // 5a) Maid walks one tile per tick, then sweeps only while standing on the stain.
+        // A sweep takes several ticks, so the crumb stays until she finishes.
+        const MAID_SWEEP_TICKS = 3;
         if (activeMaids.length > 0) {
           const claimedStainIds = new Set();
+          const updateMaid = (maidId, tile, status, sweepJob) => {
+            nextRoster = nextRoster.map((member) =>
+              member.id === maidId
+                ? { ...member, tile: tile || member.tile, status, sweepJob }
+                : member
+            );
+          };
+
           activeMaids.forEach((maid, maidIdx) => {
             const currTile = maid.tile || { row: 4, col: 5 };
-            const availableStains = nextSparkles.filter((s) => !claimedStainIds.has(s.id));
-            if (availableStains.length > 0) {
-              const targetStain = [...availableStains].sort(
-                (a, b) =>
-                  manhattanDist(currTile.row, currTile.col, a.row, a.col) -
-                  manhattanDist(currTile.row, currTile.col, b.row, b.col)
-              )[0];
-              claimedStainIds.add(targetStain.id);
-              const stainWalkable = isWalkableCafeTile(nextGrid, targetStain.row, targetStain.col);
-              const step = findNextBfsStep(
-                nextGrid,
-                currTile.row,
-                currTile.col,
-                targetStain.row,
-                targetStain.col,
-                { allowOccupiedTarget: false, stopAdjacent: !stainWalkable }
-              );
-              const nextMaidTile = { row: step.row, col: step.col };
-              const maidCooldown = Math.max(1200, 4200 - maid.level * 650);
-              const reachedStain =
-                step.arrived ||
-                (nextMaidTile.row === targetStain.row && nextMaidTile.col === targetStain.col) ||
-                (!stainWalkable && manhattanDist(nextMaidTile.row, nextMaidTile.col, targetStain.row, targetStain.col) <= 1);
+            const onStain = (stain) => stain && currTile.row === stain.row && currTile.col === stain.col;
+            const activeSweep = maid.sweepJob?.stainId
+              ? nextSparkles.find((stain) => stain.id === maid.sweepJob.stainId)
+              : null;
 
-              if (reachedStain && tickNow - lastMaidCleanAtRef.current >= maidCooldown) {
-                lastMaidCleanAtRef.current = tickNow;
-                nextSparkles = nextSparkles.filter((s) => s.id !== targetStain.id);
-                api.post('/cafe/save_tile.php', {
-                  action: 'stain_clean',
-                  row: targetStain.row,
-                  col: targetStain.col,
-                  stainKey: targetStain.id,
-                }).catch(() => {});
-                const gainedGold = (maid.cleanGold || 12) + (maid.level - 1) * 3;
-                const gainedRep = Math.max(1, Math.round(((maid.cleanRep || 2) + (maid.level - 1)) * petRepMult));
-                nextPlayer = applyProgression(nextPlayer, gainedGold, 5, gainedRep);
-                nextStats = { ...nextStats, sparklesCleaned: nextStats.sparklesCleaned + 1 };
-                moveStaffMember(maid.id, nextMaidTile, 'Cleaning');
-                addStaffTips(maid.id, 4 + maid.level, 'Cleaning');
-                addPopup(targetStain.row, targetStain.col, `+${gainedGold}G +${gainedRep} Rep!`, 'emerald');
-              } else {
-                moveStaffMember(
-                  maid.id,
-                  nextMaidTile,
-                  reachedStain ? 'Sweeping' : 'Walking'
-                );
+            if (activeSweep && onStain(activeSweep)) {
+              claimedStainIds.add(activeSweep.id);
+              const ticks = (maid.sweepJob.ticks || 0) + 1;
+              if (ticks < MAID_SWEEP_TICKS) {
+                updateMaid(maid.id, currTile, 'Sweeping', { stainId: activeSweep.id, ticks });
+                return;
               }
-            } else if (walkCadence) {
-              const patrolTarget = pickPatrolWaypoint(nextGrid, maidIdx, tickNow, 3);
-              if (patrolTarget) {
-                const step = findNextBfsStep(
-                  nextGrid,
-                  currTile.row,
-                  currTile.col,
-                  patrolTarget.row,
-                  patrolTarget.col
-                );
-                moveStaffMember(maid.id, { row: step.row, col: step.col }, 'Patrolling');
-              }
+              nextSparkles = nextSparkles.filter((stain) => stain.id !== activeSweep.id);
+              api.post('/cafe/save_tile.php', {
+                action: 'stain_clean',
+                row: activeSweep.row,
+                col: activeSweep.col,
+                stainKey: activeSweep.id,
+              }).catch(() => {});
+              const gainedGold = (maid.cleanGold || 12) + (maid.level - 1) * 3;
+              const gainedRep = Math.max(1, Math.round(((maid.cleanRep || 2) + (maid.level - 1)) * petRepMult));
+              nextPlayer = applyProgression(nextPlayer, gainedGold, 5, gainedRep);
+              nextStats = { ...nextStats, sparklesCleaned: nextStats.sparklesCleaned + 1 };
+              addStaffTips(maid.id, 4 + maid.level, 'Cleaning');
+              addPopup(activeSweep.row, activeSweep.col, `+${gainedGold}G +${gainedRep} Rep!`, 'emerald');
+              updateMaid(maid.id, currTile, 'Cleaning', null);
+              return;
             }
+
+            const availableStains = nextSparkles.filter(
+              (stain) =>
+                !claimedStainIds.has(stain.id) &&
+                isWalkableCafeTile(nextGrid, stain.row, stain.col)
+            );
+            if (availableStains.length === 0) {
+              if (walkCadence) {
+                const patrolTarget = pickPatrolWaypoint(nextGrid, maidIdx, tickNow, 3);
+                if (patrolTarget) {
+                  const step = findNextBfsStep(
+                    nextGrid,
+                    currTile.row,
+                    currTile.col,
+                    patrolTarget.row,
+                    patrolTarget.col
+                  );
+                  updateMaid(maid.id, { row: step.row, col: step.col }, 'Patrolling', null);
+                  return;
+                }
+              }
+              updateMaid(maid.id, currTile, maid.status === 'Sweeping' ? 'Patrolling' : maid.status, null);
+              return;
+            }
+
+            const targetStain = [...availableStains].sort(
+              (a, b) =>
+                manhattanDist(currTile.row, currTile.col, a.row, a.col) -
+                manhattanDist(currTile.row, currTile.col, b.row, b.col)
+            )[0];
+            claimedStainIds.add(targetStain.id);
+
+            if (onStain(targetStain)) {
+              updateMaid(maid.id, currTile, 'Sweeping', { stainId: targetStain.id, ticks: 1 });
+              return;
+            }
+
+            const step = findNextBfsStep(
+              nextGrid,
+              currTile.row,
+              currTile.col,
+              targetStain.row,
+              targetStain.col
+            );
+            if (step.row === currTile.row && step.col === currTile.col) {
+              claimedStainIds.add(targetStain.id);
+              updateMaid(maid.id, currTile, 'Walking', null);
+              return;
+            }
+            updateMaid(maid.id, { row: step.row, col: step.col }, 'Walking', null);
           });
         }
 
-        // 5b) Waiter Walk-to-Appliance & Collect Ready Batches
+        // Move legacy and manually stocked items onto the physical counters.
+        if (counterCount > 0) {
+          for (const [recipeId, quantity] of Object.entries(nextCafeStock)) {
+            const recipe = prev.recipes.find((entry) => entry.id === recipeId);
+            const counter = findNearestCounterSouthTile(nextGrid, 0, 0);
+            if (recipe && quantity > 0 && counter) {
+              nextGrid = addCounterFood(
+                nextGrid,
+                counter.counterRow,
+                counter.counterCol,
+                recipe,
+                quantity
+              );
+              nextCafeStock = { ...nextCafeStock, [recipeId]: 0 };
+            }
+          }
+        }
+
+        // 5b) Chef works on the tile in front of an appliance (or the nearest open
+        // side), then carries the finished batch to the south side of a counter.
+        const chefIsOnStand = (tile, stand) =>
+          !!stand && tile.row === stand.row && tile.col === stand.col;
+        const slotIsReady = (slot) => slot.recipeId && slot.completesAt && tickNow >= slot.completesAt;
+        const slotIsCooking = (slot) => slot.recipeId && slot.completesAt && tickNow < slot.completesAt;
+
+        activeChefs.forEach((chef) => {
+          const currentTile = chef.tile || { row: 1, col: 5 };
+          const carrySlots = [...(chef.carrySlots || [])];
+          if (carrySlots.length > 0) {
+            const counterSpot = findNearestCounterSouthTile(
+              nextGrid,
+              currentTile.row,
+              currentTile.col
+            );
+            if (!counterSpot) {
+              moveStaffMember(chef.id, currentTile, 'Waiting for Counter');
+              return;
+            }
+            const atCounter =
+              currentTile.row === counterSpot.row && currentTile.col === counterSpot.col;
+            if (!atCounter) {
+              const step = findNextBfsStep(
+                nextGrid,
+                currentTile.row,
+                currentTile.col,
+                counterSpot.row,
+                counterSpot.col
+              );
+              moveStaffMember(chef.id, { row: step.row, col: step.col }, 'Delivering Food');
+              return;
+            }
+            for (const slot of carrySlots) {
+              const recipe = prev.recipes.find((entry) => entry.id === slot.recipeId);
+              if (recipe) {
+                nextGrid = addCounterFood(
+                  nextGrid,
+                  counterSpot.counterRow,
+                  counterSpot.counterCol,
+                  recipe,
+                  slot.quantity
+                );
+                addPopup(
+                  counterSpot.counterRow,
+                  counterSpot.counterCol,
+                  `+${slot.quantity} ${recipe.name}`,
+                  'emerald'
+                );
+              }
+            }
+            setStaffCarrySlots(chef.id, []);
+            addStaffTips(chef.id, 4 + chef.level, 'Stocking Counter');
+            nextStats = {
+              ...nextStats,
+              dishesStocked: (nextStats.dishesStocked || 0) + carrySlots.length,
+            };
+            moveStaffMember(chef.id, currentTile, 'Stocking Counter');
+            return;
+          }
+
+          const readyStation = listApplianceStations(
+            nextGrid,
+            currentTile.row,
+            currentTile.col,
+            (cell) => cell.applianceState.slots.some(slotIsReady)
+          )[0];
+          if (readyStation) {
+            if (!chefIsOnStand(currentTile, readyStation.stand)) {
+              const step = findNextBfsStep(
+                nextGrid,
+                currentTile.row,
+                currentTile.col,
+                readyStation.stand.row,
+                readyStation.stand.col
+              );
+              moveStaffMember(chef.id, { row: step.row, col: step.col }, 'Walking to Appliance');
+              return;
+            }
+            const cell = nextGrid[readyStation.row][readyStation.col];
+            const slotIndex = cell.applianceState.slots.findIndex(slotIsReady);
+            const slot = cell.applianceState.slots[slotIndex];
+            const recipe = prev.recipes.find((entry) => entry.id === slot?.recipeId);
+            if (recipe) {
+              const slots = cell.applianceState.slots.map((item, index) =>
+                index === slotIndex
+                  ? { recipeId: null, startedAt: null, completesAt: null }
+                  : item
+              );
+              nextGrid = nextGrid.map((gridRow, rowIndex) =>
+                rowIndex === readyStation.row
+                  ? gridRow.map((item, colIndex) =>
+                      colIndex === readyStation.col
+                        ? { ...item, applianceState: { ...item.applianceState, slots } }
+                        : item
+                    )
+                  : gridRow
+              );
+              setStaffCarrySlots(chef.id, [{
+                category: getFoodCategory(recipe),
+                recipeId: recipe.id,
+                quantity: recipe.batchYield || 1,
+              }]);
+              moveStaffMember(chef.id, currentTile, 'Collecting Food');
+            }
+            return;
+          }
+
+          const cookingStation = listApplianceStations(
+            nextGrid,
+            currentTile.row,
+            currentTile.col,
+            (cell) => cell.applianceState.slots.some(slotIsCooking)
+          )[0];
+          const homeStation =
+            cookingStation ||
+            listApplianceStations(nextGrid, currentTile.row, currentTile.col)[0];
+          if (!homeStation) return;
+          if (chefIsOnStand(currentTile, homeStation.stand)) {
+            moveStaffMember(chef.id, currentTile, cookingStation ? 'Cooking' : 'Prepping');
+            return;
+          }
+          const step = findNextBfsStep(
+            nextGrid,
+            currentTile.row,
+            currentTile.col,
+            homeStation.stand.row,
+            homeStation.stand.col
+          );
+          moveStaffMember(chef.id, { row: step.row, col: step.col }, 'Walking to Appliance');
+        });
+
+        // 5c) Waiter carries distinct recipe slots from counters to seated guests.
         let waiterLiveTile = activeWaiters[0]?.tile || { row: 3, col: 4 };
         if (activeWaiters.length > 0) {
           const waiter = activeWaiters[0];
-          const readyApp = getNearestApplianceCell(
-            nextGrid,
-            waiterLiveTile.row,
-            waiterLiveTile.col,
-            (cell) =>
-              cell.applianceState.slots.some(
-                (slot) => slot.recipeId && slot.completesAt && tickNow >= slot.completesAt
-              )
-          );
-          if (readyApp) {
+          let waiterCarrySlots = (waiter.carrySlots || []).map((slot) => ({ ...slot }));
+          const { slots: carryLimit, perSlot: perSlotLimit } = getWaiterCarryLimits(waiter);
+          const canTakeFromSlot = (slot) => {
+            if (slot.quantity <= 0) return false;
+            const carried = waiterCarrySlots.find(
+              (item) => item.category === slot.category && item.recipeId === slot.recipeId
+            );
+            return carried ? carried.quantity < perSlotLimit : waiterCarrySlots.length < carryLimit;
+          };
+          const seatedGuests = nextCustomers.filter((customer) => customer.state === 'seated');
+          const nearestGuest = waiterCarrySlots.length > 0
+            ? [...seatedGuests].sort(
+                (a, b) =>
+                  manhattanDist(waiterLiveTile.row, waiterLiveTile.col, a.seatRow, a.seatCol) -
+                  manhattanDist(waiterLiveTile.row, waiterLiveTile.col, b.seatRow, b.seatCol)
+              )[0]
+            : null;
+
+          if (nearestGuest) {
+            // Serve onto the guest's table (the tile the chair faces), not the chair itself.
+            const seatCell = nextGrid[nearestGuest.seatRow]?.[nearestGuest.seatCol];
+            const tableTile =
+              getAdjacentTile(nearestGuest.seatRow, nearestGuest.seatCol, seatCell?.facing) ||
+              { row: nearestGuest.seatRow, col: nearestGuest.seatCol };
             const step = findNextBfsStep(
               nextGrid,
               waiterLiveTile.row,
               waiterLiveTile.col,
-              readyApp.row,
-              readyApp.col,
+              tableTile.row,
+              tableTile.col,
               { stopAdjacent: true }
             );
             waiterLiveTile = { row: step.row, col: step.col };
-            moveStaffMember(waiter.id, waiterLiveTile, step.arrived ? 'Stocking' : 'Walking');
+            const waiterAdjacent =
+              step.arrived ||
+              manhattanDist(waiterLiveTile.row, waiterLiveTile.col, tableTile.row, tableTile.col) <= 1;
+            moveStaffMember(waiter.id, waiterLiveTile, waiterAdjacent ? 'Serving' : 'Walking to Table');
 
-            if (step.arrived || manhattanDist(waiterLiveTile.row, waiterLiveTile.col, readyApp.row, readyApp.col) <= 1) {
-              const collected = collectFinishedBatches(
-                nextGrid,
-                prev.recipes,
-                nextCafeStock,
-                tickNow,
-                (r, c) => manhattanDist(waiterLiveTile.row, waiterLiveTile.col, r, c) <= 1
+            if (waiterAdjacent) {
+              const carriedStock = Object.fromEntries(
+                waiterCarrySlots.map((slot) => [slot.recipeId, slot.quantity])
               );
-              nextGrid = collected.grid;
-              nextCafeStock = collected.cafeStock;
-              collected.batches.forEach(({ row, col, recipe, quantity }) => {
-                addStaffTips(
-                  waiter.id,
-                  (waiter.tipBonus || 6) + (waiter.level - 1) * 2,
-                  'Stocking'
+              const purchaseResult = processCustomerPurchaseInState(
+                {
+                  ...prev,
+                  grid: nextGrid,
+                  cafeStock: carriedStock,
+                  customers: nextCustomers,
+                },
+                nearestGuest.id,
+                tickNow
+              );
+              nextCustomers = purchaseResult.state.customers;
+              if (purchaseResult.purchase) {
+                waiterCarrySlots = sortFoodSlots(
+                  Object.entries(purchaseResult.state.cafeStock || {})
+                    .filter(([, quantity]) => quantity > 0)
+                    .map(([recipeId, quantity]) => {
+                      const recipe = prev.recipes.find((entry) => entry.id === recipeId);
+                      return { category: getFoodCategory(recipe), recipeId, quantity };
+                    })
                 );
-                addPopup(row, col, `+${quantity} ${recipe.name} Stocked!`, 'emerald');
-              });
-              if (collected.batches.length > 0) {
+                setStaffCarrySlots(waiter.id, waiterCarrySlots);
+                const purchasedItem = purchaseResult.purchase.items[0];
+                const recipe = prev.recipes.find((item) => item.id === purchasedItem.recipeId);
                 nextStats = {
                   ...nextStats,
-                  dishesStocked: (nextStats.dishesStocked || 0) + collected.batches.length,
+                  dishesServed: (nextStats.dishesServed || 0) + purchaseResult.purchase.unitsBought,
+                  unitsSold: (nextStats.unitsSold || 0) + purchaseResult.purchase.unitsBought,
                 };
+                addStaffTips(waiter.id, (waiter.tipBonus || 6) + (waiter.level - 1) * 2, 'Serving');
+                addPopup(
+                  tableTile.row,
+                  tableTile.col,
+                  `Delivered ${purchaseResult.purchase.unitsBought} ${recipe?.name || 'treat'}!`,
+                  'amber'
+                );
+              }
+            }
+          } else {
+            const loadableCounter = findNearestCounterSouthTile(
+              nextGrid,
+              waiterLiveTile.row,
+              waiterLiveTile.col,
+              (counter) =>
+                (counter.counterState?.foodSlots || []).some(canTakeFromSlot)
+            );
+            if (loadableCounter) {
+              const step = findNextBfsStep(
+                nextGrid,
+                waiterLiveTile.row,
+                waiterLiveTile.col,
+                loadableCounter.row,
+                loadableCounter.col
+              );
+              waiterLiveTile = { row: step.row, col: step.col };
+              const atCounter =
+                step.arrived ||
+                (waiterLiveTile.row === loadableCounter.row && waiterLiveTile.col === loadableCounter.col);
+              if (atCounter) {
+                const foodSlots = [...(nextGrid[loadableCounter.counterRow][loadableCounter.counterCol].counterState?.foodSlots || [])];
+                const remainingSlots = [];
+                for (const slot of foodSlots) {
+                  if (!canTakeFromSlot(slot)) {
+                    if (slot.quantity > 0) remainingSlots.push(slot);
+                    continue;
+                  }
+                  // One recipe per tray slot: never mix types (or categories) in a slot.
+                  let carried = waiterCarrySlots.find(
+                    (item) => item.category === slot.category && item.recipeId === slot.recipeId
+                  );
+                  if (!carried) {
+                    carried = { category: slot.category, recipeId: slot.recipeId, quantity: 0 };
+                    waiterCarrySlots.push(carried);
+                  }
+                  const taken = Math.min(slot.quantity, perSlotLimit - carried.quantity);
+                  carried.quantity += taken;
+                  if (slot.quantity - taken > 0) {
+                    remainingSlots.push({ ...slot, quantity: slot.quantity - taken });
+                  }
+                }
+                waiterCarrySlots = sortFoodSlots(waiterCarrySlots);
+                nextGrid = setCounterFoodSlots(
+                  nextGrid,
+                  loadableCounter.counterRow,
+                  loadableCounter.counterCol,
+                  remainingSlots
+                );
+                setStaffCarrySlots(waiter.id, waiterCarrySlots);
+                moveStaffMember(waiter.id, waiterLiveTile, 'Collecting Food');
+              } else {
+                moveStaffMember(waiter.id, waiterLiveTile, 'Walking to Counter');
+              }
+            } else if (walkCadence) {
+              const patrolTarget = pickPatrolWaypoint(nextGrid, 1, tickNow, 11);
+              if (patrolTarget) {
+                const step = findNextBfsStep(
+                  nextGrid,
+                  waiterLiveTile.row,
+                  waiterLiveTile.col,
+                  patrolTarget.row,
+                  patrolTarget.col
+                );
+                waiterLiveTile = { row: step.row, col: step.col };
+                moveStaffMember(waiter.id, waiterLiveTile, 'Working');
               }
             }
           }
-        }
-
-        // 5c) Serve Seated Guests (Waiter walks to seated customer when assigned)
-        const seatedGuests = nextCustomers.filter((customer) => customer.state === 'seated');
-        if (activeWaiters.length > 0 && seatedGuests.length > 0) {
-          const waiter = activeWaiters[0];
-          const anyReadyApp = getNearestApplianceCell(
-            nextGrid,
-            waiterLiveTile.row,
-            waiterLiveTile.col,
-            (cell) =>
-              cell.applianceState.slots.some(
-                (slot) => slot.recipeId && slot.completesAt && tickNow >= slot.completesAt
-              )
-          );
-          if (!anyReadyApp) {
-            const nearestGuest = [...seatedGuests].sort(
-              (a, b) =>
-                manhattanDist(waiterLiveTile.row, waiterLiveTile.col, a.seatRow, a.seatCol) -
-                manhattanDist(waiterLiveTile.row, waiterLiveTile.col, b.seatRow, b.seatCol)
-            )[0];
-            if (nearestGuest) {
-              const step = findNextBfsStep(
-                nextGrid,
-                waiterLiveTile.row,
-                waiterLiveTile.col,
-                nearestGuest.seatRow,
-                nearestGuest.seatCol,
-                { stopAdjacent: true }
-              );
-              waiterLiveTile = { row: step.row, col: step.col };
-              moveStaffMember(waiter.id, waiterLiveTile, step.arrived ? 'Serving' : 'Walking');
-            }
-          }
-        } else if (activeWaiters.length > 0 && walkCadence) {
-          const waiter = activeWaiters[0];
-          const readyApp = getNearestApplianceCell(
-            nextGrid,
-            waiterLiveTile.row,
-            waiterLiveTile.col,
-            (cell) =>
-              cell.applianceState.slots.some(
-                (slot) => slot.recipeId && slot.completesAt && tickNow >= slot.completesAt
-              )
-          );
-          if (!readyApp) {
-            const idleTarget = counterSpot || pickPatrolWaypoint(nextGrid, 1, tickNow, 11);
-            if (idleTarget) {
-              const step = findNextBfsStep(
-                nextGrid,
-                waiterLiveTile.row,
-                waiterLiveTile.col,
-                idleTarget.row,
-                idleTarget.col,
-                { stopAdjacent: !isWalkableCafeTile(nextGrid, idleTarget.row, idleTarget.col) }
-              );
-              waiterLiveTile = { row: step.row, col: step.col };
-              moveStaffMember(waiter.id, waiterLiveTile, 'Working');
-            }
-          }
-        }
-
-        for (const guest of seatedGuests) {
-          const waiterAdjacent =
-            activeWaiters.length === 0 ||
-            manhattanDist(waiterLiveTile.row, waiterLiveTile.col, guest.seatRow, guest.seatCol) <= 1 ||
-            tickNow - (guest.seatedAt || tickNow) >= 6000;
-          if (!waiterAdjacent) continue;
-
-          const purchaseResult = processCustomerPurchaseInState(
-            {
-              ...prev,
-              grid: nextGrid,
-              cafeStock: nextCafeStock,
-              customers: nextCustomers,
-            },
-            guest.id,
-            tickNow
-          );
-          nextCafeStock = purchaseResult.state.cafeStock || nextCafeStock;
-          nextCustomers = purchaseResult.state.customers;
-          if (purchaseResult.purchase) {
-            const purchasedItem = purchaseResult.purchase.items[0];
-            const recipe = prev.recipes.find((item) => item.id === purchasedItem.recipeId);
-            nextStats = {
-              ...nextStats,
-              dishesServed: (nextStats.dishesServed || 0) + purchaseResult.purchase.unitsBought,
-              unitsSold: (nextStats.unitsSold || 0) + purchaseResult.purchase.unitsBought,
-            };
-            if (activeWaiters.length > 0) {
-              const waiter = activeWaiters[0];
-              addStaffTips(
-                waiter.id,
-                (waiter.tipBonus || 6) + (waiter.level - 1) * 2,
-                'Serving'
-              );
-              addPopup(
-                guest.seatRow,
-                guest.seatCol,
-                `Delivered ${purchaseResult.purchase.unitsBought} ${recipe?.name || 'treat'}!`,
-                'amber'
-              );
-            }
-          }
+          setStaffCarrySlots(waiter.id, waiterCarrySlots);
         }
 
         // 5d) Cashier Walk-to-Counter & Auto-Checkout
@@ -1947,21 +2248,40 @@ export function GameProvider({ children, initialState, isAdmin = false }) {
         if (counterCount > 0 && activeCashiers.length > 0) {
           const cashier = activeCashiers[0];
           const currCashierTile = cashier.tile || { row: 2, col: 4 };
-          const counterCell = findNearestCounterCell(nextGrid, currCashierTile.row, currCashierTile.col);
-          let cashierAtCounter = true;
+          const guestCounterTiles = new Set(
+            nextCustomers
+              .filter((c) => c.state === 'paying' || c.state === 'queuing_counter')
+              .map((c) => (c.state === 'paying' ? `${c.row},${c.col}` : `${c.targetRow},${c.targetCol}`))
+          );
+          // Cashier works from the south side of a counter, preferring one no guest is using.
+          const counterCell =
+            findNearestCounterSouthTile(
+              nextGrid,
+              currCashierTile.row,
+              currCashierTile.col,
+              (_counter, r, c) => {
+                const south = getAdjacentTile(r, c, 'S');
+                return south ? !guestCounterTiles.has(`${south.row},${south.col}`) : false;
+              }
+            ) ||
+            findNearestCounterSouthTile(
+              nextGrid,
+              currCashierTile.row,
+              currCashierTile.col
+            );
+          let cashierAtCounter = false;
           if (counterCell) {
             const step = findNextBfsStep(
               nextGrid,
               currCashierTile.row,
               currCashierTile.col,
               counterCell.row,
-              counterCell.col,
-              { stopAdjacent: true }
+              counterCell.col
             );
             const cashierLiveTile = { row: step.row, col: step.col };
             cashierAtCounter =
               step.arrived ||
-              manhattanDist(cashierLiveTile.row, cashierLiveTile.col, counterCell.row, counterCell.col) <= 1;
+              (cashierLiveTile.row === counterCell.row && cashierLiveTile.col === counterCell.col);
             moveStaffMember(
               cashier.id,
               cashierLiveTile,
@@ -1990,67 +2310,17 @@ export function GameProvider({ children, initialState, isAdmin = false }) {
               : nextCustomers.filter((c) => c.id !== payingGuest.id);
             addStaffTips(cashier.id, 6 + cashier.level * 2, 'Checking Out');
             addPopup(
-              counterSpot.row,
-              counterSpot.col,
+              counterCell.counterRow,
+              counterCell.counterCol,
               purchase.isCombo
                 ? `+${earnedGold}G (+20% Combo Tip!)`
                 : `+${earnedGold}G · ${purchase.units} treats`,
               'emerald'
             );
             if (whimTrack.trioBonusRep > 0) {
-              addPopup(counterSpot.row, counterSpot.col, "Chef's Whim Trio! +25 Rep", 'violet');
+              addPopup(counterCell.counterRow, counterCell.counterCol, "Chef's Whim Trio! +25 Rep", 'violet');
             }
           }
-        }
-
-        // 5e) Chef Walk-to-Appliances in Kitchen
-        if (activeChefs.length > 0) {
-          activeChefs.forEach((chef, chefIdx) => {
-            const currTile = chef.tile || { row: 1, col: 5 };
-            const activeCookApp = getNearestApplianceCell(
-              nextGrid,
-              currTile.row,
-              currTile.col,
-              (cell) =>
-                cell.applianceState.slots.some(
-                  (slot) => slot.recipeId && slot.completesAt && tickNow < slot.completesAt
-                )
-            );
-            const fallbackApp =
-              activeCookApp || getNearestApplianceCell(nextGrid, currTile.row, currTile.col, null);
-
-            if (fallbackApp) {
-              const step = findNextBfsStep(
-                nextGrid,
-                currTile.row,
-                currTile.col,
-                fallbackApp.row,
-                fallbackApp.col,
-                { stopAdjacent: true }
-              );
-              const nextChefTile = { row: step.row, col: step.col };
-              const atApp =
-                step.arrived ||
-                manhattanDist(nextChefTile.row, nextChefTile.col, fallbackApp.row, fallbackApp.col) <= 1;
-              moveStaffMember(
-                chef.id,
-                nextChefTile,
-                activeCookApp ? (atApp ? 'Cooking' : 'Heading to Stove') : atApp ? 'Prepping' : 'Working'
-              );
-            } else if (walkCadence) {
-              const patrolTarget = pickPatrolWaypoint(nextGrid, chefIdx, tickNow, 17);
-              if (patrolTarget) {
-                const step = findNextBfsStep(
-                  nextGrid,
-                  currTile.row,
-                  currTile.col,
-                  patrolTarget.row,
-                  patrolTarget.col
-                );
-                moveStaffMember(chef.id, { row: step.row, col: step.col }, 'Prepping');
-              }
-            }
-          });
         }
 
         return {
@@ -2081,6 +2351,7 @@ export function GameProvider({ children, initialState, isAdmin = false }) {
     const activeCashiers = getActiveStaffForRole(state.staffRoster || [], state.staffSlots || {}, 'Cashier');
     const activeMaids = getActiveStaffForRole(state.staffRoster || [], state.staffSlots || {}, 'Maid');
     const activeWaiters = getActiveStaffForRole(state.staffRoster || [], state.staffSlots || {}, 'Waiter');
+    const activeChefs = getActiveStaffForRole(state.staffRoster || [], state.staffSlots || {}, 'Chef');
     const cashier = activeCashiers[0] || null;
     const maid = activeMaids[0] || null;
 
@@ -2103,6 +2374,7 @@ export function GameProvider({ children, initialState, isAdmin = false }) {
       hasActiveMaid: activeMaids.length > 0,
       hasActiveCashier: activeCashiers.length > 0,
       hasActiveWaiter: activeWaiters.length > 0,
+      hasActiveChef: activeChefs.length > 0,
       maidRepPerSparkle: maid ? (maid.cleanRep || 2) + (maid.level - 1) : 0,
       satchelCount: countSatchelItems(state.inventory),
     };
@@ -2141,6 +2413,7 @@ export function GameProvider({ children, initialState, isAdmin = false }) {
                     applianceState: APPLIANCE_TYPES.includes(objectType)
                       ? createApplianceState(1)
                       : null,
+                    counterState: objectType === 'counter' ? { foodSlots: [] } : null,
                   }
                 : cell
             )
@@ -2184,6 +2457,7 @@ export function GameProvider({ children, initialState, isAdmin = false }) {
           theme_id: cell.theme_id || null,
           variant_id: cell.variant_id || null,
           applianceState: cell.applianceState ? structuredClone(cell.applianceState) : null,
+          counterState: cell.counterState ? structuredClone(cell.counterState) : null,
         };
 
         const nextGrid = prev.grid.map((r, rIdx) =>
@@ -2197,6 +2471,7 @@ export function GameProvider({ children, initialState, isAdmin = false }) {
                       theme_id: null,
                       variant_id: null,
                       applianceState: null,
+                      counterState: null,
                     }
                   : c
               )
@@ -2270,6 +2545,9 @@ export function GameProvider({ children, initialState, isAdmin = false }) {
                       applianceState: entry.applianceState
                         ? structuredClone(entry.applianceState)
                         : null,
+                      counterState: entry.counterState
+                        ? structuredClone(entry.counterState)
+                        : null,
                     }
                   : c
               )
@@ -2305,7 +2583,15 @@ export function GameProvider({ children, initialState, isAdmin = false }) {
       const nextGrid = prev.grid.map((row, rowIndex) =>
         row.map((cell, colIndex) => {
           if (rowIndex === fromRow && colIndex === fromCol) {
-            return { ...cell, objectType: null, facing: 'S', theme_id: null, variant_id: null, applianceState: null };
+            return {
+              ...cell,
+              objectType: null,
+              facing: 'S',
+              theme_id: null,
+              variant_id: null,
+              applianceState: null,
+              counterState: null,
+            };
           }
           if (rowIndex === toRow && colIndex === toCol) {
             return {
@@ -2315,6 +2601,7 @@ export function GameProvider({ children, initialState, isAdmin = false }) {
               theme_id: source.theme_id || null,
               variant_id: source.variant_id || null,
               applianceState: source.applianceState ? structuredClone(source.applianceState) : null,
+              counterState: source.counterState ? structuredClone(source.counterState) : null,
             };
           }
           return cell;

@@ -573,6 +573,18 @@ export default function CafeViewport() {
   const effectiveScale = Math.max(0.45, Math.min(1.5, fitScale * userZoom));
   const floorCutaway = state.customizeOpen && autoCutaway && state.selectedTool?.tab === 'floors';
   const counterCount = (state.grid || []).flat().filter((cell) => cell.objectType === 'counter').length;
+  const counterStock = useMemo(() => {
+    const stock = {};
+    for (const row of state.grid || []) {
+      for (const cell of row || []) {
+        if (cell.objectType !== 'counter') continue;
+        for (const slot of cell.counterState?.foodSlots || []) {
+          stock[slot.recipeId] = (stock[slot.recipeId] || 0) + slot.quantity;
+        }
+      }
+    }
+    return stock;
+  }, [state.grid]);
   const storageUsed = storageInfo?.usage?.totalUsed || 0;
   const storageCapacity = storageInfo?.capacities?.total || 0;
   const selectedTab = state.selectedTool?.tab;
@@ -1268,10 +1280,30 @@ export default function CafeViewport() {
                   </div>
                 )}
 
+                {/* Counter food slots (one recipe per slot, grouped Coffee → Dish → Pantry) */}
+                {!state.customizeOpen && cell.objectType === 'counter' && (cell.counterState?.foodSlots || []).length > 0 && (
+                  <div className="pointer-events-none absolute -top-3 left-1/2 flex -translate-x-1/2 gap-0.5 whitespace-nowrap rounded-full bg-cream/90 px-1.5 py-0.5 shadow-sm">
+                    {(cell.counterState.foodSlots || []).slice(0, 4).map((slot) => (
+                      <span
+                        key={`${slot.category}-${slot.recipeId}`}
+                        className="flex items-center text-[9px] font-extrabold tabular-nums text-espresso"
+                      >
+                        <GameArtIcon type="recipe" id={slot.recipeId} className="h-3.5 w-3.5" />
+                        {slot.quantity}
+                      </span>
+                    ))}
+                    {(cell.counterState.foodSlots || []).length > 4 && (
+                      <span className="text-[9px] font-extrabold text-espresso">
+                        +{cell.counterState.foodSlots.length - 4}
+                      </span>
+                    )}
+                  </div>
+                )}
+
                 {/* Appliance Live Status Pill */}
                 {isAppliance && readyCount > 0 && (
                   <div className="pointer-events-none absolute -top-3 left-1/2 -translate-x-1/2 animate-bounce whitespace-nowrap rounded-full bg-honey px-2.5 py-0.5 text-[10px] font-extrabold text-espresso shadow-sm">
-                    {bonuses.hasActiveWaiter ? `Auto-stock (${readyCount})` : `Collect Batch (${readyCount})!`}
+                    {bonuses.hasActiveChef ? `Chef pickup (${readyCount})` : `Collect Batch (${readyCount})!`}
                   </div>
                 )}
                 {isAppliance && readyCount === 0 && soonestMs !== null && (
@@ -1407,7 +1439,7 @@ export default function CafeViewport() {
           return (
             <div
               key={member.id}
-              className={`absolute transition-all duration-700 ${floorCutaway ? 'pointer-events-none opacity-20' : 'opacity-100'}`}
+              className={`absolute transition-[left,top] duration-[1400ms] ease-linear ${floorCutaway ? 'pointer-events-none opacity-20' : 'opacity-100'}`}
               style={{
                 left: `${pos.x}px`,
                 top: `${pos.y + TILE_H / 2}px`,
@@ -1436,6 +1468,19 @@ export default function CafeViewport() {
               >
                 <StaffSprite role={member.role} fur={member.fur} />
               </button>
+              {(member.carrySlots || []).length > 0 && (
+                <div className="pointer-events-none absolute -top-5 left-1/2 flex -translate-x-1/2 gap-0.5 whitespace-nowrap rounded-full bg-honey-soft px-1.5 py-0.5 shadow-sm">
+                  {member.carrySlots.map((slot) => (
+                    <span
+                      key={`${slot.category}-${slot.recipeId}`}
+                      className="flex items-center text-[9px] font-extrabold tabular-nums text-espresso"
+                    >
+                      <GameArtIcon type="recipe" id={slot.recipeId} className="h-3.5 w-3.5" />
+                      {slot.quantity}
+                    </span>
+                  ))}
+                </div>
+              )}
               <div className="cozy-float pointer-events-none -mt-1 whitespace-nowrap rounded-full px-2 py-0.5 text-center text-[9px] font-extrabold text-espresso">
                 {member.role} · {member.status}
               </div>
@@ -1483,14 +1528,20 @@ export default function CafeViewport() {
               state.recipes
                 .filter((recipe) => recipe.unlocked)
                 .map((recipe) => {
-                  const quantity = state.cafeStock?.[recipe.id] || 0;
+                  const quantity = counterStock[recipe.id] || state.cafeStock?.[recipe.id] || 0;
+                  const category =
+                    recipe.appliance === 'coffee_machine' || recipe.fantasyType === 'cauldron_brews'
+                      ? 'Coffee'
+                      : recipe.fantasyType === 'hearthcraft'
+                        ? 'Dish'
+                        : 'Pantry';
                   return (
                     <div
                       key={recipe.id}
                       className="flex items-center justify-between gap-2 rounded-full bg-cream px-2.5 py-1"
                     >
                       <span className="min-w-0 truncate text-[11px] font-bold text-espresso">
-                        <GameArtIcon type="recipe" id={recipe.id} className="inline h-4 w-4" /> {recipe.name}
+                        <GameArtIcon type="recipe" id={recipe.id} className="inline h-4 w-4" /> {category} · {recipe.name}
                       </span>
                       {quantity > 0 ? (
                         <span

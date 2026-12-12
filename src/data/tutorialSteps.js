@@ -183,7 +183,7 @@ export const TUTORIAL_STEPS = [
     chapterTitle: 'Café Management',
     speaker: 'Chef Pip',
     title: 'Display Counter, Appliances & Staff',
-    body: 'Your Display Counter tracks menu stock — guests require a placed Counter to check out! Click any café appliance (Oven, Stove, Brewer) to queue batches and upgrade its slots (2 + level − 1), and hire Staff or equip Pets for passive boosts.',
+    body: 'Hire a chef to carry finished appliance batches to the south side of a counter. Waiters pick up separate Coffee, Dish, and Pantry recipe slots there, then serve seated guests; higher waiter levels add carrying slots. Guests can queue at any counter, and cashiers work from its south side. Click an appliance to queue batches and upgrade its slots (2 + level − 1).',
     type: 'read',
     target: 'cafe-display-counter',
     requiredMode: 'Cafe',

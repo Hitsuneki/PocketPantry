@@ -9,6 +9,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { useGame } from '../../context/useGame';
+import { getWaiterCarryLimits } from '../../utils/staffCarry';
 import { StaffPortrait } from '../assets/IsometricSprites';
 import GameIcon from '../assets/GameIcon';
 import CozyModal from '../ui/CozyModal';
@@ -337,6 +338,13 @@ export default function StaffModal({ onClose }) {
                 label="Workload"
                 value={`Capacity ${selectedMember.capacity} · ${selectedMember.tasksCompleted} tasks done`}
               />
+              {selectedMember.role === 'Waiter' && (
+                <SpecRow
+                  label="Tray"
+                  value={`${getWaiterCarryLimits(selectedMember).slots} slots × ${getWaiterCarryLimits(selectedMember).perSlot} each (Coffee / Dish / Pantry)`}
+                  accent="text-amber-ink"
+                />
+              )}
               {selectedMember.role === 'Chef' && (
                 <SpecRow
                   label="Cook Speed Bonus"

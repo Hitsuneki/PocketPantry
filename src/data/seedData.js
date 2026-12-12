@@ -219,7 +219,7 @@ export const INITIAL_STAFF_ROSTER = [
     cleanGold: 12,
     cleanRep: 2,
     tile: { row: 4, col: 5 },
-    description: 'Patrols the café and sweeps crumbs for instant Gold & Reputation.',
+    description: 'Walks the café and sweeps each crumb while standing over it.',
   },
   {
     id: 'staff_daisy',
@@ -310,7 +310,7 @@ export const INITIAL_STAFF_ROSTER = [
     tipsCap: 100,
     tipBonus: 6,
     tile: { row: 3, col: 4 },
-    description: 'Auto-serves finished pastries & lattes straight to seated guests.',
+    description: 'Carries distinct counter foods to seated guests; carrying slots grow with level.',
   },
   {
     id: 'staff_maple',
@@ -332,7 +332,7 @@ export const INITIAL_STAFF_ROSTER = [
     tipsCap: 140,
     tipBonus: 10,
     tile: { row: 3, col: 6 },
-    description: 'Carries generous trays across the dining floor for hefty Gold tips.',
+    description: 'Carries more distinct counter foods across the dining floor for hefty Gold tips.',
   },
   {
     id: 'staff_sage',
@@ -354,7 +354,7 @@ export const INITIAL_STAFF_ROSTER = [
     tipsCap: 150,
     cookBonusPct: 2,
     tile: { row: 1, col: 5 },
-    description: 'Reduces cook time across every oven, brewer, and warmer.',
+    description: 'Reduces cook time and delivers finished appliance batches to the counter.',
   },
 ];
 
@@ -896,10 +896,10 @@ export function createStarterGrid() {
   place(0, 3, 'microwave', 'S', 1);
   place(0, 4, 'coffee_machine', 'E', 1);
 
-  // Service counters & dry pantry crate
-  place(2, 0, 'counter', 'E');
-  place(2, 1, 'counter', 'E');
-  place(2, 2, 'counter', 'E');
+  // Service counters (stacked so each one's SOUTH tile, col + 1, stays open) & dry pantry crate
+  place(2, 0, 'counter', 'S');
+  place(3, 0, 'counter', 'S');
+  place(4, 0, 'counter', 'S');
   place(2, 4, 'pantry_crate', 'W');
 
   // Cozy dining tables & chairs (5 active seats)
