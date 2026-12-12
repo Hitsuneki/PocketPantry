@@ -967,6 +967,14 @@ function applyProgression(player, addedGold, addedXp, addedRep) {
   };
 }
 
+export function clearLegacyGameState() {
+  try {
+    window.localStorage.removeItem(STORAGE_KEY);
+  } catch {
+    // Ignore storage removal errors
+  }
+}
+
 export function getLegacyGameState() {
   if (typeof window === 'undefined') return null;
   try {
@@ -1513,7 +1521,7 @@ export function GameProvider({ children, initialState, isAdmin = false }) {
 
         // 2) Occasional Ambient Stain Spawn (up to 4, 1-time RNG variant 0..3)
         const spatial = getCafeSpatialBonuses(prev);
-        if (nextSparkles.length < 4 && Math.random() < 0.14 * spatial.stainChanceFactor) {
+        if (nextSparkles.length < 4 && Math.random() < 0.11 * spatial.stainChanceFactor) {
           const openTiles = [];
           for (let r = 2; r < GRID_SIZE - 1; r++) {
             for (let c = 2; c < GRID_SIZE - 1; c++) {
@@ -1599,7 +1607,7 @@ export function GameProvider({ children, initialState, isAdmin = false }) {
             const eatDuration = Math.round(4200 * spatial.speedMultiplier);
             if (tickNow - (cust.eatingAt || tickNow) >= eatDuration) {
               // Scaled chance (reduced 30% by Welcome Mat) to leave RNG floor stain near seat
-              if (nextSparkles.length < 5 && Math.random() < 0.45 * spatial.stainChanceFactor) {
+              if (nextSparkles.length < 5 && Math.random() < 0.38 * spatial.stainChanceFactor) {
                 const crumbRow = Math.min(GRID_SIZE - 1, cust.seatRow + 1);
                 const crumbCol = cust.seatCol;
                 if (
@@ -1732,7 +1740,7 @@ export function GameProvider({ children, initialState, isAdmin = false }) {
                 { allowOccupiedTarget: false, stopAdjacent: !stainWalkable }
               );
               const nextMaidTile = { row: step.row, col: step.col };
-              const maidCooldown = Math.max(2400, 5200 - maid.level * 600);
+              const maidCooldown = Math.max(1200, 4200 - maid.level * 650);
               const reachedStain =
                 step.arrived ||
                 (nextMaidTile.row === targetStain.row && nextMaidTile.col === targetStain.col) ||
@@ -4160,6 +4168,7 @@ export function GameProvider({ children, initialState, isAdmin = false }) {
       const userId = options.userId || 1;
       const seedIdOption = options.seedId || null;
       const fertTypeOption = options.fertilizerType || null;
+      const tutorialFastGrow = Boolean(options.tutorialFastGrow);
 
       setState((prev) => {
         const syncedTiles = syncLocalGardenOvergrowth(prev.gardenTiles || {}, nowTs);
@@ -4260,10 +4269,13 @@ export function GameProvider({ children, initialState, isAdmin = false }) {
               Boolean(activeTotem) &&
               Math.abs(r - GARDEN_TOTEM_ROW) <= 1 &&
               Math.abs(c - GARDEN_TOTEM_COL) <= 1;
-            const growSec = Math.max(
-              10,
-              Math.round((seedMeta.growSeconds || 30) * (inTotem ? 0.85 : 1))
-            );
+            const isTutorialFastPlot = tutorialFastGrow && r === 10 && c === 9;
+            const growSec = isTutorialFastPlot && inTotem
+              ? 2
+              : Math.max(
+                  10,
+                  Math.round((seedMeta.growSeconds || 30) * (inTotem ? 0.85 : 1))
+                );
             nextTiles[key] = {
               ...existing,
               soilState: 'planted',
@@ -4282,11 +4294,12 @@ export function GameProvider({ children, initialState, isAdmin = false }) {
             !existing.isWatered &&
             existing.harvestAt
           ) {
+            const isTutorialFastPlot = tutorialFastGrow && r === 10 && c === 9;
             const rem = Math.max(0, existing.harvestAt - nowTs);
             nextTiles[key] = {
               ...existing,
               isWatered: true,
-              harvestAt: nowTs + Math.floor(rem * 0.75),
+              harvestAt: isTutorialFastPlot ? nowTs + 2000 : nowTs + Math.floor(rem * 0.75),
             };
             affected++;
             syncCoords.push({ row: r, col: c });
@@ -4707,6 +4720,80 @@ export function GameProvider({ children, initialState, isAdmin = false }) {
 
   const spatialBonuses = useMemo(() => getCafeSpatialBonuses(state), [state]);
 
+  const applyTutorialBonus = useCallback((serverGold, bonusGold = 150) => {
+    setState((prev) => {
+      const nextGold =
+        typeof serverGold === 'number' && Number.isFinite(serverGold)
+          ? Math.max(serverGold, (prev.player?.gold || 0) + bonusGold)
+          : (prev.player?.gold || 0) + bonusGold;
+      return {
+        ...prev,
+        player: {
+          ...prev.player,
+          gold: nextGold,
+        },
+      };
+    });
+  }, []);
+
+  const prepareTutorialGardenPlot = useCallback(() => {
+    setState((prev) => {
+      const key = '10,9';
+      const existing = prev.gardenTiles?.[key];
+      const needsTill = !existing || ['grassland', 'pebbly_soil', 'raw_soil'].includes(existing.soilState);
+      const seeds = prev.inventory?.seeds || [];
+      const honeySeed = seeds.find((s) => s.id === 'seed_honeyberry');
+      const needsSeed = !honeySeed || (honeySeed.qty || 0) < 1;
+
+      if (!needsTill && !needsSeed) return prev;
+
+      const nextTiles = needsTill
+        ? {
+            ...(prev.gardenTiles || {}),
+            [key]: {
+              row: 10,
+              col: 9,
+              soilState: 'tilled_soil',
+              grassVariant: existing?.grassVariant ?? 0,
+              seedId: null,
+              isWatered: false,
+              fertilizerType: null,
+              plantedAt: null,
+              harvestAt: null,
+              untendedSince: Date.now(),
+            },
+          }
+        : prev.gardenTiles;
+
+      const nextSeeds = needsSeed
+        ? honeySeed
+          ? seeds.map((s) => (s.id === 'seed_honeyberry' ? { ...s, qty: Math.max(2, s.qty || 0) } : s))
+          : [
+              ...seeds,
+              {
+                id: 'seed_honeyberry',
+                name: 'Honeyberry Sprout',
+                icon: '🌱',
+                qty: 2,
+                note: 'A sweet, hardy berry for the garden.',
+                ingredientId: 'honeyberry',
+                growSeconds: 30,
+              },
+            ]
+        : seeds;
+
+      return {
+        ...prev,
+        gardenTiles: nextTiles,
+        gardenSelectedSeedId: prev.gardenSelectedSeedId || 'seed_honeyberry',
+        inventory: {
+          ...prev.inventory,
+          seeds: nextSeeds,
+        },
+      };
+    });
+  }, []);
+
   const value = {
     state,
     now,
@@ -4789,6 +4876,8 @@ export function GameProvider({ children, initialState, isAdmin = false }) {
     ...(isAdmin ? { setDevGold } : {}),
     resetDemoState,
     getTaskProgress,
+    applyTutorialBonus,
+    prepareTutorialGardenPlot,
   };
 
   return <GameContext.Provider value={value}>{children}</GameContext.Provider>;

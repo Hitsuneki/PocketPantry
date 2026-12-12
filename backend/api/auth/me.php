@@ -13,6 +13,7 @@ try {
     $user = $stmt->fetch();
     if (!$user) jsonError('Authentication required.', 401);
     $role = getUserRole($pdo, $uid);
+    $tutorial = getUserTutorialState($pdo, $uid);
     $_SESSION['role'] = $role;
     jsonSuccess([
         'authenticated' => true,
@@ -22,6 +23,9 @@ try {
             'cafeName' => $user['cafe_name'],
             'role' => $role,
             'isAdmin' => $role === 'admin',
+            'tutorial_completed' => $tutorial['tutorial_completed'],
+            'tutorial_skipped' => $tutorial['tutorial_skipped'],
+            'tutorial_step' => $tutorial['tutorial_step'],
         ],
     ]);
 } catch (Throwable $error) {

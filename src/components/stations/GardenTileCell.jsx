@@ -30,6 +30,7 @@ const GardenTileCell = memo(function GardenTileCell({
   onPointerEnter,
   showLeftBevel,
   showRightBevel,
+  tutorialTarget,
 }) {
   const soilState = tile?.soilState || 'grassland';
   const grassVariant =
@@ -62,6 +63,7 @@ const GardenTileCell = memo(function GardenTileCell({
 
   return (
     <div
+      data-tutorial={tutorialTarget}
       onPointerDown={(e) => onPointerDown(e, row, col)}
       onPointerEnter={() => onPointerEnter(row, col)}
       className="absolute cursor-pointer select-none"

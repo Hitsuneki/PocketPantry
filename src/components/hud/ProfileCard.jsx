@@ -40,6 +40,7 @@ export default function ProfileCard() {
     <>
       <button
         type="button"
+        data-tutorial="hud-profile"
         onClick={() => setProfileOpen(true)}
         aria-label="Open Baker Passport & Stats"
         title="View Baker Passport & Stats"

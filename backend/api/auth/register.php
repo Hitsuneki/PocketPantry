@@ -25,7 +25,9 @@ try {
         $pdo->rollBack();
         jsonError('Username or email is already registered.', 409);
     }
-    $insert = $pdo->prepare('INSERT INTO users (username, email, password_hash) VALUES (:username, :email, :password_hash)');
+    $insert = $pdo->prepare(
+        "INSERT INTO users (username, email, password_hash, tutorial_completed, tutorial_skipped, tutorial_step, tutorial_bonus_claimed) VALUES (:username, :email, :password_hash, 0, 0, 'welcome_macro', 0)"
+    );
     $insert->execute([
         'username' => $username,
         'email' => $email,
@@ -81,17 +83,26 @@ try {
         ['butter_pat', 'refrigerator', 1, 5],
         ['oat_milk', 'refrigerator', 1, 5],
         ['mooncap', 'refrigerator', 1, 4],
-        ['golden_wheat', 'pantry', 0, 6],
-        ['roasted_beans', 'pantry', 0, 5],
-        ['cinnamon_sugar', 'pantry', 0, 5],
-        ['whisper_oats', 'pantry', 0, 4],
-        ['moondust_salt', 'pantry', 0, 4],
-        ['starlight_mint', 'pantry', 0, 4],
-        ['ember_thyme', 'pantry', 0, 3],
-        ['dragon_pepper', 'pantry', 0, 2],
-        ['starflower', 'pantry', 0, 2],
+        ['golden_wheat', 'pantry_crate', 0, 6],
+        ['roasted_beans', 'pantry_crate', 0, 5],
+        ['cinnamon_sugar', 'pantry_crate', 0, 5],
+        ['whisper_oats', 'pantry_crate', 0, 4],
+        ['moondust_salt', 'pantry_crate', 0, 4],
+        ['starlight_mint', 'pantry_crate', 0, 4],
+        ['ember_thyme', 'pantry_crate', 0, 3],
+        ['dragon_pepper', 'pantry_crate', 0, 2],
+        ['starflower', 'pantry_crate', 0, 2],
     ] as $item) {
         $inventory->execute(['uid' => $uid, 'item' => $item[0], 'storage' => $item[1], 'cold' => $item[2], 'qty' => $item[3]]);
+    }
+
+    $seedInventory = $pdo->prepare("INSERT INTO inventory_items (user_id, item_id, category, storage_location, requires_cold, qty) VALUES (:uid, :item, 'seed', 'satchel', 0, :qty)");
+    foreach ([
+        ['seed_honeyberry', 5],
+        ['seed_wheat', 6],
+        ['seed_mint', 4],
+    ] as $seedItem) {
+        $seedInventory->execute(['uid' => $uid, 'item' => $seedItem[0], 'qty' => $seedItem[1]]);
     }
 
     foreach ([['satchel',500],['refrigerator',30],['woven_basket',20],['pantry_crate',25]] as $container) {
@@ -127,6 +138,9 @@ try {
             'cafeName' => $cafeName,
             'role' => 'user',
             'isAdmin' => false,
+            'tutorial_completed' => false,
+            'tutorial_skipped' => false,
+            'tutorial_step' => 'welcome_macro',
         ],
     ], 201);
 } catch (Throwable $error) {

@@ -23,6 +23,7 @@ export default function BakeView() {
         <div className="fixed right-4 top-1/2 z-30 -translate-y-1/2 lg:right-[376px]">
           <button
             type="button"
+            data-tutorial="edge-arrow-cook"
             onClick={() => setKitchenSubView('cook')}
             aria-label="Switch to Cook Stove Station"
             title="Switch to Cook Stove Station"

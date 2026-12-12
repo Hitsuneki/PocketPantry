@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Sparkles } from 'lucide-react';
-import { GameProvider, getLegacyGameState, mergeServerGardenData, migrateSavedState } from './context/GameContext';
+import { GameProvider, clearLegacyGameState, mergeServerGardenData, migrateSavedState } from './context/GameContext';
 import { useGame } from './context/useGame';
 import ProfileCard from './components/hud/ProfileCard';
 import TopRightBar from './components/hud/TopRightBar';
@@ -22,6 +22,9 @@ import { createInitialGameState } from './data/seedData';
 import DevCheatPanel from './components/dev/DevCheatPanel';
 import GameIcon from './components/assets/GameIcon';
 import CritterDialogueBox from './components/ui/CritterDialogueBox';
+import { TutorialProvider } from './context/TutorialContext';
+import { useTutorial } from './context/useTutorial';
+import TutorialOverlay from './components/tutorial/TutorialOverlay';
 
 const MODE_SHORTCUTS = {
   '1': 'Garden',
@@ -81,10 +84,34 @@ function MasterGameShell({ onLogout, isAdmin = false }) {
     toggleCustomize,
     setActiveMode,
   } = useGame();
+  const { notifyAction } = useTutorial();
   const [utilityModal, setUtilityModal] = useState(null); // 'market' | 'staff' | null
 
   const isCafeMode = state.activeMode === 'Cafe';
   const isCustomizing = isCafeMode && state.customizeOpen;
+
+  // Notify tutorial when the player switches modes, sub-views, or opens Customize
+  useEffect(() => {
+    notifyAction(`mode:${state.activeMode}`);
+  }, [state.activeMode, notifyAction]);
+
+  useEffect(() => {
+    if (state.activeMode === 'Bake' && state.kitchenSubView === 'cook') {
+      notifyAction('kitchen:cook');
+    }
+  }, [state.activeMode, state.kitchenSubView, notifyAction]);
+
+  useEffect(() => {
+    if (state.activeMode === 'Cauldron' && state.alchemySubView === 'runes') {
+      notifyAction('alchemy:runes');
+    }
+  }, [state.activeMode, state.alchemySubView, notifyAction]);
+
+  useEffect(() => {
+    if (isCustomizing) {
+      notifyAction('cafe:customize_opened');
+    }
+  }, [isCustomizing, notifyAction]);
 
   // Number-key mode switching (1-4) when not typing in an input or customizing
   useEffect(() => {
@@ -164,6 +191,7 @@ function MasterGameShell({ onLogout, isAdmin = false }) {
           <div className="pointer-events-auto absolute bottom-4 right-4">
             <button
               type="button"
+              data-tutorial="hud-customize"
               onClick={() => toggleCustomize()}
               className="cozy-pill cozy-pill-dark h-12 px-5 shadow-[0_10px_24px_-12px_rgb(62_49_38/0.6)]"
             >
@@ -218,6 +246,8 @@ function MasterGameShell({ onLogout, isAdmin = false }) {
             </div>
           </div>
         )}
+        {/* Onboarding Tutorial Spotlight & Dialogue Overlay */}
+        <TutorialOverlay />
       </div>
     </div>
   );
@@ -227,6 +257,7 @@ export default function App() {
   const [authState, setAuthState] = useState('checking');
   const [authUser, setAuthUser] = useState(null);
   const [initialGameState, setInitialGameState] = useState(null);
+  const [initialTutorial, setInitialTutorial] = useState(null);
 
   const checkSession = async () => {
     setAuthState('checking');
@@ -234,6 +265,15 @@ export default function App() {
       const meResponse = await api.get('/auth/me.php');
       setAuthUser(meResponse?.user || null);
       const response = await api.get('/state/load_game.php');
+      const tutorialMeta = response?.game?.tutorial || {
+        tutorial_completed:
+          response?.tutorial_completed ?? meResponse?.user?.tutorial_completed ?? true,
+        tutorial_skipped:
+          response?.tutorial_skipped ?? meResponse?.user?.tutorial_skipped ?? false,
+        tutorial_step:
+          response?.tutorial_step ?? meResponse?.user?.tutorial_step ?? 'welcome_macro',
+      };
+      setInitialTutorial(tutorialMeta);
       if (response.game?.stateSnapshot) {
         const migrated = migrateSavedState(response.game.stateSnapshot);
         const serverGarden = mergeServerGardenData(response.game.garden);
@@ -267,16 +307,28 @@ export default function App() {
           sparkles: serverStains,
         });
       } else if (response.game) {
-        const legacyState = getLegacyGameState();
-        const starter = legacyState || createInitialGameState();
-        const tiles = starter.grid.map((row) => row.map((cell) => ({ ...cell })));
-        for (const tile of response.game.tiles || []) {
+        // Brand-new or snapshot-less server account: ALWAYS boot from a clean starter state
+        // (never pull another account's localStorage state into a fresh café).
+        const starter = createInitialGameState();
+        const serverTiles = Array.isArray(response.game.tiles) ? response.game.tiles : [];
+        const tiles =
+          serverTiles.length > 0
+            ? Array.from({ length: starter.grid.length }, (_, r) =>
+                Array.from({ length: starter.grid[r].length }, (__, c) => ({
+                  floorSwatch: 'honey_oak',
+                  objectType: null,
+                  facing: 'S',
+                  applianceState: null,
+                }))
+              )
+            : starter.grid.map((row) => row.map((cell) => ({ ...cell })));
+        for (const tile of serverTiles) {
           const row = Number(tile.row_index);
           const col = Number(tile.col_index);
           if (tiles[row]?.[col]) {
             tiles[row][col] = {
               ...tiles[row][col],
-              floorSwatch: tile.floor_swatch || tiles[row][col].floorSwatch,
+              floorSwatch: tile.floor_swatch || 'honey_oak',
               objectType: tile.object_type || null,
               facing: tile.facing || 'S',
             };
@@ -289,10 +341,20 @@ export default function App() {
         }
         const inventory = structuredClone(starter.inventory);
         for (const entry of response.game.inventoryItems || []) {
+          if (entry.category === 'seed') {
+            const seed = inventory.seeds.find((candidate) => candidate.id === entry.item_id);
+            if (seed) seed.qty = Number(entry.quantity) || 0;
+            continue;
+          }
           const item = inventory.ingredients.find((candidate) => candidate.id === entry.item_id);
           if (item) {
             item.qty = Number(entry.quantity) || 0;
-            item.storage = entry.storage_type === 'refrigerator' ? 'fridge' : entry.storage_type || 'satchel';
+            item.storage =
+              entry.storage_type === 'refrigerator'
+                ? 'fridge'
+                : entry.storage_type === 'pantry_crate'
+                  ? 'pantry'
+                  : entry.storage_type || 'satchel';
             item.requiresCold = Boolean(entry.requires_cold);
             item.freshness = Number(entry.freshness ?? 100);
             item.expiresAt = entry.expires_at ? new Date(entry.expires_at).getTime() : null;
@@ -359,11 +421,11 @@ export default function App() {
           player: {
             ...starter.player,
             name: response.game.profile.display_name || starter.player.name,
-            level: legacyState?.player.level ?? (Number(response.game.profile.level) || 1),
-            xp: legacyState?.player.xp ?? (Number(response.game.profile.xp) || 0),
+            level: Number(response.game.profile.level) || 1,
+            xp: Number(response.game.profile.xp) || 0,
             xpToNext: Number(response.game.profile.xp_to_next) || 100,
-            gold: legacyState?.player.gold ?? (Number(response.game.profile.gold) || 0),
-            reputation: legacyState?.player.reputation ?? (Number(response.game.profile.reputation) || 0),
+            gold: Number(response.game.profile.gold) || 0,
+            reputation: Number(response.game.profile.reputation) || 0,
           },
         });
       } else {
@@ -396,14 +458,19 @@ export default function App() {
     return <AuthScreen onAuthenticated={checkSession} />;
   }
   return (
-    <GameProvider initialState={initialGameState} isAdmin={isAdmin}>
-      <MasterGameShell
-        isAdmin={isAdmin}
-        onLogout={() => {
-          setAuthUser(null);
-          setAuthState('unauthenticated');
-        }}
-      />
+    <GameProvider key={authUser?.id || 'guest'} initialState={initialGameState} isAdmin={isAdmin}>
+      <TutorialProvider initialTutorial={initialTutorial}>
+        <MasterGameShell
+          isAdmin={isAdmin}
+          onLogout={() => {
+            clearLegacyGameState();
+            setAuthUser(null);
+            setInitialTutorial(null);
+            setInitialGameState(null);
+            setAuthState('unauthenticated');
+          }}
+        />
+      </TutorialProvider>
     </GameProvider>
   );
 }

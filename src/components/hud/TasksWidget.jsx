@@ -73,6 +73,7 @@ export default function TasksWidget() {
       {/* Minimalist Borderless Floating Memo Tracker (Image 1 Left Edge) */}
       <button
         type="button"
+        data-tutorial="hud-memo"
         onClick={() => setIsOpen((v) => !v)}
         aria-expanded={isOpen}
         aria-label="Open Memo & Missions"

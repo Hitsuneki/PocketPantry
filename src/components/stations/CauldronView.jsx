@@ -20,6 +20,7 @@ export default function CauldronView() {
         <div className="fixed right-4 top-1/2 z-30 -translate-y-1/2 lg:right-[376px]">
           <button
             type="button"
+            data-tutorial="edge-arrow-runes"
             onClick={() => setAlchemySubView('runes')}
             aria-label="Switch to Rune Inscription Altar"
             title="Switch to Rune Inscription Altar"

@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Plus } from 'lucide-react';
 import { useGame } from '../../context/useGame';
+import { useTutorial } from '../../context/useTutorial';
 import IndexModal from '../stations/IndexModal';
 import GameIcon from '../assets/GameIcon';
 import GameArtIcon from '../assets/GameArtIcon';
@@ -48,6 +49,7 @@ export default function BottomLeft() {
     setAlchemySubView,
   } = useGame();
 
+  const { notifyAction } = useTutorial();
   const [modal, setModal] = useState(null); // 'inventory' | 'index' | null
   const [invTab, setInvTab] = useState('ingredients');
   const [storageView, setStorageView] = useState('all');
@@ -494,6 +496,7 @@ export default function BottomLeft() {
       <div className="pointer-events-auto flex flex-col items-start gap-2">
         <button
           type="button"
+          data-tutorial="hud-index"
           onClick={() => setModal('index')}
           className="cozy-hud-btn h-10 px-4 text-xs"
         >
@@ -503,6 +506,7 @@ export default function BottomLeft() {
 
         <button
           type="button"
+          data-tutorial="hud-pantry"
           onClick={() => setModal('inventory')}
           className="cozy-hud-btn relative h-auto rounded-full py-2 pl-2 pr-5"
         >
@@ -609,7 +613,13 @@ export default function BottomLeft() {
         </CozyScallopedDrawer>
       )}
 
-      <IndexModal open={modal === 'index'} onClose={() => setModal(null)} />
+      <IndexModal
+        open={modal === 'index'}
+        onClose={() => {
+          setModal(null);
+          notifyAction('index:closed');
+        }}
+      />
     </>
   );
 }

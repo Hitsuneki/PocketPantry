@@ -1466,6 +1466,7 @@ export default function CafeViewport() {
 
       {!state.customizeOpen && (
         <aside
+          data-tutorial="cafe-display-counter"
           aria-label="Display Counter Stock"
           className="cozy-float pointer-events-auto absolute right-4 top-20 z-30 w-[min(252px,calc(100vw-2rem))] rounded-[26px] p-3.5"
         >

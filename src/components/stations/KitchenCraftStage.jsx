@@ -1,7 +1,8 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Flame, LayoutGrid, Package, Sparkles, Sprout, Star } from 'lucide-react';
 import { COOK_RECIPES, sortItemIds } from '../../data/recipes';
 import { useGame } from '../../context/useGame';
+import { useTutorial } from '../../context/useTutorial';
 import GameArtIcon from '../assets/GameArtIcon';
 import { CustomerCritterSprite, PetSprite } from '../assets/IsometricSprites';
 import CozyModal from '../ui/CozyModal';
@@ -35,7 +36,36 @@ export default function KitchenCraftStage({
   rightCritterId,
 }) {
   const { state, experimentCook, clearCookResult } = useGame();
+  const { isActive: tutorialActive, currentStep: tutorialStep, setDynamicTarget, notifyAction } = useTutorial();
   const [slots, setSlots] = useState(EMPTY_SLOTS);
+
+  // During tutorial Step 8 (bake_craft), highlight the Pantry drawer first so the player
+  // can freely pick ingredients, then spotlight the Bake button once ready to bake.
+  const hasReadyBakeMatch = useMemo(() => {
+    const slotted = slots.filter(Boolean);
+    if (slotted.length < 2) return false;
+    const key = sortItemIds(slotted);
+    return COOK_RECIPES.some(
+      (r) => r.stationWing === 'bake' && sortItemIds(r.ingredients) === key
+    );
+  }, [slots]);
+
+  useEffect(() => {
+    if (!tutorialActive || tutorialStep?.id !== 'bake_craft' || stationWing !== 'bake') return undefined;
+
+    if (hasReadyBakeMatch) {
+      setDynamicTarget({
+        target: 'station-bake-action',
+        actionHint: 'Ingredients ready! Click Bake to craft your pastry',
+      });
+    } else {
+      setDynamicTarget({
+        target: 'station-bake-drawer',
+        actionHint: 'Pick Cloud-Wheat + Dewdrop Butter (+ Honeyberry) from the drawer',
+      });
+    }
+    return undefined;
+  }, [tutorialActive, tutorialStep?.id, stationWing, hasReadyBakeMatch, setDynamicTarget]);
 
   const slottedItems = slots.filter(Boolean);
   const counts = slottedItems.reduce((result, id) => {
@@ -93,6 +123,14 @@ export default function KitchenCraftStage({
     : null;
   const isNoDiscovery = result?.type === 'no_discovery';
 
+  const handleCloseResult = () => {
+    const succeeded = Boolean(result && result.type !== 'no_discovery');
+    clearCookResult();
+    if (succeeded && stationWing === 'bake') {
+      notifyAction('bake:craft');
+    }
+  };
+
   return (
     <CozyStationLayout
       theme={stationWing}
@@ -121,7 +159,7 @@ export default function KitchenCraftStage({
       {/* Discovery / Craft Result Modal */}
       <CozyModal
         open={Boolean(result)}
-        onClose={clearCookResult}
+        onClose={handleCloseResult}
         size="sm"
         pattern
         bodyClassName="pt-2 text-center"
@@ -192,7 +230,7 @@ export default function KitchenCraftStage({
 
             <button
               type="button"
-              onClick={clearCookResult}
+              onClick={handleCloseResult}
               className={`cozy-pill mt-5 px-7 py-2.5 font-display text-sm ${
                 result.type === 'discovery'
                   ? 'cozy-pill-honey'

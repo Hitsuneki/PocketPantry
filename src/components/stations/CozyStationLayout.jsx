@@ -278,6 +278,7 @@ export default function CozyStationLayout({
           <div className="flex flex-wrap items-center justify-center gap-2.5">
             <button
               type="button"
+              data-tutorial={theme === 'bake' ? 'station-bake-action' : undefined}
               disabled={!canCraft}
               onClick={onCraft}
               title={
@@ -286,11 +287,7 @@ export default function CozyStationLayout({
                   : undefined
               }
               className={`cozy-pill px-8 py-3 text-sm ${
-                canCraft
-                  ? outcomePreview?.known
-                    ? 'cozy-pill-honey'
-                    : 'cozy-pill-dark'
-                  : 'cozy-pill-soft'
+                canCraft ? 'cozy-pill-dark' : 'cozy-pill-soft'
               }`}
             >
               <Play className="h-4 w-4 fill-current" />
@@ -319,9 +316,7 @@ export default function CozyStationLayout({
 
           <p className="min-h-[16px] text-xs font-bold text-taupe">
             {canCraft
-              ? outcomePreview?.known
-                ? `Ready to ${actionLabel.toLowerCase()} ${outcomePreview.name}`
-                : `Click ${actionLabel} to test your ${slottedIds.length}-item combination`
+              ? `Click ${actionLabel} to test your ${slottedIds.length}-item combination`
               : `Pick ${neededCount} more item${neededCount === 1 ? '' : 's'} from the drawer`}
           </p>
         </div>
@@ -329,6 +324,7 @@ export default function CozyStationLayout({
 
       {/* ── Zone B: Right-Hand Scalloped Pantry / Reagent Drawer ── */}
       <aside
+        data-tutorial={theme === 'bake' ? 'station-bake-drawer' : undefined}
         aria-label={drawerTitle}
         className="pointer-events-auto fixed bottom-0 right-0 top-[72px] z-30 hidden w-[364px] animate-drawer-in lg:flex"
       >
@@ -429,6 +425,7 @@ export default function CozyStationLayout({
                       <div key={item.id} className="relative">
                         <button
                           type="button"
+                          data-tutorial={theme === 'bake' ? `bake-ingredient-${item.id}` : undefined}
                           disabled={disabled}
                           onClick={() => onAddMaterial(item.id)}
                           onMouseEnter={() => setHoveredItem(item)}

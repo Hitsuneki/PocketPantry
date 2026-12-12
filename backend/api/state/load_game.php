@@ -5,6 +5,7 @@ require_once __DIR__ . '/../../middleware/auth_guard.php';
 require_once __DIR__ . '/../../config/database.php';
 require_once __DIR__ . '/../../helpers/response.php';
 require_once __DIR__ . '/../../helpers/garden_helper.php';
+require_once __DIR__ . '/../../helpers/auth_helper.php';
 
 try {
     $uid = (int)$_SESSION['user_id'];
@@ -59,9 +60,15 @@ try {
     $staff->execute(['uid' => $uid]);
     $staffRows = $staff->fetchAll();
 
+    $tutorialState = getUserTutorialState($pdo, $uid);
+
     jsonSuccess([
+        'tutorial_completed' => $tutorialState['tutorial_completed'],
+        'tutorial_skipped' => $tutorialState['tutorial_skipped'],
+        'tutorial_step' => $tutorialState['tutorial_step'],
         'game' => [
             'profile' => $profileRow,
+            'tutorial' => $tutorialState,
             'stateSnapshot' => is_array($stateSnapshot) ? $stateSnapshot : null,
             'tiles' => $tileRows,
             'wallSwatch' => $wallSwatch,

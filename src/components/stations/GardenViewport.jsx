@@ -25,6 +25,7 @@ import {
 } from '../../data/gardenCatalog';
 import { getGardenEcosystemStatus } from '../../context/GameContext';
 import { useGame } from '../../context/useGame';
+import { useTutorial } from '../../context/useTutorial';
 import { TILE_H, TILE_W } from '../assets/IsometricSprites';
 import GameArtIcon from '../assets/GameArtIcon';
 import GameIcon from '../assets/GameIcon';
@@ -62,6 +63,7 @@ export default function GardenViewport() {
     setGardenPref,
     forageWildThicket,
   } = useGame();
+  const { isActive: tutorialActive, currentStep: tutorialStep, notifyAction } = useTutorial();
 
   const [zoom, setZoom] = useState(0.75);
   const [pan, setPan] = useState({ x: 0, y: 0 });
@@ -236,12 +238,39 @@ export default function GardenViewport() {
       const fertType =
         selectedFertId === 'star_dust_fertilizer' ? 'star_dust' : 'rich_loam';
 
+      const isTutorialPlantWater = tutorialActive && tutorialStep?.id === 'garden_plant_water';
+
       performGardenSweep(apiAction, targets, {
         seedId: selectedSeedId,
         fertilizerType: fertType,
+        tutorialFastGrow: isTutorialPlantWater,
       });
+
+      if (apiAction === 'water') {
+        notifyAction('garden:plant_water');
+      } else if (
+        apiAction === 'plant' &&
+        activeTotemRune &&
+        Math.abs(row - GARDEN_TOTEM_ROW) <= 1 &&
+        Math.abs(col - GARDEN_TOTEM_COL) <= 1
+      ) {
+        notifyAction('garden:plant_water');
+      } else if (apiAction === 'harvest') {
+        notifyAction('garden:harvest');
+      }
     },
-    [gardenTiles, getEffectivePlotTier, performGardenSweep, resolveToolForTile, selectedFertId, selectedSeedId]
+    [
+      activeTotemRune,
+      gardenTiles,
+      getEffectivePlotTier,
+      notifyAction,
+      performGardenSweep,
+      resolveToolForTile,
+      selectedFertId,
+      selectedSeedId,
+      tutorialActive,
+      tutorialStep?.id,
+    ]
   );
 
   const handleTilePointerDown = useCallback(
@@ -430,6 +459,7 @@ export default function GardenViewport() {
                     onPointerEnter={handleTilePointerEnter}
                     showLeftBevel={row === GARDEN_GRID_SIZE - 1}
                     showRightBevel={col === GARDEN_GRID_SIZE - 1}
+                    tutorialTarget={row === 10 && col === 9 ? 'garden-plot-0' : undefined}
                   />
                 );
               })
@@ -805,6 +835,7 @@ export default function GardenViewport() {
                     onClick={(e) => {
                       e.stopPropagation();
                       harvestAllRipeGarden();
+                      notifyAction('garden:harvest');
                     }}
                     className="cozy-pill cozy-pill-honey absolute -top-9 left-1/2 z-10 -translate-x-1/2 px-3 py-1.5 text-[11px] shadow-md"
                   >

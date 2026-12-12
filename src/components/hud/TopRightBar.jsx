@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
 import {
+  BookOpen,
   Pause,
   Play,
+  RotateCcw,
   Shuffle,
   SkipBack,
   SkipForward,
@@ -10,6 +12,7 @@ import {
 import GameIcon from '../assets/GameIcon';
 import { useBgm } from '../../context/useBgm';
 import { useGame } from '../../context/useGame';
+import { useTutorial } from '../../context/useTutorial';
 import { api } from '../../services/api';
 import CozyModal from '../ui/CozyModal';
 import MailModal from '../modals/MailModal';
@@ -24,6 +27,7 @@ export default function TopRightBar({ onOpenMarket, onOpenStaff, onLogout, custo
     saveGameState,
     toggleCustomize,
   } = useGame();
+  const { restartTutorial, isSubmitting: tutorialBusy } = useTutorial();
   const {
     enabled: bgmEnabled,
     volume: bgmVolume,
@@ -159,6 +163,31 @@ export default function TopRightBar({ onOpenMarket, onOpenStaff, onLogout, custo
         size="sm"
       >
         <div className="space-y-3.5">
+          {/* Onboarding Tutorial Replay */}
+          <div className="cozy-card flex items-center justify-between gap-3 p-4">
+            <div className="flex items-center gap-2.5 font-bold text-espresso">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-honey-soft text-amber-ink">
+                <BookOpen className="h-4 w-4" />
+              </span>
+              <div>
+                <p className="text-sm font-extrabold leading-tight">Onboarding Tutorial</p>
+                <p className="text-[11px] font-bold text-taupe">Replay Chef Pip&apos;s walkthrough</p>
+              </div>
+            </div>
+            <button
+              type="button"
+              disabled={tutorialBusy}
+              onClick={() => {
+                setOpenPanel(null);
+                restartTutorial();
+              }}
+              className="cozy-pill cozy-pill-honey shrink-0 px-3.5 py-2 text-xs"
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+              <span>Restart Tutorial</span>
+            </button>
+          </div>
+
           {/* SFX */}
           <div className="cozy-card p-4">
             <div className="flex items-center justify-between gap-2">

@@ -22,6 +22,7 @@ try {
         jsonError('Invalid username or password.', 401);
     }
     $role = getUserRole($pdo, (int)$user['id']);
+    $tutorial = getUserTutorialState($pdo, (int)$user['id']);
     if (session_status() !== PHP_SESSION_ACTIVE) session_start();
     session_regenerate_id(true);
     $_SESSION['user_id'] = (int)$user['id'];
@@ -34,6 +35,9 @@ try {
             'cafeName' => $user['cafe_name'],
             'role' => $role,
             'isAdmin' => $role === 'admin',
+            'tutorial_completed' => $tutorial['tutorial_completed'],
+            'tutorial_skipped' => $tutorial['tutorial_skipped'],
+            'tutorial_step' => $tutorial['tutorial_step'],
         ],
     ]);
 } catch (Throwable $error) {

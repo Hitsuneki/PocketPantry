@@ -480,6 +480,7 @@ export function getStainAssetUrl(variantIndex = 0) {
 
 export const STAFF_TEXTURES = {
   Maid: publicAssetUrl('cafe', 'staffs', 'The maid.svg'),
+  Cashier: publicAssetUrl('cafe', 'staffs', 'The Cashier.svg'),
   Chef: publicAssetUrl('cafe', 'staffs', 'The chef.svg'),
 };
 
