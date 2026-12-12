@@ -82,6 +82,26 @@ const APPLIANCE_FILES = {
     medieval: 'bramblekeep-oven',
     whimsical: 'windcrest-oven',
   },
+  stove: {
+    cozy_cartoon: 'peachbun-stove',
+    fantasy: 'morelroot-stove',
+    celestial: 'midnight-belfry-stove',
+    oriental: 'jade-eaves-stove',
+    pastel: 'ribbon-sugar-stove',
+    japanese: 'indigo-kamado-stove',
+    medieval: 'bramblekeep-stove',
+    whimsical: 'windcrest-stove',
+  },
+  microwave: {
+    cozy_cartoon: 'peachbun-microwave',
+    fantasy: 'morelroot-microwave',
+    celestial: 'midnight-belfry-microwave',
+    oriental: 'jade-eaves-microwave',
+    pastel: 'ribbon-sugar-microwave',
+    japanese: 'indigo-kamado-microwave',
+    medieval: 'bramblekeep-microwave',
+    whimsical: 'windcrest-microwave',
+  },
   coffee_machine: {
     cozy_cartoon: 'peachbun-espresso',
     fantasy: 'morel-pour-over',
@@ -106,6 +126,8 @@ const APPLIANCE_FILES = {
 
 const APPLIANCE_FOLDERS = {
   oven: ['appliance', 'oven'],
+  stove: ['appliance', 'stove'],
+  microwave: ['appliance', 'microwave'],
   coffee_machine: ['appliance', 'brewer'],
   refrigerator: ['storage', 'refrigerator'],
 };
@@ -165,6 +187,8 @@ const FURNITURE_FILES = {
 
 const SPECIAL_EDITION_FILES = {
   oven: { cozy_brick_oven: 'mintdrop-oven' },
+  stove: { cozy_mintdrop_stove: 'mintdrop-stove' },
+  microwave: { cozy_mintdrop_microwave: 'mintdrop-microwave' },
   coffee_machine: { cozy_mintdrop_coffee_machine: 'mintdrop-espresso' },
   counter: { cozy_mintdrop_counter: 'mintdrop-diner-counter' },
   table: { cozy_peachdrop_table: 'peachdrop-diner-table' },
@@ -195,10 +219,12 @@ const ICON_FILES = {
   mail: ['Daily life', 'Mail glyph.svg'],
   market: ['Daily life', 'Market glyph.svg'],
   pet: ['Daily life', 'Pet glyph.svg'],
-  gold: ['Inventory & progress', 'Gold glyph.svg'],
+  gold: ['currency & stats', 'Gold.svg'],
   ingredients: ['Inventory & progress', 'Ingredients glyph.svg'],
   recipes: ['Inventory & progress', 'Recipes glyph.svg'],
-  reputation: ['Inventory & progress', 'Reputation glyph.svg'],
+  reputation: ['currency & stats', 'Reputation.svg'],
+  xp: ['currency & stats', 'Xp.svg'],
+  'profile-frame': ['currency & stats', 'Profile frame.svg'],
   runes: ['Inventory & progress', 'Runes glyph.svg'],
   stash: ['Inventory & progress', 'Stash glyph.svg'],
   tasks: ['Inventory & progress', 'Tasks glyph.svg'],
@@ -208,6 +234,148 @@ const ICON_FILES = {
   settings: ['Navigation & staff', 'Settings glyph.svg'],
   staff: ['Navigation & staff', 'Staff glyph.svg'],
   'staff-management': ['Navigation & staff', 'Staff management glyph.svg'],
+  'topbar-back': ['top-bar & global controls', 'icon_back.svg'],
+  'topbar-arrow-left': ['top-bar & global controls', 'icon_arrow_left.svg'],
+  'topbar-arrow-right': ['top-bar & global controls', 'icon_arrow_right.svg'],
+  'topbar-close': ['top-bar & global controls', 'icon_close.svg'],
+  'topbar-help': ['top-bar & global controls', 'icon_help.svg'],
+  'topbar-logout': ['top-bar & global controls', 'icon_logout.svg'],
+  'topbar-mail': ['top-bar & global controls', 'icon_mail.svg'],
+  'topbar-music': ['top-bar & global controls', 'icon_music.svg'],
+  'topbar-settings': ['top-bar & global controls', 'icon_settings.svg'],
+  'topbar-sfx': ['top-bar & global controls', 'icon_sfx.svg'],
+  'customize-floor': ['Customization Category', 'Vector artwork.svg'],
+  'customize-structure': ['Customization Category', 'Vector artwork-1.svg'],
+  'customize-furniture': ['Customization Category', 'Vector artwork-2.svg'],
+  'customize-appliances': ['Customization Category', 'Vector artwork-3.svg'],
+  'customize-staff': ['Customization Category', 'Vector artwork-4.svg'],
+  'customize-pets': ['Customization Category', 'Vector artwork-5.svg'],
+  'utility-refresh': ['Drawer & Postbox utilities', 'Vector artwork-1.svg'],
+  'utility-back': ['Drawer & Postbox utilities', 'Vector artwork-2.svg'],
+  'utility-filter': ['Drawer & Postbox utilities', 'Vector artwork-3.svg'],
+  'utility-search': ['Drawer & Postbox utilities', 'Vector artwork-4.svg'],
+  'utility-trash': ['Drawer & Postbox utilities', 'Vector artwork-5.svg'],
+  'utility-download': ['Drawer & Postbox utilities', 'Vector artwork-6.svg'],
+  'utility-visibility': ['Drawer & Postbox utilities', 'Vector artwork.svg'],
+  'mode-garden': ['Gameplay Mode Switchers', 'Vector artwork-1.svg'],
+  'mode-bake': ['Gameplay Mode Switchers', 'Vector artwork-2.svg'],
+  'mode-cook': ['Gameplay Mode Switchers', 'Vector artwork-3.svg'],
+  'mode-cauldron': ['Gameplay Mode Switchers', 'Vector artwork-4.svg'],
+  'mode-runes': ['Gameplay Mode Switchers', 'Vector artwork-5.svg'],
+  'mode-cafe': ['Gameplay Mode Switchers', 'Vector artwork.svg'],
+  'hud-index': ['persistent HUD buttons', 'Vector artwork-1.svg'],
+  'hud-pantry': ['persistent HUD buttons', 'Vector artwork-2.svg'],
+  'hud-customize': ['persistent HUD buttons', 'Vector artwork-3.svg'],
+  'hud-tasks': ['persistent HUD buttons', 'Vector artwork.svg'],
+  'effect-pie-mark': ['effects & ui symbols', 'auth_pie_mark.svg'],
+  'effect-pollinator-bee': ['effects & ui symbols', 'pollinator_bee.svg'],
+  'effect-pollinator-butterfly': ['effects & ui symbols', 'pollinator_butterfly.svg'],
+  'effect-cold': ['effects & ui symbols', 'status_cold.svg'],
+  'effect-fertilizer': ['effects & ui symbols', 'status_fertilizer.svg'],
+  'effect-heart': ['effects & ui symbols', 'status_heart.svg'],
+  'effect-leaf': ['effects & ui symbols', 'status_leaf.svg'],
+  'effect-sparkle': ['effects & ui symbols', 'status_sparkle.svg'],
+};
+
+const CROP_FILES = {
+  honeyberry: 'honeyberry.svg',
+  golden_wheat: 'cloud_wheat.svg',
+  sunstone_fruit: 'sunstone_fruit.svg',
+  bramble_fig: 'bramble_fig.svg',
+  starlight_mint: 'starlight_mint.svg',
+  ember_thyme: 'ember_thyme.svg',
+  whisper_sage: 'whisper_sage.svg',
+  starflower: 'starflower.svg',
+  whisper_lavender: 'whispering_lavender.svg',
+  frost_petal: 'frost_petal_blossom.svg',
+  mooncap: 'mooncap_mushroom.svg',
+  glowcap_mushroom: 'glow_cap_mushroom.svg',
+  velvet_morel: 'velvet_morel.svg',
+};
+
+const SEED_FILES = {
+  seed_honeyberry: 'honeyberry_sprout.svg',
+  seed_wheat: 'cloud_wheat_seed.svg',
+  seed_mint: 'starlight_mint_cutting.svg',
+  seed_ember_thyme: 'ember_thyme_sprig.svg',
+  seed_mooncap: 'mooncap_spore.svg',
+  seed_starflower: 'starflower_bulb.svg',
+  seed_sunstone: 'sunstone_pip.svg',
+  seed_glowcap: 'glow_cap_spore.svg',
+  seed_lavender: 'lavender_slip.svg',
+  seed_whisper_sage: 'whisper_sage_leaf.svg',
+  seed_bramble_fig: 'bramble_fig_cut.svg',
+  seed_frost_petal: 'frost_petal_seed.svg',
+  seed_velvet_morel: 'velvet_morel_spore.svg',
+};
+
+const GARDEN_TOOL_FILES = {
+  scythe: 'Tool artwork.svg',
+  rake: 'Tool artwork-1.svg',
+  hoe: 'Tool artwork-2.svg',
+  watering_can: 'Tool artwork-3.svg',
+  harvest: 'Tool artwork-4.svg',
+  seeds: 'Tool artwork-5.svg',
+  fertilizer: 'Tool artwork-6.svg',
+};
+
+const INGREDIENT_FILES = {
+  whisper_oats: 'whisper_mill_oats.svg',
+  moon_rice: 'arborio_moon_rice.svg',
+  butter_pat: 'dewdrop_butter.svg',
+  oat_milk: 'velvet_oat_cream.svg',
+  clover_cheese: 'clover_aged_cheese.svg',
+  cinnamon_sugar: 'cinnamon_spark.svg',
+  amber_honey: 'amber_sun_honey.svg',
+  dewdrop_sugar: 'dewdrop_sugar.svg',
+  dragon_pepper: 'ember_pod_pepper.svg',
+  roasted_beans: 'roasted_moon_beans.svg',
+  starlight_essence: 'bottled_starlight.svg',
+  moondust_salt: 'moondust_salt.svg',
+  grass_clippings: 'wild_grass_clippings.svg',
+  mossy_pebble: 'mossy_pebbles.svg',
+  rich_loam_fertilizer: 'rich_loam_fertilizer.svg',
+  star_dust_fertilizer: 'star_dust_fertilizer.svg',
+};
+
+const RUNE_FILES = {
+  rune_hearth: 'rune_of_gentle_flame.svg',
+  rune_verdant: 'verdant_dew_rune.svg',
+  rune_breeze: 'zephyr_whisk_rune.svg',
+  rune_cinder_whisk: 'cinder_whisk_rune.svg',
+  rune_bloomcraft: 'briar_bloom_rune.svg',
+  rune_tide_whisper: 'tide_whisper_rune.svg',
+  rune_starfall: 'rune_of_starfall.svg',
+  rune_solstice: 'solstice_hearth_rune.svg',
+  rune_wild_glade: 'glade_whisper_rune.svg',
+};
+
+const RECIPE_FILES = {
+  honeyberry_tart: ['bakes', 'Honeyberry sun tart.svg'],
+  moonberry_galette: ['bakes', 'Moonberry galette.svg'],
+  golden_croissant: ['bakes', 'Whisper puff croissant.svg'],
+  frost_petal_millefeuille: ['bakes', 'Frost petal mille feuille.svg'],
+  cinnamon_brioche: ['bakes', 'Cinnamon cloud brioche.svg'],
+  oat_honey_boule: ['bakes', 'Sun honey oat boule.svg'],
+  velvet_mug_cake: ['bakes', 'Velvet bean mug cake.svg'],
+  warm_berry_crumble: ['bakes', 'Sunstone berry crumble.svg'],
+  cinnamon_toast_bites: ['bakes', 'Whisper toast bites.svg'],
+  dragon_breath_goulash: ['dishes', 'Dragon breath goulash.svg'],
+  velvet_morel_chowder: ['dishes', 'Velvet morel chowder.svg'],
+  truffle_toadstool_risotto: ['dishes', 'Truffle toadstool risotto.svg'],
+  bramble_herb_skillet: ['dishes', 'Bramble herb skillet.svg'],
+  sunstone_harvest_bowl: ['dishes', 'Sunstone harvest bowl.svg'],
+  mooncap_grain_porridge: ['dishes', 'Mooncap hearth porridge.svg'],
+  woodland_fondue_pot: ['dishes', 'Foragers fondue feast.svg'],
+  starflower_glaze_medley: ['dishes', 'Starflower hearth medley.svg'],
+  starlight_espresso: ['brews', 'starlight_espresso.svg'],
+  amber_honey_espresso: ['brews', 'amber_honey_roast.svg'],
+  lavender_cloud_latte: ['brews', 'lavender_cloud_latte.svg'],
+  sunlit_oat_latte: ['brews', 'sunlit_oat_latte.svg'],
+  starlight_mint_mocha: ['brews', 'starlight_mint_mocha.svg'],
+  moonlit_starflower_tea: ['brews', 'twilight_starflower_infusion.svg'],
+  dewdrop_blossom_nectar: ['brews', 'dewdrop_blossom_nectar.svg'],
+  sunstone_amber_elixir: ['brews', 'sunstone_citrus_cordial.svg'],
 };
 
 const ASSET_DIRECTIONS = {
@@ -237,6 +405,31 @@ export function getFloorAssetName(themeId, variantIndex) {
 export function getIconAssetUrl(iconId) {
   const file = ICON_FILES[iconId];
   return file ? publicAssetUrl('icons', ...file) : null;
+}
+
+export function getGameArtAssetUrl(type, id) {
+  if (type === 'crop' && CROP_FILES[id]) {
+    return publicAssetUrl('garden', 'crops', CROP_FILES[id]);
+  }
+  if (type === 'seed' && SEED_FILES[id]) {
+    return publicAssetUrl('garden', 'seeds', SEED_FILES[id]);
+  }
+  if (type === 'tool' && GARDEN_TOOL_FILES[id]) {
+    return publicAssetUrl('garden', 'tools', GARDEN_TOOL_FILES[id]);
+  }
+  if (type === 'ingredient' && INGREDIENT_FILES[id]) {
+    return publicAssetUrl('cafe', 'ingredients', INGREDIENT_FILES[id]);
+  }
+  if (type === 'ingredient' && CROP_FILES[id]) {
+    return publicAssetUrl('garden', 'crops', CROP_FILES[id]);
+  }
+  if (type === 'rune' && RUNE_FILES[id]) {
+    return publicAssetUrl('icons', 'runes', RUNE_FILES[id]);
+  }
+  if (type === 'recipe' && RECIPE_FILES[id]) {
+    return publicAssetUrl('cafe', ...RECIPE_FILES[id]);
+  }
+  return null;
 }
 
 export function getWallAssetUrl(themeId, variantIndex, side = 'left') {

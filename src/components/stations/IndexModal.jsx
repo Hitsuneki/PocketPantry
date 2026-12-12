@@ -4,14 +4,10 @@ import {
   BookOpen,
   Check,
   Clock,
-  Coffee,
-  Croissant,
   Flame,
-  Package,
   Search,
   Snowflake,
   Sparkles,
-  Sprout,
   Star,
   X,
 } from 'lucide-react';
@@ -21,14 +17,20 @@ import { useGame } from '../../context/useGame';
 import CozyModal from '../ui/CozyModal';
 import CozySlidingTabs from '../ui/CozySlidingTabs';
 import SleepingCritter from '../ui/SleepingCritter';
+import GameArtIcon from '../assets/GameArtIcon';
+import GameIcon from '../assets/GameIcon';
+
+const createGameIcon = (name) => function IndexTypeIcon({ className }) {
+  return <GameIcon name={name} className={className} />;
+};
 
 const TYPE_ICONS = {
-  patisserie: Croissant,
-  hearthcraft: Flame,
-  cauldron_brews: Coffee,
-  botanica: Sprout,
-  pantry_goods: Package,
-  arcane_runes: Sparkles,
+  patisserie: createGameIcon('mode-bake'),
+  hearthcraft: createGameIcon('mode-cook'),
+  cauldron_brews: createGameIcon('mode-cauldron'),
+  botanica: createGameIcon('mode-garden'),
+  pantry_goods: createGameIcon('ingredients'),
+  arcane_runes: createGameIcon('mode-runes'),
 };
 
 function getItemMeta(id, runes = []) {
@@ -38,6 +40,8 @@ function getItemMeta(id, runes = []) {
       id,
       name: ing.name,
       icon: ing.icon,
+      artType: 'ingredient',
+      artId: id,
       fantasyType: ing.fantasyType,
     };
   }
@@ -49,10 +53,18 @@ function getItemMeta(id, runes = []) {
       itemId: id,
       name: rune?.name || formula.output.name,
       icon: rune?.icon || formula.output.icon,
+      artType: 'rune',
+      artId: id,
       fantasyType: 'arcane_runes',
     };
   }
-  return { id, name: id.replace(/_/g, ' '), icon: '✨', fantasyType: null };
+  return {
+    id,
+    name: id.replace(/_/g, ' '),
+    artType: 'ingredient',
+    artId: id,
+    fantasyType: null,
+  };
 }
 
 function getOwnedCount(inventory, itemId) {
@@ -123,6 +135,8 @@ function IndexModalContent({ onClose }) {
           id: r.id,
           name: r.name,
           icon: r.emoji,
+          artType: 'recipe',
+          artId: r.id,
           fantasyType: r.fantasyType,
         })
       );
@@ -133,6 +147,8 @@ function IndexModalContent({ onClose }) {
           id: f.id,
           name: f.output.name,
           icon: f.output.icon,
+          artType: 'rune',
+          artId: f.output.id,
           fantasyType: 'arcane_runes',
         })
       );
@@ -413,7 +429,12 @@ function IndexModalContent({ onClose }) {
                 const selected = activeEntry?.id === entry.id;
                 const isRec = isRecipeEntry(entry);
                 const isRune = isRuneEntry(entry);
-                const icon = isRec ? entry.emoji : isRune ? entry.output.icon : entry.icon;
+                const artType = isRec
+                  ? 'recipe'
+                  : isRune
+                    ? 'rune'
+                    : 'ingredient';
+                const artId = isRec ? entry.id : isRune ? entry.output.id : entry.id;
                 const name = isRune ? entry.output.name : entry.name;
                 const isWhim = isRec && whimIds.has(entry.id);
 
@@ -481,7 +502,7 @@ function IndexModalContent({ onClose }) {
                             : 'bg-cream'
                       }`}
                     >
-                      {icon}
+                      <GameArtIcon type={artType} id={artId} className="h-8 w-8" />
                     </span>
                     <div className="min-w-0 flex-1">
                       <p className="truncate font-display text-[15px] font-bold text-espresso">
@@ -529,7 +550,7 @@ function IndexModalContent({ onClose }) {
                             isWhim ? 'bg-honey-soft ring-2 ring-honey-ring' : 'bg-cream'
                           }`}
                         >
-                          {recipe.emoji}
+                          <GameArtIcon type="recipe" id={recipe.id} className="h-16 w-16" />
                         </span>
                         <div className="min-w-0">
                           <div className="flex flex-wrap items-center gap-2">
@@ -589,7 +610,7 @@ function IndexModalContent({ onClose }) {
                                 }`}
                               >
                                 <span className="flex min-w-0 items-center gap-2.5">
-                                  <span className="text-xl leading-none">{meta.icon}</span>
+                                  <GameArtIcon type={meta.artType} id={meta.artId} className="h-8 w-8" />
                                   <span className="truncate text-sm font-bold text-espresso">
                                     {meta.name}
                                   </span>
@@ -678,7 +699,7 @@ function IndexModalContent({ onClose }) {
                             entry.fantasyType === 'botanica' ? 'bg-sage-soft/75' : 'bg-cream'
                           }`}
                         >
-                          {entry.icon}
+                          <GameArtIcon type="ingredient" id={entry.id} className="h-16 w-16" />
                         </span>
                         <div className="min-w-0">
                           <span className="text-xs font-extrabold uppercase tracking-wider text-taupe">
@@ -712,7 +733,7 @@ function IndexModalContent({ onClose }) {
                                   onClick={() => meta.fantasyType && jumpToEntry(meta.fantasyType, meta.id)}
                                   className="inline-flex items-center gap-2 rounded-full bg-lilac-soft/75 px-3.5 py-2 text-xs font-extrabold text-espresso transition hover:bg-lilac-soft"
                                 >
-                                  <span className="text-base">{meta.icon}</span>
+                                  <GameArtIcon type={meta.artType} id={meta.artId} className="h-6 w-6" />
                                   <span>{meta.name}</span>
                                 </button>
                               );
@@ -756,7 +777,7 @@ function IndexModalContent({ onClose }) {
                                 onClick={() => jumpToEntry(target.fantasyType, target.id)}
                                 className="inline-flex items-center gap-1.5 rounded-full bg-cream px-3.5 py-2 text-xs font-bold text-espresso transition hover:bg-honey-soft"
                               >
-                                <span>{target.icon}</span>
+                                <GameArtIcon type={target.artType} id={target.artId} className="h-5 w-5" />
                                 <span>{target.name}</span>
                               </button>
                             ))}
@@ -782,7 +803,7 @@ function IndexModalContent({ onClose }) {
                     <div className="mx-auto max-w-[560px]">
                       <div className="flex items-center gap-5">
                         <span className="flex h-20 w-20 shrink-0 items-center justify-center rounded-full bg-lilac-soft text-4xl">
-                          {rune.icon}
+                          <GameArtIcon type="rune" id={rune.id} className="h-16 w-16" />
                         </span>
                         <div className="min-w-0">
                           <span className="text-xs font-extrabold uppercase tracking-wider text-taupe">
@@ -830,7 +851,7 @@ function IndexModalContent({ onClose }) {
                                 }`}
                               >
                                 <span className="flex min-w-0 items-center gap-2.5">
-                                  <span className="text-xl leading-none">{meta.icon}</span>
+                                  <GameArtIcon type={meta.artType} id={meta.artId} className="h-8 w-8" />
                                   <span className="truncate text-sm font-bold text-espresso">
                                     {meta.name}
                                   </span>

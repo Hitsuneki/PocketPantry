@@ -167,7 +167,7 @@ function MasterGameShell({ onLogout }) {
               onClick={() => toggleCustomize()}
               className="cozy-pill cozy-pill-dark h-12 px-5 shadow-[0_10px_24px_-12px_rgb(62_49_38/0.6)]"
             >
-              <GameIcon name="customize" className="h-5 w-5 brightness-200" />
+              <GameIcon name="hud-customize" className="h-5 w-5 brightness-200" />
               <span className="font-display text-sm">Customize</span>
             </button>
           </div>

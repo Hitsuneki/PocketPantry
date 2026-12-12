@@ -1,15 +1,20 @@
 import { useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Award, Check, CheckCircle2, ChevronRight, Sparkles, Star, Sun } from 'lucide-react';
+import { Check, CheckCircle2 } from 'lucide-react';
 import { useGame } from '../../context/useGame';
+import GameIcon from '../assets/GameIcon';
 import CozyCloseButton from '../ui/CozyCloseButton';
 import CozySlidingTabs from '../ui/CozySlidingTabs';
 import useEscapeKey from '../ui/useEscapeKey';
 
+const createGameIcon = (name) => function TaskTabIcon({ className }) {
+  return <GameIcon name={name} className={className} />;
+};
+
 const TABS = [
-  { id: 'missions', label: 'Missions', icon: Star },
-  { id: 'daily', label: 'Daily', icon: Sun },
-  { id: 'rewards', label: 'Rewards', icon: Award },
+  { id: 'missions', label: 'Missions', icon: createGameIcon('hud-tasks') },
+  { id: 'daily', label: 'Daily', icon: createGameIcon('effect-leaf') },
+  { id: 'rewards', label: 'Rewards', icon: createGameIcon('reputation') },
 ];
 
 export default function TasksWidget() {
@@ -75,7 +80,7 @@ export default function TasksWidget() {
       >
         <div className="flex items-center gap-1.5">
           <span className="flex h-6 w-6 items-center justify-center rounded-full bg-honey text-espresso">
-            <Star className="h-3.5 w-3.5 fill-espresso" strokeWidth={2.4} />
+            <GameIcon name="hud-tasks" className="h-3.5 w-3.5" />
           </span>
           <span className="font-display text-base font-bold tracking-wide text-espresso">
             Memo
@@ -85,11 +90,11 @@ export default function TasksWidget() {
               {readyCount} Ready
             </span>
           )}
-          <ChevronRight
+          <GameIcon
+            name="topbar-arrow-right"
             className={`h-4 w-4 text-taupe transition-transform ${
               isOpen ? 'rotate-180' : 'group-hover:translate-x-0.5 group-hover:text-espresso'
             }`}
-            strokeWidth={3}
           />
         </div>
 
@@ -156,7 +161,7 @@ export default function TasksWidget() {
               <div className="flex items-center justify-between gap-2 pb-3">
                 <div className="flex items-center gap-2.5">
                   <span className="flex h-10 w-10 items-center justify-center rounded-full bg-honey text-espresso">
-                    <Star className="h-5 w-5 fill-espresso" strokeWidth={2.2} />
+                    <GameIcon name="hud-tasks" className="h-5 w-5" />
                   </span>
                   <div>
                     <h2 className="font-display text-lg font-bold leading-tight text-espresso">
@@ -187,7 +192,7 @@ export default function TasksWidget() {
                   onClick={claimAllInTab}
                   className="cozy-pill cozy-pill-honey mt-3 w-full py-2.5"
                 >
-                  <Sparkles className="h-4 w-4" strokeWidth={2.5} />
+                  <GameIcon name="effect-sparkle" className="h-4 w-4" />
                   <span>Claim All Ready ({tabReadyCount})</span>
                 </button>
               )}
@@ -235,7 +240,7 @@ export default function TasksWidget() {
                       <div className="mt-3 flex items-center justify-between gap-2">
                         <div className="min-w-0 space-y-0.5">
                           <p className="flex items-center gap-1 text-[11px] font-extrabold text-amber-ink">
-                            <Sparkles className="h-3.5 w-3.5 shrink-0" />
+                            <GameIcon name="effect-sparkle" className="h-3.5 w-3.5 shrink-0" />
                             <span className="truncate">
                               +{task.rewardGold}G · +{task.rewardXp} XP · +{task.rewardRep} Rep
                             </span>

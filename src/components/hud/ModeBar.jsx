@@ -1,12 +1,11 @@
-import { Flame, FlaskConical } from 'lucide-react';
 import { useGame } from '../../context/useGame';
 import GameIcon from '../assets/GameIcon';
 
 const MODES = [
-  { id: 'Garden', label: 'Garden', icon: 'forage', hotkey: '1' },
-  { id: 'Bake', label: 'Bake', icon: Flame, hotkey: '2' },
-  { id: 'Cafe', label: 'Café', icon: 'cafe', hotkey: '3' },
-  { id: 'Cauldron', label: 'Cauldron', icon: FlaskConical, hotkey: '4' },
+  { id: 'Garden', label: 'Garden', icon: 'mode-garden', hotkey: '1' },
+  { id: 'Bake', label: 'Bake', icon: 'mode-bake', hotkey: '2' },
+  { id: 'Cafe', label: 'Café', icon: 'mode-cafe', hotkey: '3' },
+  { id: 'Cauldron', label: 'Cauldron', icon: 'mode-cauldron', hotkey: '4' },
 ];
 
 export default function ModeBar() {
@@ -25,7 +24,6 @@ export default function ModeBar() {
             : active && id === 'Cauldron' && state.alchemySubView === 'runes'
               ? 'Runes'
               : null;
-        const Icon = typeof icon === 'string' ? null : icon;
         return (
           <button
             key={id}
@@ -42,11 +40,7 @@ export default function ModeBar() {
                 active ? 'bg-cream-light/15' : 'bg-transparent'
               }`}
             >
-              {Icon ? (
-                <Icon className="h-4 w-4" strokeWidth={2.5} />
-              ) : (
-                <GameIcon name={icon} className={`h-4 w-4 ${active ? 'brightness-[1.8] saturate-50' : ''}`} />
-              )}
+              <GameIcon name={icon} className={`h-4 w-4 ${active ? 'brightness-[1.8] saturate-50' : ''}`} />
             </span>
             <span className="font-display">{displaySubBadge || label}</span>
             {active && (

@@ -812,7 +812,7 @@ function processCustomerPurchaseInState(gameState, customerId, purchasedAt) {
                 state: 'eating',
                 eatingAt: purchasedAt,
                 purchase,
-                thought: `☕🍽️ Combo +20% (+${comboBonusGold}G): ${chosenFood.recipe.name} & ${chosenBrew.recipe.name}`,
+                thought: `Combo +20% (+${comboBonusGold}G): ${chosenFood.recipe.name} & ${chosenBrew.recipe.name}`,
               }
             : customer
         ),
@@ -1901,7 +1901,7 @@ export function GameProvider({ children, initialState }) {
             nextCustomers = prev.exitPos
               ? nextCustomers.map((c) =>
                   c.id === payingGuest.id
-                    ? { ...c, state: 'leaving', leavingAt: tickNow, thought: 'Bye-bye! ✨' }
+                    ? { ...c, state: 'leaving', leavingAt: tickNow, thought: 'Bye-bye!' }
                     : c
                 )
               : nextCustomers.filter((c) => c.id !== payingGuest.id);
@@ -2949,7 +2949,7 @@ export function GameProvider({ children, initialState }) {
           customers: prev.exitPos
             ? prev.customers.map((c) =>
                 c.id === customerId
-                  ? { ...c, state: 'leaving', leavingAt: checkoutTime, thought: 'Bye-bye! ✨' }
+                  ? { ...c, state: 'leaving', leavingAt: checkoutTime, thought: 'Bye-bye!' }
                   : c
               )
             : prev.customers.filter((c) => c.id !== customerId),
@@ -3498,6 +3498,8 @@ export function GameProvider({ children, initialState }) {
             lastApothecaryResult: {
               id: Date.now(),
               type: 'brew',
+              artType: 'recipe',
+              artId: brewRecipe.id,
               isNewDiscovery: isFirstDiscovery,
               stars: isFirstDiscovery ? 5 : 4,
               name: brewRecipe.name,
@@ -3530,6 +3532,7 @@ export function GameProvider({ children, initialState }) {
             lastApothecaryResult: {
               id: Date.now(),
               type: 'fizz',
+              artType: 'effect',
               isNewDiscovery: false,
               stars: 2,
               name: 'Twilight Herbal Fizz',
@@ -3585,6 +3588,8 @@ export function GameProvider({ children, initialState }) {
           lastApothecaryResult: {
             id: Date.now(),
             type: 'formula',
+            artType: formula.output.type,
+            artId: formula.output.id,
             isNewDiscovery: !alreadyDiscovered,
             stars: 4,
             name: outputLabel,
@@ -3628,6 +3633,7 @@ export function GameProvider({ children, initialState }) {
             lastApothecaryResult: {
               id: Date.now(),
               type: 'fizz',
+              artType: 'effect',
               isNewDiscovery: false,
               stars: 2,
               name: 'Flickering Rune Spark',
@@ -3681,6 +3687,8 @@ export function GameProvider({ children, initialState }) {
           lastApothecaryResult: {
             id: Date.now(),
             type: 'rune',
+            artType: 'rune',
+            artId: runeOut.id,
             isNewDiscovery: !alreadyDiscovered,
             stars: 5,
             name: runeOut.name,

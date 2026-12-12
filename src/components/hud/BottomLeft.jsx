@@ -1,18 +1,9 @@
 import { useMemo, useState } from 'react';
-import {
-  BookOpen,
-  Package,
-  Plus,
-  Refrigerator,
-  ShoppingBasket,
-  Snowflake,
-  Sparkles,
-  Sprout,
-  Trash2,
-} from 'lucide-react';
+import { Plus } from 'lucide-react';
 import { useGame } from '../../context/useGame';
 import IndexModal from '../stations/IndexModal';
 import GameIcon from '../assets/GameIcon';
+import GameArtIcon from '../assets/GameArtIcon';
 import CozyScallopedDrawer, {
   CozyDetailRow,
   CozyDrawerControls,
@@ -41,6 +32,10 @@ const SORT_OPTIONS = [
   { id: 'name', label: 'A–Z' },
 ];
 
+const createGameIcon = (name) => function InventoryGameIcon({ className }) {
+  return <GameIcon name={name} className={className} />;
+};
+
 export default function BottomLeft() {
   const {
     state,
@@ -66,16 +61,16 @@ export default function BottomLeft() {
 
   const drawerTabs = useMemo(
     () => [
-      { id: 'ingredients', label: 'Pantry Goods', icon: ShoppingBasket },
+      { id: 'ingredients', label: 'Pantry Goods', icon: createGameIcon('ingredients') },
       {
         id: 'storage',
         label: 'Pantry Storage',
-        icon: Refrigerator,
+        icon: createGameIcon('appliance'),
         count: spoiledItems.length > 0 ? spoiledItems.length : undefined,
       },
-      { id: 'recipes', label: 'Recipes', icon: BookOpen },
-      { id: 'seeds', label: 'Seeds', icon: Sprout },
-      { id: 'runes', label: 'Runes', icon: Sparkles },
+      { id: 'recipes', label: 'Recipes', icon: createGameIcon('recipes') },
+      { id: 'seeds', label: 'Seeds', icon: createGameIcon('mode-garden') },
+      { id: 'runes', label: 'Runes', icon: createGameIcon('mode-runes') },
     ],
     [spoiledItems.length]
   );
@@ -219,11 +214,14 @@ export default function BottomLeft() {
   const buildSpotlight = (entry) => {
     if (!entry) return null;
     const item = entry.raw;
+    const artId = entry.kind === 'spoiled' ? item.originalId : entry.id;
+    const artType = entry.kind === 'spoiled' || entry.kind === 'storage' ? 'ingredient' : entry.kind;
+    const art = <GameArtIcon type={artType} id={artId} className="h-16 w-16" />;
 
     if (entry.kind === 'spoiled') {
       return {
         id: entry.key,
-        art: entry.icon,
+        art,
         title: entry.name,
         accentColor: 'var(--color-coral)',
         accentLabel: 'Spoiled · Blocking Slots',
@@ -240,7 +238,7 @@ export default function BottomLeft() {
         actions: [
           {
             label: `Compost (${usage.spoiled})`,
-            icon: <Trash2 className="h-3.5 w-3.5" />,
+            icon: <GameIcon name="utility-trash" className="h-3.5 w-3.5" />,
             variant: 'coral',
             onClick: () => compostSpoiledFood(),
           },
@@ -276,7 +274,7 @@ export default function BottomLeft() {
         if (item.requiresCold && !inFridge && (item.qty || 0) > 0) {
           actions.push({
             label: 'Chill',
-            icon: <Snowflake className="h-3.5 w-3.5" />,
+            icon: <GameIcon name="effect-cold" className="h-3.5 w-3.5" />,
             variant: 'honey',
             onClick: () => moveIngredientStorage(item.id, 'fridge'),
           });
@@ -285,7 +283,7 @@ export default function BottomLeft() {
         if (item.storage !== 'fridge') {
           actions.push({
             label: 'To Fridge',
-            icon: <Snowflake className="h-3.5 w-3.5" />,
+            icon: <GameIcon name="effect-cold" className="h-3.5 w-3.5" />,
             variant: 'dark',
             onClick: () => moveIngredientStorage(item.id, 'fridge'),
           });
@@ -308,7 +306,7 @@ export default function BottomLeft() {
 
       return {
         id: entry.key,
-        art: item.icon,
+        art,
         title: item.name,
         accentColor,
         accentLabel: item.category || item.rarity || 'Pantry Ingredient',
@@ -342,7 +340,7 @@ export default function BottomLeft() {
       const stocked = state.cafeStock?.[item.id] || 0;
       return {
         id: entry.key,
-        art: item.emoji,
+        art,
         title: item.name,
         accentColor: 'var(--color-honey)',
         accentLabel: (item.appliance || 'kitchen').replaceAll('_', ' '),
@@ -385,7 +383,7 @@ export default function BottomLeft() {
     if (entry.kind === 'seed') {
       return {
         id: entry.key,
-        art: item.icon,
+        art,
         title: item.name,
         accentColor: 'var(--color-sage)',
         accentLabel: 'Garden Seed',
@@ -399,7 +397,7 @@ export default function BottomLeft() {
         actions: [
           {
             label: 'Plant in Garden',
-            icon: <Sprout className="h-3.5 w-3.5" />,
+            icon: <GameIcon name="mode-garden" className="h-3.5 w-3.5" />,
             variant: 'dark',
             onClick: () => {
               setModal(null);
@@ -412,7 +410,7 @@ export default function BottomLeft() {
 
     return {
       id: entry.key,
-      art: item.icon,
+      art,
       title: item.name,
       accentColor: 'var(--color-lilac)',
       accentLabel: 'Arcane Rune',
@@ -426,7 +424,7 @@ export default function BottomLeft() {
       actions: [
         {
           label: 'Open Rune Altar',
-          icon: <Sparkles className="h-3.5 w-3.5" />,
+          icon: <GameIcon name="mode-runes" className="h-3.5 w-3.5" />,
           variant: 'dark',
           onClick: () => {
             setModal(null);
@@ -443,7 +441,7 @@ export default function BottomLeft() {
       <div className="mb-2.5 space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-1.5 rounded-2xl bg-cream-light px-3 py-2 text-[11px] font-extrabold text-ink-soft">
           <span className="flex items-center gap-1.5">
-            <Package className="h-3.5 w-3.5 text-taupe" />
+            <GameIcon name="hud-pantry" className="h-3.5 w-3.5" />
             {usage.totalUsed}/{capacities.total}
           </span>
           <div className="flex items-center gap-1.5 text-[10px]">
@@ -484,7 +482,7 @@ export default function BottomLeft() {
             onClick={compostSpoiledFood}
             className="cozy-pill cozy-pill-coral w-full py-2 text-xs"
           >
-            <Trash2 className="h-3.5 w-3.5" />
+            <GameIcon name="utility-trash" className="h-3.5 w-3.5" />
             <span>Compost Spoiled (Free {usage.spoiled} Slots)</span>
           </button>
         )}
@@ -499,7 +497,7 @@ export default function BottomLeft() {
           onClick={() => setModal('index')}
           className="cozy-hud-btn h-10 px-4 text-xs"
         >
-          <GameIcon name="recipes" className="h-4 w-4" />
+          <GameIcon name="hud-index" className="h-4 w-4" />
           <span className="font-display">Index</span>
         </button>
 
@@ -509,7 +507,7 @@ export default function BottomLeft() {
           className="cozy-hud-btn relative h-auto rounded-full py-2 pl-2 pr-5"
         >
           <span className="flex h-10 w-10 items-center justify-center rounded-full bg-honey">
-            <GameIcon name="ingredients" className="h-5 w-5" />
+            <GameIcon name="hud-pantry" className="h-5 w-5" />
           </span>
           <div className="text-left">
             <div className="font-display text-sm font-bold leading-tight text-espresso">Pantry</div>
@@ -589,7 +587,7 @@ export default function BottomLeft() {
                     corner={
                       inFridge ? (
                         <span className="flex h-5 w-5 items-center justify-center rounded-full bg-sky-soft text-sky-ink ring-2 ring-cream">
-                          <Snowflake className="h-3 w-3" strokeWidth={2.8} />
+                          <GameIcon name="effect-cold" className="h-3 w-3" />
                         </span>
                       ) : isSpoiled ? (
                         <span className="flex h-5 w-5 items-center justify-center rounded-full bg-coral text-[9px] font-black text-white ring-2 ring-cream">
@@ -598,7 +596,11 @@ export default function BottomLeft() {
                       ) : null
                     }
                   >
-                    {entry.icon}
+                    <GameArtIcon
+                      type={entry.kind === 'spoiled' || entry.kind === 'storage' ? 'ingredient' : entry.kind}
+                      id={entry.kind === 'spoiled' ? entry.raw.originalId : entry.id}
+                      className="h-10 w-10"
+                    />
                   </CozySlot>
                 );
               })}

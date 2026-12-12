@@ -1,14 +1,7 @@
 import { useMemo, useState } from 'react';
-import {
-  Check,
-  Gift,
-  HelpCircle,
-  Mail,
-  MailOpen,
-  Sparkles,
-  Trash2,
-} from 'lucide-react';
+import { Check } from 'lucide-react';
 import { useGame } from '../../context/useGame';
+import GameArtIcon from '../assets/GameArtIcon';
 import GameIcon from '../assets/GameIcon';
 import CozyCloseButton from '../ui/CozyCloseButton';
 import CozySlidingTabs from '../ui/CozySlidingTabs';
@@ -79,7 +72,8 @@ export default function MailModal({ open, onClose }) {
     const found = pools.find((entry) => entry.id === item.id);
     return {
       name: found?.name || item.id.replace(/^(seed_|rune_)/, '').replaceAll('_', ' '),
-      icon: found?.icon || (item.type === 'rune' ? '🔮' : '🌱'),
+      artType: item.type || 'ingredient',
+      artId: item.id,
     };
   };
 
@@ -125,7 +119,7 @@ export default function MailModal({ open, onClose }) {
         <div className="flex flex-wrap items-center gap-6">
           <div className="flex items-center gap-3">
             <span className="flex h-12 w-12 items-center justify-center rounded-full bg-cream-light text-espresso">
-              <Mail className="h-6 w-6" strokeWidth={2.4} />
+              <GameIcon name="topbar-mail" className="h-6 w-6" />
             </span>
             <h1 className="font-display text-2xl font-bold tracking-tight text-espresso">
               PocketPost Box
@@ -146,7 +140,7 @@ export default function MailModal({ open, onClose }) {
 
         <div className="relative flex items-center gap-2.5">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-cream-light px-4 py-2 text-xs font-extrabold text-ink-soft">
-            <Mail className="h-3.5 w-3.5 text-taupe" strokeWidth={2.6} />
+            <GameIcon name="topbar-mail" className="h-3.5 w-3.5" />
             <span>
               Mail: <span className="tabular-nums text-espresso">{activeMail.length}</span>/1000
             </span>
@@ -160,7 +154,7 @@ export default function MailModal({ open, onClose }) {
             title="How PocketPost works"
             className={`cozy-icon-btn ${showHelp ? '!bg-cocoa-soft !text-cream-light' : ''}`}
           >
-            <HelpCircle className="h-5 w-5" strokeWidth={2.5} />
+            <GameIcon name="topbar-help" className="h-5 w-5" />
           </button>
 
           <CozyCloseButton onClick={onClose} label="Close PocketPost Box" />
@@ -219,11 +213,11 @@ export default function MailModal({ open, onClose }) {
                         }`}
                       >
                         {hasUnclaimed ? (
-                          <Gift className="h-5 w-5 text-amber-ink" strokeWidth={2.4} />
+                          <GameIcon name="utility-download" className="h-5 w-5" />
                         ) : letter.read ? (
-                          <MailOpen className="h-5 w-5" strokeWidth={2.2} />
+                          <GameIcon name="topbar-mail" className="h-5 w-5" />
                         ) : (
-                          <Mail className="h-5 w-5" strokeWidth={2.4} />
+                          <GameIcon name="topbar-mail" className="h-5 w-5" />
                         )}
                         {(!letter.read || hasUnclaimed) && (
                           <span className="absolute -right-1 -top-1 h-3 w-3 rounded-full bg-coral ring-2 ring-cream-light" />
@@ -261,7 +255,7 @@ export default function MailModal({ open, onClose }) {
                   onClick={() => deleteReadMail(tab)}
                   className="cozy-pill cozy-pill-dark flex-1 py-3"
                 >
-                  <Trash2 className="h-4 w-4" strokeWidth={2.4} />
+                  <GameIcon name="utility-trash" className="h-4 w-4" />
                   <span>Delete Read</span>
                 </button>
                 <button
@@ -270,7 +264,7 @@ export default function MailModal({ open, onClose }) {
                   onClick={() => claimAllMail(tab)}
                   className="cozy-pill cozy-pill-honey flex-1 py-3"
                 >
-                  <Sparkles className="h-4 w-4" strokeWidth={2.5} />
+                  <GameIcon name="effect-sparkle" className="h-4 w-4" />
                   <span>Claim All{unclaimedCount > 0 ? ` (${unclaimedCount})` : ''}</span>
                 </button>
               </div>
@@ -317,7 +311,7 @@ export default function MailModal({ open, onClose }) {
                     <div className="mt-6">
                       <div className="flex items-center justify-between gap-2">
                         <h3 className="flex items-center gap-1.5 font-display text-sm font-bold text-espresso">
-                          <Gift className="h-4 w-4 text-amber-ink" strokeWidth={2.5} />
+                          <GameIcon name="utility-download" className="h-4 w-4" />
                           <span>Attachments</span>
                         </h3>
                         <span className="text-xs font-extrabold text-amber-ink">
@@ -355,8 +349,8 @@ export default function MailModal({ open, onClose }) {
                           const meta = lookupItemMeta(item);
                           return (
                             <div key={`${item.type}-${item.id}`} className="flex flex-col items-center gap-1">
-                              <div className="relative flex h-16 w-16 items-center justify-center rounded-full bg-cream text-2xl ring-2 ring-tab">
-                                <span>{meta.icon}</span>
+                              <div className="relative flex h-16 w-16 items-center justify-center rounded-full bg-cream ring-2 ring-tab">
+                                <GameArtIcon type={meta.artType} id={meta.artId} className="h-11 w-11" />
                                 <span className="absolute -bottom-1 rounded-full bg-cocoa px-2 py-0.5 text-[10px] font-black text-cream-light">
                                   ×{item.qty}
                                 </span>
@@ -387,7 +381,7 @@ export default function MailModal({ open, onClose }) {
                           onClick={() => claimMailAttachment(selectedLetter.id)}
                           className="cozy-pill cozy-pill-honey px-6 py-3"
                         >
-                          <Gift className="h-4 w-4" strokeWidth={2.5} />
+                          <GameIcon name="utility-download" className="h-4 w-4" />
                           <span>Claim Attachments</span>
                         </button>
                       )
@@ -411,7 +405,7 @@ export default function MailModal({ open, onClose }) {
                         : 'hover:!bg-coral-soft hover:!text-coral'
                     }`}
                   >
-                    <Trash2 className="h-5 w-5" strokeWidth={2.3} />
+                    <GameIcon name="utility-trash" className="h-5 w-5" />
                   </button>
                 </div>
               </article>

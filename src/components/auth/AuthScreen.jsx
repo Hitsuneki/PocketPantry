@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Eye, EyeOff, LockKeyhole, LogIn, Sparkles, UserPlus } from 'lucide-react';
 import { api } from '../../services/api';
+import GameIcon from '../assets/GameIcon';
 import CozySlidingTabs from '../ui/CozySlidingTabs';
 
 const AUTH_TABS = [
@@ -65,7 +66,7 @@ export default function AuthScreen({ onAuthenticated }) {
       <section className="cozy-sheet w-full max-w-md animate-pop-in p-6 sm:p-8">
         <header className="text-center">
           <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-honey-soft text-3xl ring-4 ring-cream-light">
-            🥧
+            <GameIcon name="effect-pie-mark" className="h-10 w-10" />
           </div>
           <h1 className="mt-3 font-display text-3xl font-bold text-espresso">Pocket Pantry</h1>
           <p className="mt-1 text-sm font-bold text-taupe">Welcome back to the woodland café</p>

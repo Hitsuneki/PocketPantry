@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { Clock, Lock, Package, RefreshCw, Sparkles, Store } from 'lucide-react';
+import { Clock, Lock, Package, Sparkles, Store } from 'lucide-react';
 import { useGame } from '../../context/useGame';
 import { MarketKeeperMascot } from '../assets/IsometricSprites';
+import GameArtIcon from '../assets/GameArtIcon';
 import GameIcon from '../assets/GameIcon';
 import CozyModal from '../ui/CozyModal';
 import CozyGoldPill from '../ui/CozyGoldPill';
@@ -103,7 +104,7 @@ export default function MarketModal({ onClose }) {
               canRefresh ? 'cozy-pill-honey' : 'cozy-pill-soft'
             }`}
           >
-            <RefreshCw className="h-3.5 w-3.5" />
+            <GameIcon name="utility-refresh" className="h-3.5 w-3.5" />
             <span>Refresh · {refreshCost}G</span>
           </button>
         </div>
@@ -138,7 +139,7 @@ export default function MarketModal({ onClose }) {
                         soldOut ? 'opacity-45 grayscale-[0.4]' : ''
                       }`}
                     >
-                      {slot.icon}
+                      <GameArtIcon type={slot.itemType} id={slot.itemId} className="h-12 w-12" />
                     </span>
 
                     <div className="min-w-0 flex-1">
@@ -256,7 +257,7 @@ export default function MarketModal({ onClose }) {
                         soldOut ? 'opacity-45 grayscale-[0.4]' : ''
                       }`}
                     >
-                      {slot.icon}
+                      <GameArtIcon type={slot.itemType} id={slot.itemId} className="h-12 w-12" />
                     </span>
                     <div className="min-w-0 flex-1">
                       <h3 className="truncate font-display text-base font-bold text-espresso">

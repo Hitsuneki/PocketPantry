@@ -1,10 +1,7 @@
 import { useEffect, useState } from 'react';
 import {
-  ArrowLeft,
-  Mail,
   Pause,
   Play,
-  Settings,
   Shuffle,
   SkipBack,
   SkipForward,
@@ -112,7 +109,7 @@ export default function TopRightBar({ onOpenMarket, onOpenStaff, onLogout, custo
             onClick={exitCustomization}
             className="cozy-pill cozy-pill-dark h-12 px-5 shadow-[0_8px_22px_-12px_rgb(62_49_38/0.6)]"
           >
-            <ArrowLeft className="h-4 w-4" strokeWidth={2.8} />
+            <GameIcon name="topbar-back" className="h-4 w-4" />
             <span className="font-display">Save &amp; Back to Café</span>
           </button>
         )}
@@ -125,7 +122,7 @@ export default function TopRightBar({ onOpenMarket, onOpenStaff, onLogout, custo
           title="PocketPost Box"
           className="cozy-hud-btn relative w-12 px-0"
         >
-          <Mail className="h-5 w-5 text-espresso" strokeWidth={2.4} />
+          <GameIcon name="topbar-mail" className="h-5 w-5" />
           {unreadCount > 0 && <span className="cozy-badge-count">{unreadCount}</span>}
         </button>
 
@@ -140,7 +137,7 @@ export default function TopRightBar({ onOpenMarket, onOpenStaff, onLogout, custo
           title="Café Settings"
           className="cozy-hud-btn w-12 px-0"
         >
-          <Settings className="h-5 w-5 text-espresso" strokeWidth={2.4} />
+          <GameIcon name="topbar-settings" className="h-5 w-5" />
         </button>
       </div>
 
@@ -153,7 +150,7 @@ export default function TopRightBar({ onOpenMarket, onOpenStaff, onLogout, custo
         onClose={() => setOpenPanel(null)}
         title="Café Settings"
         subtitle="Audio, ambience & account"
-        icon={<Settings className="h-5 w-5 text-espresso" strokeWidth={2.4} />}
+        icon={<GameIcon name="topbar-settings" className="h-5 w-5" />}
         size="sm"
       >
         <div className="space-y-3.5">
@@ -162,10 +159,7 @@ export default function TopRightBar({ onOpenMarket, onOpenStaff, onLogout, custo
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2.5 font-bold text-espresso">
                 <span className="flex h-8 w-8 items-center justify-center rounded-full bg-cream">
-                  <GameIcon
-                    name={state.settings.sfxEnabled ? 'sfx-on' : 'sfx-off'}
-                    className="h-4 w-4"
-                  />
+                  <GameIcon name="topbar-sfx" className="h-4 w-4" />
                 </span>
                 <span className="text-sm font-extrabold">Sound Effects (SFX)</span>
               </div>
@@ -201,7 +195,7 @@ export default function TopRightBar({ onOpenMarket, onOpenStaff, onLogout, custo
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2.5 font-bold text-espresso">
                 <span className="flex h-8 w-8 items-center justify-center rounded-full bg-cream">
-                  <GameIcon name={bgmEnabled ? 'bgm-on' : 'bgm-off'} className="h-4 w-4" />
+                  <GameIcon name="topbar-music" className="h-4 w-4" />
                 </span>
                 <span className="text-sm font-extrabold">Cozy Ambience (BGM)</span>
               </div>
@@ -321,7 +315,7 @@ export default function TopRightBar({ onOpenMarket, onOpenStaff, onLogout, custo
               }}
               className="cozy-pill cozy-pill-soft py-3"
             >
-              <GameIcon name="reset" className="h-4 w-4" />
+              <GameIcon name="utility-refresh" className="h-4 w-4" />
               <span>Reset Demo</span>
             </button>
 
@@ -346,7 +340,7 @@ export default function TopRightBar({ onOpenMarket, onOpenStaff, onLogout, custo
               }}
               className={`cozy-pill py-3 ${confirmLogout ? 'cozy-pill-coral' : 'cozy-pill-dark'}`}
             >
-              <GameIcon name="logout" className="h-4 w-4 brightness-200" />
+              <GameIcon name="topbar-logout" className="h-4 w-4 brightness-200" />
               <span>{confirmLogout ? 'Confirm Logout' : 'Logout'}</span>
             </button>
           </div>

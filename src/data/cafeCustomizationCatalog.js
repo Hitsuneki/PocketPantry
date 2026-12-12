@@ -289,6 +289,19 @@ const themedAppliances = CUSTOMIZATION_THEMES.flatMap((theme) =>
         },
       ];
     }
+    if (baseType === 'stove' || baseType === 'microwave') {
+      const variantId = `cozy_mintdrop_${baseType}`;
+      const applianceName = baseType === 'stove' ? 'Stove' : 'Microwave';
+      return [
+        item,
+        {
+          ...item,
+          id: variantId,
+          name: `Mintdrop ${applianceName}`,
+          variant_id: variantId,
+        },
+      ];
+    }
     return [item];
   })
 );

@@ -26,6 +26,8 @@ import {
 import { getGardenEcosystemStatus } from '../../context/GameContext';
 import { useGame } from '../../context/useGame';
 import { TILE_H, TILE_W } from '../assets/IsometricSprites';
+import GameArtIcon from '../assets/GameArtIcon';
+import GameIcon from '../assets/GameIcon';
 import { PollinatorSwarmOverlay } from './GardenCropSprite';
 import GardenTileCell from './GardenTileCell';
 import CozyGoldPill from '../ui/CozyGoldPill';
@@ -335,7 +337,7 @@ export default function GardenViewport() {
             ? `Click/Drag to Harvest!${tierFootprint}`
             : !tile.isWatered
               ? `Water (-25% time)${tierFootprint}${tile.fertilizerType ? ' · Fertilized' : ''}`
-              : `${formatClock(tile.harvestAt - now)} left${tile.fertilizerType ? ' · Fertilized ✨' : ''}`,
+              : `${formatClock(tile.harvestAt - now)} left${tile.fertilizerType ? ' · Fertilized' : ''}`,
       };
     }
     const decWin = DECAY_WINDOWS_MS[soil] || 600_000;
@@ -524,7 +526,10 @@ export default function GardenViewport() {
             }`}
           >
             <div className="font-display font-bold">
-              {ecoStatus.active ? '🐝 Pollinators Active!' : '🐝 Pollinators Resting'}
+              <span className="inline-flex items-center gap-1">
+                <GameIcon name="effect-pollinator-bee" className="h-4 w-4" />
+                {ecoStatus.active ? 'Pollinators Active!' : 'Pollinators Resting'}
+              </span>
             </div>
             <div className="mt-0.5 text-[10px] font-bold leading-snug">
               {ecoStatus.active
@@ -597,14 +602,14 @@ export default function GardenViewport() {
                     }`}
                   >
                     <span className="flex h-8 w-8 items-center justify-center rounded-full bg-sage-soft text-base">
-                      {seed.icon}
+                      <GameArtIcon type="seed" id={seed.id} className="h-7 w-7" />
                     </span>
                     <div>
                       <div className="font-display text-xs font-bold leading-tight text-espresso">
                         {seed.name}
                       </div>
                       <div className="text-[10px] font-extrabold text-sage-deep">
-                        ×{seed.qty} • {seed.growSeconds}s {ing?.requiresCold ? '❄️' : ''}
+                        ×{seed.qty} • {seed.growSeconds}s {ing?.requiresCold && <GameIcon name="effect-cold" className="inline h-3 w-3" />}
                       </div>
                     </div>
                   </button>
@@ -637,7 +642,7 @@ export default function GardenViewport() {
                     }`}
                   >
                     <span className="flex h-8 w-8 items-center justify-center rounded-full bg-lilac-soft text-base">
-                      {fert.icon}
+                      <GameArtIcon type="ingredient" id={fert.id} className="h-7 w-7" />
                     </span>
                     <div>
                       <div className="font-display text-xs font-bold leading-tight text-espresso">
@@ -773,7 +778,7 @@ export default function GardenViewport() {
                   <span className="absolute left-1.5 top-1 text-[10px] font-extrabold leading-none text-taupe">
                     {tool.hotkey}
                   </span>
-                  <span className="text-lg leading-none">{tool.icon}</span>
+                  <GameArtIcon type="tool" id={tool.id} className="h-7 w-7" />
                   <span className="mt-1 font-display text-[10px] font-bold leading-none text-espresso">
                     {tool.label}
                   </span>
@@ -828,8 +833,8 @@ export default function GardenViewport() {
         <div className="mt-3 space-y-2 text-xs font-bold text-espresso">
           <div className="flex items-center justify-between rounded-2xl bg-card px-4 py-3">
             <span className="flex items-center gap-2">
-              <span className="flex h-7 w-7 items-center justify-center rounded-full bg-coral-soft text-sm">
-                🦠
+              <span className="flex h-7 w-7 items-center justify-center rounded-full bg-coral-soft">
+                <GameIcon name="effect-leaf" className="h-4 w-4" />
               </span>
               Spoiled Food (+35 pts ea)
             </span>
@@ -870,7 +875,7 @@ export default function GardenViewport() {
               >
                 <div className="flex items-center gap-3">
                   <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-slot text-2xl">
-                    {tool.icon}
+                    <GameArtIcon type="tool" id={tool.id} className="h-8 w-8" />
                   </span>
                   <div>
                     <div className="font-display text-sm font-bold text-espresso">
@@ -926,7 +931,11 @@ export default function GardenViewport() {
 
         {activeTotemRune && (
           <div className="mt-3 flex items-center justify-between gap-2 rounded-2xl bg-sky-soft px-4 py-2.5 text-xs font-extrabold text-sky-ink">
-            <span>✨ Active: {activeTotemRune.replace(/_/g, ' ')}</span>
+            <span className="inline-flex items-center gap-1">
+              <GameIcon name="effect-sparkle" className="h-4 w-4" />
+              <GameArtIcon type="rune" id={activeTotemRune} className="h-5 w-5" />
+              Active: {activeTotemRune.replace(/_/g, ' ')}
+            </span>
             <button
               type="button"
               onClick={() => socketTotemRune('')}
@@ -950,7 +959,7 @@ export default function GardenViewport() {
               >
                 <div className="flex items-center gap-2.5">
                   <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-lilac-soft text-xl">
-                    {rune.icon}
+                    <GameArtIcon type="rune" id={rune.id} className="h-8 w-8" />
                   </span>
                   <div>
                     <div className="font-display text-xs font-bold text-espresso">

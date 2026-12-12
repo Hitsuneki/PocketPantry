@@ -47,6 +47,7 @@ export default function ProfileCard() {
       >
         <div className="relative">
           <CritterAvatar />
+          <GameIcon name="profile-frame" className="absolute -left-1 -top-1 h-12 w-12" />
           <span className="absolute -bottom-1.5 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-honey px-2 text-[10px] font-black leading-[16px] text-espresso ring-2 ring-cream-light">
             Lv.{player.level}
           </span>
@@ -70,7 +71,8 @@ export default function ProfileCard() {
             <div className="cozy-track h-2 flex-1">
               <span style={{ width: `${xpPct}%` }} />
             </div>
-            <span className="text-[10px] font-extrabold tabular-nums text-taupe">
+            <span className="inline-flex items-center gap-0.5 text-[10px] font-extrabold tabular-nums text-taupe">
+              <GameIcon name="xp" className="h-3 w-3" />
               {player.xp}/{player.xpToNext}
             </span>
           </div>

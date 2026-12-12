@@ -165,7 +165,7 @@ const GardenTileCell = memo(function GardenTileCell({
           <GardenCropSprite
             stage={stage}
             botanicaClass={getBotanicaClass(seedMeta?.ingredientId)}
-            icon={seedMeta?.icon}
+            cropId={seedMeta?.ingredientId}
             isWatered={isWatered}
             fertilizerType={tile?.fertilizerType}
           />

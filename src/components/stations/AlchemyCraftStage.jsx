@@ -3,6 +3,8 @@ import { ChevronDown, ChevronUp, Minus, Play, Plus, RotateCcw, Sparkles, Star } 
 import { CAULDRON_FORMULAS, RUNE_ALTAR_FORMULAS } from '../../data/apothecary';
 import { COOK_RECIPES, sortItemIds } from '../../data/recipes';
 import { useGame } from '../../context/useGame';
+import GameArtIcon from '../assets/GameArtIcon';
+import GameIcon from '../assets/GameIcon';
 import { CustomerCritterSprite, PetSprite } from '../assets/IsometricSprites';
 import CozyModal from '../ui/CozyModal';
 
@@ -48,7 +50,11 @@ function ArcaneSlotCard({ index, item, onRemove, slotLabel, earClass }) {
 
       {item ? (
         <>
-          <span className="relative z-10 text-xl leading-none sm:text-2xl">{item.icon}</span>
+          <GameArtIcon
+            type={item.id.startsWith('rune_') ? 'rune' : 'ingredient'}
+            id={item.id}
+            className="relative z-10 h-9 w-9 sm:h-11 sm:w-11"
+          />
           <span className="relative z-10 mt-0.5 line-clamp-1 w-full px-1 font-display text-[10px] font-bold text-espresso">
             {item.name}
           </span>
@@ -283,7 +289,11 @@ export default function AlchemyCraftStage({
                     }`}
                   >
                     <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-cream-light text-lg">
-                      {item.icon}
+                      <GameArtIcon
+                        type={item.id.startsWith('rune_') ? 'rune' : 'ingredient'}
+                        id={item.id}
+                        className="h-7 w-7"
+                      />
                     </span>
                     <div className="min-w-0 flex-1">
                       <div className="truncate font-display text-xs font-bold text-espresso">
@@ -362,7 +372,11 @@ export default function AlchemyCraftStage({
               </div>
 
               <div className="flex h-24 w-24 shrink-0 items-center justify-center rounded-full bg-cream-light text-5xl ring-2 ring-lilac">
-                {result.icon}
+                {result.artType === 'effect' ? (
+                  <GameIcon name="effect-sparkle" className="h-14 w-14" />
+                ) : (
+                  <GameArtIcon type={result.artType} id={result.artId} className="h-16 w-16" />
+                )}
               </div>
 
               <div className="pointer-events-none hidden sm:block">

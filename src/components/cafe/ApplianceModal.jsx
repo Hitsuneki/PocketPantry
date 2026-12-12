@@ -4,6 +4,7 @@ import { PLACEABLE_CATALOG, getApplianceUpgradeCost } from '../../data/seedData'
 import { CUSTOMIZATION_THEMES, THEMED_PLACEABLE_ITEMS } from '../../data/cafeCustomizationCatalog';
 import { getApplianceAssetUrl } from '../../data/cafeAssetManifest';
 import { useGame } from '../../context/useGame';
+import GameArtIcon from '../assets/GameArtIcon';
 import GameIcon from '../assets/GameIcon';
 import CozyModal from '../ui/CozyModal';
 import CozyGoldPill from '../ui/CozyGoldPill';
@@ -200,8 +201,8 @@ export default function ApplianceModal({ target, onClose }) {
               }`}
             >
               <div className="flex items-center gap-2.5">
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-slot/70 text-xl">
-                  {recipe?.emoji}
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-slot/70">
+                  {recipe && <GameArtIcon type="recipe" id={recipe.id} className="h-7 w-7" />}
                 </span>
                 <div className="min-w-0 flex-1">
                   <div className="truncate font-display text-xs font-bold text-espresso">
@@ -282,7 +283,7 @@ export default function ApplianceModal({ target, onClose }) {
                   >
                     <div className="flex items-start gap-2.5">
                       <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-cream-light text-2xl">
-                        {recipe.emoji}
+                        <GameArtIcon type="recipe" id={recipe.id} className="h-8 w-8" />
                       </span>
                       <div className="min-w-0">
                         <div className="font-display text-sm font-bold text-espresso">
@@ -303,7 +304,7 @@ export default function ApplianceModal({ target, onClose }) {
                                     : 'bg-coral-soft text-coral'
                                 }`}
                               >
-                                {invItem?.icon} {invItem?.name} {invItem?.qty ?? 0}/{qty}
+                                <GameArtIcon type="ingredient" id={ingId} className="inline h-4 w-4" /> {invItem?.name} {invItem?.qty ?? 0}/{qty}
                               </span>
                             );
                           })}

@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { ChevronDown, ChevronUp, Minus, Play, Plus, RotateCcw, Sparkles, Star } from 'lucide-react';
 import { COOK_RECIPES, sortItemIds } from '../../data/recipes';
 import { useGame } from '../../context/useGame';
+import GameArtIcon from '../assets/GameArtIcon';
+import GameIcon from '../assets/GameIcon';
 import { CustomerCritterSprite, PetSprite } from '../assets/IsometricSprites';
 import CozyModal from '../ui/CozyModal';
 
@@ -47,7 +49,7 @@ function EarToppedSlotCard({ index, item, onRemove, accentClass }) {
 
       {item ? (
         <>
-          <span className="relative z-10 mt-0.5 text-2xl leading-none sm:text-3xl">{item.icon}</span>
+          <GameArtIcon type="ingredient" id={item.id} className="relative z-10 mt-0.5 h-10 w-10 sm:h-12 sm:w-12" />
           <span className="relative z-10 mt-1 line-clamp-1 w-full px-1 font-display text-[11px] font-bold text-espresso">
             {item.name}
           </span>
@@ -265,7 +267,7 @@ export default function KitchenCraftStage({
                     }`}
                   >
                     <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-cream-light text-lg">
-                      {item.icon}
+                      <GameArtIcon type="ingredient" id={item.id} className="h-8 w-8" />
                     </span>
                     <div className="min-w-0 flex-1">
                       <div className="truncate font-display text-xs font-bold text-espresso">
@@ -354,7 +356,11 @@ export default function KitchenCraftStage({
               </div>
 
               <div className="cozy-ring flex h-24 w-24 shrink-0 items-center justify-center rounded-full bg-cream-light text-5xl">
-                {resultRecipe?.emoji || '🍲'}
+                {resultRecipe ? (
+                  <GameArtIcon type="recipe" id={resultRecipe.id} className="h-16 w-16" />
+                ) : (
+                  <GameIcon name="effect-sparkle" className="h-12 w-12" />
+                )}
               </div>
 
               <div className="pointer-events-none hidden sm:block">

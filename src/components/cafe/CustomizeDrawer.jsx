@@ -1,10 +1,7 @@
 import { useMemo, useState } from 'react';
 import {
-  Armchair,
   Check,
-  Compass,
   Flame,
-  Paintbrush,
   Sparkles,
   Sprout,
   UtensilsCrossed,
@@ -27,11 +24,15 @@ import CozyScallopedDrawer, {
 } from '../ui/CozyScallopedDrawer';
 
 const CATEGORIES = [
-  { id: 'appliances', label: 'Appliances', icon: Flame },
-  { id: 'furniture', label: 'Furniture', icon: Armchair },
-  { id: 'structure', label: 'Structure', icon: Paintbrush },
-  { id: 'flow_decor', label: 'Flow & Decor', icon: Compass },
+  { id: 'appliances', label: 'Appliances', icon: 'customize-appliances' },
+  { id: 'furniture', label: 'Furniture', icon: 'customize-furniture' },
+  { id: 'structure', label: 'Structure', icon: 'customize-structure' },
+  { id: 'flow_decor', label: 'Flow & Decor', icon: 'customize-pets' },
 ];
+
+const createGameIcon = (name) => function CategoryGameIcon({ className }) {
+  return <GameIcon name={name} className={className} />;
+};
 
 const SUBTYPES_BY_CATEGORY = {
   appliances: [
@@ -373,7 +374,7 @@ export default function CustomizeDrawer() {
       );
     }
     if (item.kind === 'pet') {
-      return <GameIcon name="pet" className={large ? 'h-14 w-14' : 'h-7 w-7'} />;
+      return <GameIcon name="customize-pets" className={large ? 'h-14 w-14' : 'h-7 w-7'} />;
     }
     if (item.assetUrl) {
       return (
@@ -490,6 +491,7 @@ export default function CustomizeDrawer() {
   const activeCategoryMeta = CATEGORIES.find((c) => c.id === category) || CATEGORIES[0];
   const drawerTabs = CATEGORIES.map((c) => ({
     ...c,
+    icon: createGameIcon(c.icon),
     count: c.id === 'flow_decor' && stashItems.length > 0 ? stashItems.length : undefined,
   }));
 

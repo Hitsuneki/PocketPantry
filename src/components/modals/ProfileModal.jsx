@@ -55,6 +55,7 @@ export default function ProfileModal({ open, onClose, avatar }) {
               <div className="flex h-20 w-20 items-center justify-center rounded-full bg-cream">
                 {avatar}
               </div>
+              <GameIcon name="profile-frame" className="pointer-events-none absolute inset-0 h-20 w-20" />
               <span className="absolute -bottom-1.5 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-honey px-3 py-0.5 text-xs font-black text-espresso ring-2 ring-cream-light">
                 Lv.{player.level}
               </span>
@@ -74,7 +75,8 @@ export default function ProfileModal({ open, onClose, avatar }) {
                   <span className="text-ink-soft">
                     Level {player.level} Progress
                   </span>
-                  <span className="tabular-nums text-taupe">
+                  <span className="inline-flex items-center gap-1 tabular-nums text-taupe">
+                    <GameIcon name="xp" className="h-3 w-3" />
                     {player.xp} / {xpToNext} XP
                   </span>
                 </div>

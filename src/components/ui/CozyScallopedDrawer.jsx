@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { ChevronRight, Funnel, Minus, Search, X } from 'lucide-react';
+import { Minus } from 'lucide-react';
+import GameIcon from '../assets/GameIcon';
 import CozyCloseButton from './CozyCloseButton';
 import CozyGoldPill from './CozyGoldPill';
 import useEscapeKey from './useEscapeKey';
@@ -246,7 +247,7 @@ export function CozySpotlight({
       className="pointer-events-auto inline-flex items-center gap-0.5 rounded-full px-2 py-0.5 text-[11px] font-extrabold text-taupe transition hover:bg-slot hover:text-espresso"
     >
       Details
-      <ChevronRight className={`h-3.5 w-3.5 transition-transform ${showDetails ? 'rotate-90' : ''}`} strokeWidth={3} />
+      <GameIcon name="topbar-arrow-right" className={`h-3.5 w-3.5 transition-transform ${showDetails ? 'rotate-90' : ''}`} />
     </button>
   );
 
@@ -348,13 +349,13 @@ export function CozyDrawerControls({
           title={filterLabel}
           className={`cozy-icon-btn ${filterActive ? '!bg-cocoa-soft !text-cream-light' : ''}`}
         >
-          <Funnel className="h-4 w-4" strokeWidth={2.5} />
+          <GameIcon name="utility-filter" className="h-4 w-4" />
         </button>
       )}
 
       {searchOpen ? (
         <div className="relative min-w-0 flex-1 animate-fade-in">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-taupe" />
+          <GameIcon name="utility-search" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2" />
           <input
             autoFocus
             type="text"
@@ -372,7 +373,7 @@ export function CozyDrawerControls({
             }}
             className="absolute right-1.5 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full text-taupe hover:bg-slot"
           >
-            <X className="h-4 w-4" strokeWidth={3} />
+            <GameIcon name="utility-back" className="h-4 w-4" />
           </button>
         </div>
       ) : (
@@ -396,7 +397,7 @@ export function CozyDrawerControls({
               onClick={() => setSearchOpen(true)}
               className="cozy-icon-btn"
             >
-              <Search className="h-4 w-4" strokeWidth={2.6} />
+              <GameIcon name="utility-search" className="h-4 w-4" />
             </button>
           )}
         </>

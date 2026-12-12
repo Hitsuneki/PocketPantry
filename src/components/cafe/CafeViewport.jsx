@@ -1,16 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Check,
-  Eye,
-  EyeOff,
   MousePointer,
   Move,
-  Redo2,
   RotateCcw,
   RotateCw,
   ShoppingBasket,
   Trash2,
-  Undo2,
   Users,
   ZoomIn,
   ZoomOut,
@@ -26,6 +22,7 @@ import {
 import { CUSTOMIZATION_THEMES, THEMED_PLACEABLE_ITEMS } from '../../data/cafeCustomizationCatalog';
 import { getApplianceAssetUrl, getFurnitureAssetUrl, getStainAssetUrl } from '../../data/cafeAssetManifest';
 import { useGame } from '../../context/useGame';
+import GameArtIcon from '../assets/GameArtIcon';
 import GameIcon from '../assets/GameIcon';
 import { getAdjacentTile } from '../../utils/seatingValidator';
 import {
@@ -702,6 +699,7 @@ export default function CafeViewport() {
                 autoCutaway ? 'cozy-pill-sage' : 'cozy-pill-soft'
               }`}
             >
+              <GameIcon name="utility-visibility" className="h-3.5 w-3.5" />
               Cutaway: {autoCutaway ? 'ON' : 'OFF'}
             </button>
             <button
@@ -711,7 +709,7 @@ export default function CafeViewport() {
               title="Undo (Ctrl+Z)"
               className="cozy-pill cozy-pill-soft px-2.5 py-1 text-[11px]"
             >
-              <Undo2 className="h-3.5 w-3.5" /> Undo
+              <GameIcon name="utility-back" className="h-3.5 w-3.5" /> Undo
             </button>
             <button
               type="button"
@@ -720,7 +718,7 @@ export default function CafeViewport() {
               title="Redo (Ctrl+Y)"
               className="cozy-pill cozy-pill-soft px-2.5 py-1 text-[11px]"
             >
-              <Redo2 className="h-3.5 w-3.5" /> Redo
+              <GameIcon name="topbar-arrow-right" className="h-3.5 w-3.5" /> Redo
             </button>
             <div className="flex items-center gap-1 rounded-full bg-slot px-2 py-0.5">
               <button
@@ -749,7 +747,10 @@ export default function CafeViewport() {
           <div className="flex flex-wrap items-center justify-center gap-1.5">
             {spatialBonuses.themeHarmony.active && (
               <span className="rounded-full bg-cocoa px-3 py-1 text-[11px] font-extrabold text-honey">
-                ✨ {spatialBonuses.themeHarmony.themeName} Harmony: +15% Reputation Tips
+                <span className="inline-flex items-center gap-1">
+                  <GameIcon name="effect-sparkle" className="h-3.5 w-3.5" />
+                  {spatialBonuses.themeHarmony.themeName} Harmony: +15% Reputation Tips
+                </span>
               </span>
             )}
             {spatialBonuses.oneWayFlow && (
@@ -800,7 +801,10 @@ export default function CafeViewport() {
             )}
             {spatialBonuses.themeHarmony.active && (
               <div className="rounded-full bg-cocoa px-3.5 py-1.5 text-xs font-extrabold text-honey">
-                ✨ {spatialBonuses.themeHarmony.themeName} Harmony (+15% Rep)
+                <span className="inline-flex items-center gap-1">
+                  <GameIcon name="effect-sparkle" className="h-3.5 w-3.5" />
+                  {spatialBonuses.themeHarmony.themeName} Harmony (+15% Rep)
+                </span>
               </div>
             )}
             <button
@@ -810,7 +814,7 @@ export default function CafeViewport() {
                 state.wallCutaway ? 'cozy-pill-dark' : 'cozy-float hover:bg-cream-light'
               }`}
             >
-              {state.wallCutaway ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+              <GameIcon name="utility-visibility" className="h-3.5 w-3.5" />
               <span>Wall Cutaway</span>
             </button>
             <div className="cozy-float hidden items-center gap-1 rounded-full px-2 py-1 sm:flex">
@@ -1314,11 +1318,15 @@ export default function CafeViewport() {
                   };
                   const speaker = cust.name || critterNames[cust.critterId] || 'Woodland Guest';
                   const dishLine = recipe
-                    ? `I heard your ${recipe.name} ${recipe.emoji} is fresh out of the kitchen today!`
+                    ? `I heard your ${recipe.name} is fresh out of the kitchen today!`
                     : 'Everything in here smells like toasted honey and warm butter!';
                   openDialogue({
                     speaker,
-                    portrait: recipe?.emoji || '🐾',
+                    portrait: recipe ? (
+                      <GameArtIcon type="recipe" id={recipe.id} className="h-5 w-5" />
+                    ) : (
+                      <GameIcon name="customize-pets" className="h-5 w-5" />
+                    ),
                     lines: [
                       cust.thought ? `${cust.thought} — what a lovely little corner café.` : dishLine,
                       dishLine,
@@ -1344,8 +1352,9 @@ export default function CafeViewport() {
 
               {/* Purchased Treat Bubble */}
               {cust.state === 'eating' && (
-                <div className="pointer-events-none absolute -top-6 left-1/2 -translate-x-1/2 animate-bounce whitespace-nowrap rounded-full bg-sage-soft px-2.5 py-0.5 text-[11px] font-extrabold text-sage-deep">
-                  {cust.thought || `Yum! ${recipe?.emoji || '💚'}`}
+                <div className="pointer-events-none absolute -top-6 left-1/2 flex -translate-x-1/2 animate-bounce items-center gap-1 whitespace-nowrap rounded-full bg-sage-soft px-2.5 py-0.5 text-[11px] font-extrabold text-sage-deep">
+                  <GameIcon name="effect-heart" className="h-3 w-3" />
+                  {cust.thought || 'Yum! What a lovely little café!'}
                 </div>
               )}
 
@@ -1412,7 +1421,7 @@ export default function CafeViewport() {
                   event.stopPropagation();
                   openDialogue({
                     speaker: member.name || member.role,
-                    portrait: '🧁',
+                    portrait: <GameIcon name="customize-staff" className="h-5 w-5" />,
                     lines: [
                       `On ${member.role} duty! My stamina is at ${Math.round(member.stamina)}/${member.maxStamina}.`,
                       member.tipsEarned > 0
@@ -1480,7 +1489,7 @@ export default function CafeViewport() {
                       className="flex items-center justify-between gap-2 rounded-full bg-cream px-2.5 py-1"
                     >
                       <span className="min-w-0 truncate text-[11px] font-bold text-espresso">
-                        {recipe.emoji} {recipe.name}
+                        <GameArtIcon type="recipe" id={recipe.id} className="inline h-4 w-4" /> {recipe.name}
                       </span>
                       {quantity > 0 ? (
                         <span
