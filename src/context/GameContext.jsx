@@ -1197,6 +1197,7 @@ export function GameProvider({ children, initialState }) {
   );
   const [now, setNow] = useState(() => Date.now());
   const [toast, setToast] = useState(null);
+  const [activeDialogue, setActiveDialogue] = useState(null);
   const [lastPlacedKey, setLastPlacedKey] = useState(null);
   const lastMaidCleanAtRef = useRef(0);
   const lastGardenSyncAtRef = useRef(0);
@@ -1205,6 +1206,15 @@ export function GameProvider({ children, initialState }) {
 
   const pushToast = useCallback((message, tone = 'amber') => {
     setToast({ id: Date.now(), message, tone });
+  }, []);
+
+  const openDialogue = useCallback((dialogue) => {
+    if (!dialogue || !dialogue.lines?.length) return;
+    setActiveDialogue({ id: Date.now(), ...dialogue });
+  }, []);
+
+  const closeDialogue = useCallback(() => {
+    setActiveDialogue(null);
   }, []);
 
   const saveGameState = useCallback((keepalive = false, gameState = state) => {
@@ -3761,6 +3771,104 @@ export function GameProvider({ children, initialState }) {
 
   const claimMailAttachment = claimMailGift;
 
+  const claimAllMail = useCallback(
+    (category = null) => {
+      setState((prev) => {
+        const matchesCat = (m) => {
+          if (!category) return true;
+          const cat = m.category || (m.id === 'mail_guild' ? 'system' : 'general');
+          return cat === category;
+        };
+        const claimable = (prev.mail || []).filter(
+          (m) => !m.deleted && matchesCat(m) && m.gift && !m.giftClaimed
+        );
+        if (claimable.length === 0) {
+          pushToast('No unclaimed mail gifts right now.', 'amber');
+          return prev;
+        }
+        let nextPlayer = prev.player;
+        let nextInventory = prev.inventory;
+        let totalGold = 0;
+        let totalRep = 0;
+        const claimedIds = new Set();
+
+        for (const letter of claimable) {
+          claimedIds.add(letter.id);
+          totalGold += Number(letter.gift.gold || 0);
+          totalRep += Number(letter.gift.rep || 0);
+          nextPlayer = applyProgression(nextPlayer, letter.gift.gold || 0, 10, letter.gift.rep || 0);
+          nextInventory = addInventoryItems(
+            nextInventory,
+            (letter.gift.items || []).map((item) => ({ ...item }))
+          );
+        }
+
+        playSfx('collect', prev.settings);
+        pushToast(
+          `Claimed ${claimable.length} gift${claimable.length > 1 ? 's' : ''}! +${totalGold}G${totalRep ? ` · +${totalRep} Rep` : ''}`,
+          'emerald'
+        );
+
+        return {
+          ...prev,
+          player: nextPlayer,
+          inventory: nextInventory,
+          mail: prev.mail.map((m) =>
+            claimedIds.has(m.id) ? { ...m, read: true, giftClaimed: true } : m
+          ),
+        };
+      });
+    },
+    [pushToast]
+  );
+
+  const deleteMail = useCallback(
+    (mailId) => {
+      setState((prev) => {
+        const letter = (prev.mail || []).find((m) => m.id === mailId && !m.deleted);
+        if (!letter) return prev;
+        if (letter.gift && !letter.giftClaimed) {
+          pushToast('Claim attached gifts before deleting this letter!', 'rose');
+          return prev;
+        }
+        playSfx('pop', prev.settings);
+        pushToast('Letter tucked into the paper bin.', 'amber');
+        return {
+          ...prev,
+          mail: prev.mail.map((m) => (m.id === mailId ? { ...m, deleted: true } : m)),
+        };
+      });
+    },
+    [pushToast]
+  );
+
+  const deleteReadMail = useCallback(
+    (category = null) => {
+      setState((prev) => {
+        const matchesCat = (m) => {
+          if (!category) return true;
+          const cat = m.category || (m.id === 'mail_guild' ? 'system' : 'general');
+          return cat === category;
+        };
+        const deletable = (prev.mail || []).filter(
+          (m) => !m.deleted && matchesCat(m) && m.read && (!m.gift || m.giftClaimed)
+        );
+        if (deletable.length === 0) {
+          pushToast('No read letters without unclaimed gifts to delete.', 'amber');
+          return prev;
+        }
+        const ids = new Set(deletable.map((m) => m.id));
+        playSfx('pop', prev.settings);
+        pushToast(`Cleared ${deletable.length} read letter${deletable.length > 1 ? 's' : ''}.`, 'amber');
+        return {
+          ...prev,
+          mail: prev.mail.map((m) => (ids.has(m.id) ? { ...m, deleted: true } : m)),
+        };
+      });
+    },
+    [pushToast]
+  );
+
   const unlockRecipe = useCallback(
     (recipeId) => {
       setState((prev) => {
@@ -4495,12 +4603,15 @@ export function GameProvider({ children, initialState }) {
     state,
     now,
     toast,
+    activeDialogue,
     lastPlacedKey,
     seating,
     bonuses,
     spatialBonuses,
     storageInfo,
     pushToast,
+    openDialogue,
+    closeDialogue,
     saveGameState,
     placeTileObject,
     placeStashedItem,
@@ -4545,6 +4656,9 @@ export function GameProvider({ children, initialState }) {
     markMailRead,
     claimMailGift,
     claimMailAttachment,
+    claimAllMail,
+    deleteMail,
+    deleteReadMail,
     unlockRecipe,
     moveIngredientStorage,
     compostSpoiledFood,

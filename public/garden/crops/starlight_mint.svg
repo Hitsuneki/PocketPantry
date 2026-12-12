@@ -1,0 +1,25 @@
+<svg width="52" height="44" viewBox="0 0 52 44" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g clip-path="url(#clip0_212_51441)">
+<path d="M14 39C21 31 28 23 36 12" stroke-width="2.4" stroke-linecap="round" stroke="#4A3525"/>
+<path d="M14 39C21 31 28 23 36 12" stroke-linecap="round" stroke="#699D85"/>
+<path d="M21 31C15 34 9 30 6 22H9L8 19L12 20V17L16 19L18 18L19 22H22L21 26L23 27L21 31Z" fill="#559F8C" stroke-width="0.9" stroke-linejoin="round" stroke="#4A3525"/>
+<path d="M7 23C11 26 16 28 21 31C15 33 10 29 7 23Z" fill="#408676"/>
+<path d="M20 30L10 23M15 26.5V22M16.5 28H12" stroke-width="0.8" stroke-linecap="round" stroke-linejoin="round" stroke="#B2CCAC"/>
+<path d="M25 26C29 21 37 21 45 26L42 28L43 30H39V33L35 32L34 35L31 33L29 34L28 30H25V26Z" fill="#559F8C" stroke-width="0.9" stroke-linejoin="round" stroke="#4A3525"/>
+<path d="M26 28C32 29 37 28 44 26L42 28L43 30H39V33L35 32L34 35L31 33L29 34L28 30H26V28Z" fill="#3C8073"/>
+<path d="M27 27.5L40 26.5M32 27L35 24.5M34 27.3L36 30.5" stroke-width="0.8" stroke-linecap="round" stroke-linejoin="round" stroke="#BAD1B2"/>
+<path d="M30 21C23 20 19 14 18 5L21 7L23 5L25 9L28 8V12H31L30 16L32 17L30 21Z" fill="#69AF99" stroke-width="0.9" stroke-linejoin="round" stroke="#4A3525"/>
+<path d="M19 7C24 12 27 17 30 21L32 17L30 16L31 12H28V10C25 9 22 8 19 7Z" fill="#498F7F"/>
+<path d="M29 19L21 9M25 14V10M26 16L22.5 14.5" stroke-width="0.8" stroke-linecap="round" stroke-linejoin="round" stroke="#C1D5B6"/>
+<path d="M32.9992 17C31.9992 11 36.9992 6 45.9992 5L43.9992 8L45.9992 10L41.9992 12L42.9992 14L38.9992 15V18L35.9992 17L34.9992 19L32.9992 17Z" fill="#66AB96" stroke-width="0.9" stroke-linejoin="round" stroke="#4A3525"/>
+<path d="M33 17C37 13 41 9 46 5L44 8L46 10L42 12L43 14L39 15V18L36 17L35 19L33 17Z" fill="#458D7D"/>
+<path d="M34.5 16L42 8.5M38 9V12H41" stroke-width="0.8" stroke-linecap="round" stroke-linejoin="round" stroke="#C1D5B6"/>
+<path d="M23 10L23.8 12.2L26 13L23.8 13.8L23 16L22.2 13.8L20 13L22.2 12.2L23 10Z" fill="#F3DEA0"/>
+<path d="M37.5 23.5L38.2 25.2L40 26L38.2 26.7L37.5 28.5L36.8 26.7L35 26L36.8 25.2L37.5 23.5Z" fill="#F3DEA0"/>
+</g>
+<defs>
+<clipPath id="clip0_212_51441">
+<rect width="52" height="44" fill="white"/>
+</clipPath>
+</defs>
+</svg>

@@ -124,11 +124,12 @@ const GardenTileCell = memo(function GardenTileCell({
         {inTotemAura && activeTotemRune && (
           <polygon
             points="42,2 82,21 42,40 2,21"
-            fill="#2DD4BF"
-            fillOpacity="0.16"
-            stroke="#14B8A6"
-            strokeWidth="1.2"
+            fill="#DBE7EA"
+            fillOpacity="0.32"
+            stroke="#4F7480"
+            strokeWidth="1.4"
             strokeDasharray="3 2"
+            strokeLinejoin="round"
           />
         )}
 
@@ -136,10 +137,11 @@ const GardenTileCell = memo(function GardenTileCell({
         {isAoEHighlighted && (
           <polygon
             points="42,1.5 82.5,21 42,40.5 1.5,21"
-            fill="#FDE68A"
-            fillOpacity="0.3"
-            stroke="#4A3525"
+            fill="#F5C754"
+            fillOpacity="0.28"
+            stroke="#F2BD41"
             strokeWidth="2"
+            strokeLinejoin="round"
           />
         )}
       </svg>

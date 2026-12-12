@@ -79,6 +79,7 @@ export default function CafeViewport() {
     toggleWallCutaway,
     rotateBrushFacing,
     setSelectedTool,
+    openDialogue,
   } = useGame();
 
   const containerRef = useRef(null);
@@ -660,57 +661,55 @@ export default function CafeViewport() {
       onMouseMove={handlePointerMove}
       onMouseUp={handlePointerUp}
       onMouseLeave={handlePointerUp}
-      className={`relative flex h-full w-full items-center justify-center overflow-hidden bg-gradient-to-b from-[#FEF3C7] via-[#F3EAD8] to-[#FDE68A]/85 ${
+      className={`relative flex h-full w-full items-center justify-center overflow-hidden bg-gradient-to-b from-[#F4EFE1] via-[#EEE7D6] to-[#E5DCC7] ${
         isPanning ? 'cursor-grabbing' : isSpacePressed ? 'cursor-grab' : ''
       }`}
     >
       {state.customizeOpen ? (
-        <div className="pointer-events-none absolute left-[356px] right-[210px] top-3 z-30 flex flex-col items-center gap-1.5">
-          {/* Top-Center Live Telemetry & Utility Controls */}
-          <div className="pointer-events-auto flex flex-wrap items-center justify-center gap-1.5 rounded-2xl border-2 border-b-4 border-[#4A3525] bg-[#FFFBEB]/95 px-2.5 py-1.5 shadow-lg backdrop-blur-sm">
+        <div className="pointer-events-none absolute left-4 right-[416px] top-[72px] z-30 flex flex-col items-center gap-2">
+          {/* Live Telemetry & Utility Controls */}
+          <div className="cozy-float pointer-events-auto flex flex-wrap items-center justify-center gap-1.5 rounded-full px-3.5 py-2">
             <span
-              className={`rounded-full border px-2.5 py-0.5 text-[10px] font-extrabold ${
+              className={`rounded-full px-2.5 py-1 text-[11px] font-extrabold ${
                 seating.activeSeats >= 1
-                  ? 'border-emerald-700/40 bg-emerald-100 text-[#4F6D4E]'
-                  : 'border-amber-700/40 bg-amber-100 text-amber-950'
+                  ? 'bg-sage-soft text-sage-deep'
+                  : 'bg-honey-soft text-espresso'
               }`}
             >
               Valid Seats: {seating.activeSeats}
             </span>
-            <span className="rounded-full border border-[#4A3525]/30 bg-[#F3EAD8] px-2.5 py-0.5 text-[10px] font-extrabold text-[#4A3525]">
-              Facing: {liveFacingTarget}
-            </span>
-            <span className="rounded-full border border-[#4A3525]/30 bg-[#F3EAD8] px-2.5 py-0.5 text-[10px] font-extrabold text-[#4A3525]">
-              Storage Cap: {storageUsed} / {storageCapacity}
+            <span className="cozy-chip">Facing: {liveFacingTarget}</span>
+            <span className="cozy-chip">
+              Storage: {storageUsed}/{storageCapacity}
             </span>
             <span
-              className={`rounded-full border px-2.5 py-0.5 text-[10px] font-extrabold ${
+              className={`rounded-full px-2.5 py-1 text-[11px] font-extrabold ${
                 spatialBonuses.entranceReady
-                  ? 'border-emerald-700/40 bg-emerald-100 text-[#4F6D4E]'
-                  : 'border-amber-700/40 bg-amber-200 text-amber-950'
+                  ? 'bg-sage-soft text-sage-deep'
+                  : 'bg-coral-soft text-coral'
               }`}
             >
-              Entrance / Exit: {spatialBonuses.entranceReady ? 'Ready' : 'Missing!'}
+              Door: {spatialBonuses.entranceReady ? 'Ready' : 'Missing'}
             </span>
 
-            <div className="mx-0.5 h-4 w-px bg-[#4A3525]/20" />
+            <div className="mx-1 h-4 w-px bg-dotted-line" />
 
             <button
               type="button"
               onClick={() => setAutoCutaway((enabled) => !enabled)}
               aria-pressed={autoCutaway}
-              className={`cursor-pointer rounded-xl border-2 border-[#4A3525] px-2 py-1 text-[10px] font-extrabold ${
-                autoCutaway ? 'bg-[#8EA276] text-white' : 'bg-[#F3EAD8] text-[#4A3525]'
+              className={`cozy-pill px-3 py-1 text-[11px] ${
+                autoCutaway ? 'cozy-pill-sage' : 'cozy-pill-soft'
               }`}
             >
-              Auto Cutaway: {autoCutaway ? 'ON' : 'OFF'}
+              Cutaway: {autoCutaway ? 'ON' : 'OFF'}
             </button>
             <button
               type="button"
               onClick={undoLastAction}
               disabled={undoCount === 0}
               title="Undo (Ctrl+Z)"
-              className="flex cursor-pointer items-center gap-1 rounded-xl border-2 border-[#4A3525] bg-[#F3EAD8] px-2 py-1 text-[10px] font-extrabold text-[#4A3525] disabled:cursor-not-allowed disabled:opacity-40"
+              className="cozy-pill cozy-pill-soft px-2.5 py-1 text-[11px]"
             >
               <Undo2 className="h-3.5 w-3.5" /> Undo
             </button>
@@ -719,26 +718,26 @@ export default function CafeViewport() {
               onClick={redoLastAction}
               disabled={redoCount === 0}
               title="Redo (Ctrl+Y)"
-              className="flex cursor-pointer items-center gap-1 rounded-xl border-2 border-[#4A3525] bg-[#F3EAD8] px-2 py-1 text-[10px] font-extrabold text-[#4A3525] disabled:cursor-not-allowed disabled:opacity-40"
+              className="cozy-pill cozy-pill-soft px-2.5 py-1 text-[11px]"
             >
               <Redo2 className="h-3.5 w-3.5" /> Redo
             </button>
-            <div className="flex items-center gap-1 rounded-xl border border-[#4A3525]/30 bg-[#F3EAD8] px-1.5 py-0.5">
+            <div className="flex items-center gap-1 rounded-full bg-slot px-2 py-0.5">
               <button
                 type="button"
                 onClick={() => setUserZoom((z) => Math.max(0.6, +(z - 0.1).toFixed(2)))}
-                className="cursor-pointer rounded-full p-0.5 text-[#4A3525] hover:bg-[#FDE68A]"
+                className="rounded-full p-1 text-ink-soft hover:bg-slot-ring"
                 aria-label="Zoom out"
               >
                 <ZoomOut className="h-3.5 w-3.5" />
               </button>
-              <span className="text-[10px] font-extrabold text-[#4A3525]">
+              <span className="text-[11px] font-extrabold tabular-nums text-espresso">
                 {Math.round(userZoom * 100)}%
               </span>
               <button
                 type="button"
                 onClick={() => setUserZoom((z) => Math.min(1.65, +(z + 0.1).toFixed(2)))}
-                className="cursor-pointer rounded-full p-0.5 text-[#4A3525] hover:bg-[#FDE68A]"
+                className="rounded-full p-1 text-ink-soft hover:bg-slot-ring"
                 aria-label="Zoom in"
               >
                 <ZoomIn className="h-3.5 w-3.5" />
@@ -749,78 +748,76 @@ export default function CafeViewport() {
           {/* Spatial Aura & Action Hints */}
           <div className="flex flex-wrap items-center justify-center gap-1.5">
             {spatialBonuses.themeHarmony.active && (
-              <span className="rounded-full border border-[#4A3525]/35 bg-[#7C3AED] px-2.5 py-0.5 text-[10px] font-extrabold text-white shadow-sm">
-                ✨ {spatialBonuses.themeHarmony.themeName} Harmony Active: +15% Reputation Tips!
+              <span className="rounded-full bg-cocoa px-3 py-1 text-[11px] font-extrabold text-honey">
+                ✨ {spatialBonuses.themeHarmony.themeName} Harmony: +15% Reputation Tips
               </span>
             )}
             {spatialBonuses.oneWayFlow && (
-              <span className="rounded-full border border-emerald-700/35 bg-emerald-100 px-2.5 py-0.5 text-[10px] font-extrabold text-[#4F6D4E]">
+              <span className="rounded-full bg-sage-soft px-3 py-1 text-[11px] font-extrabold text-sage-deep">
                 One-Way Flow: +10% Service Speed
               </span>
             )}
             {spatialBonuses.isBottleneck && (
-              <span className="rounded-full border border-amber-700/40 bg-amber-200 px-2.5 py-0.5 text-[10px] font-extrabold text-amber-950">
-                1-Tile Entrance/Exit Bottleneck (-20% Speed)
+              <span className="rounded-full bg-honey-soft px-3 py-1 text-[11px] font-extrabold text-espresso">
+                1-Tile Door Bottleneck (-20% Speed)
               </span>
             )}
             {spatialBonuses.hasWelcomeMat && (
-              <span className="rounded-full border border-emerald-700/35 bg-emerald-100 px-2.5 py-0.5 text-[10px] font-extrabold text-[#4F6D4E]">
+              <span className="rounded-full bg-sage-soft px-3 py-1 text-[11px] font-extrabold text-sage-deep">
                 Welcome Mat: -30% Floor Stains
               </span>
             )}
             {moveSource && (
-              <span className="rounded-full border border-[#4A3525] bg-[#FDE68A] px-2.5 py-0.5 text-[10px] font-extrabold text-[#4A3525] shadow">
+              <span className="rounded-full bg-honey px-3.5 py-1 text-[11px] font-extrabold text-espresso">
                 Moving {moveSource.kind === 'entrance' ? 'Entrance Mat' : moveSource.kind === 'exit' ? 'Exit Mat' : 'item'} · click an open floor tile
               </span>
             )}
           </div>
         </div>
       ) : (
-        <div className="pointer-events-none absolute left-1/2 top-4 z-30 flex -translate-x-1/2 flex-col items-center gap-1.5">
+        <div className="pointer-events-none absolute left-1/2 top-4 z-30 flex -translate-x-1/2 flex-col items-center gap-1.5 xl:top-14">
           <div className="pointer-events-auto flex flex-wrap items-center justify-center gap-2">
-            <div className="flex items-center gap-2 rounded-full border-2 border-b-4 border-[#4A3525] bg-[#FFFBEB]/95 px-3.5 py-1.5 shadow-md backdrop-blur-sm">
-              <Users className="h-4 w-4 text-[#4F6D4E]" />
-              <span className="font-display text-xs font-bold text-[#4A3525] sm:text-sm">
+            <div className="cozy-float flex items-center gap-2 rounded-full px-3.5 py-1.5">
+              <Users className="h-4 w-4 text-sage-deep" />
+              <span className="font-display text-xs font-bold text-espresso sm:text-sm">
                 Active Seats: {seating.activeSeats}
               </span>
               {seating.invalidSeats > 0 && (
-                <span className="rounded-full bg-[#F43F5E] px-2 py-0.5 text-[10px] font-extrabold text-white">
+                <span className="rounded-full bg-coral px-2 py-0.5 text-[10px] font-extrabold text-white">
                   {seating.invalidSeats} Needs Table
                 </span>
               )}
             </div>
             {counterCount === 0 && (
-              <div className="rounded-full border-2 border-[#4A3525] bg-[#F43F5E] px-3 py-1.5 text-xs font-extrabold text-white shadow-md">
+              <div className="rounded-full bg-coral px-3.5 py-1.5 text-xs font-extrabold text-white">
                 Missing Counter — Checkout Disabled!
               </div>
             )}
             {!spatialBonuses.entranceReady && (
-              <div className="rounded-full border-2 border-[#4A3525] bg-[#F59E0B] px-3 py-1.5 text-xs font-extrabold text-amber-950 shadow-md">
+              <div className="rounded-full bg-honey px-3.5 py-1.5 text-xs font-extrabold text-espresso">
                 Missing Entrance / Exit — Customers Cannot Enter!
               </div>
             )}
             {spatialBonuses.themeHarmony.active && (
-              <div className="rounded-full border-2 border-[#4A3525] bg-[#7C3AED] px-3 py-1.5 text-xs font-extrabold text-white shadow-md">
+              <div className="rounded-full bg-cocoa px-3.5 py-1.5 text-xs font-extrabold text-honey">
                 ✨ {spatialBonuses.themeHarmony.themeName} Harmony (+15% Rep)
               </div>
             )}
             <button
               type="button"
               onClick={toggleWallCutaway}
-              className={`flex cursor-pointer items-center gap-1.5 rounded-full border-2 border-b-4 border-[#4A3525] px-3 py-1.5 text-xs font-extrabold shadow-md transition ${
-                state.wallCutaway
-                  ? 'bg-[#7C3AED] text-white'
-                  : 'bg-[#FFFBEB]/95 text-[#4A3525] hover:bg-[#FEF3C7]'
+              className={`cozy-pill px-3.5 py-2 text-xs ${
+                state.wallCutaway ? 'cozy-pill-dark' : 'cozy-float hover:bg-cream-light'
               }`}
             >
               {state.wallCutaway ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
               <span>Wall Cutaway</span>
             </button>
-            <div className="hidden items-center gap-1 rounded-full border-2 border-b-4 border-[#4A3525] bg-[#FFFBEB]/95 px-2 py-1 shadow-md sm:flex">
+            <div className="cozy-float hidden items-center gap-1 rounded-full px-2 py-1 sm:flex">
               <button
                 type="button"
                 onClick={() => setUserZoom((z) => Math.max(0.6, +(z - 0.1).toFixed(2)))}
-                className="cursor-pointer rounded-full p-0.5 text-[#4A3525] hover:bg-[#FEF3C7]"
+                className="rounded-full p-1 text-ink-soft hover:bg-slot"
                 aria-label="Zoom out"
               >
                 <ZoomOut className="h-3.5 w-3.5" />
@@ -828,7 +825,7 @@ export default function CafeViewport() {
               <button
                 type="button"
                 onClick={() => setUserZoom((z) => Math.min(1.65, +(z + 0.1).toFixed(2)))}
-                className="cursor-pointer rounded-full p-0.5 text-[#4A3525] hover:bg-[#FEF3C7]"
+                className="rounded-full p-1 text-ink-soft hover:bg-slot"
                 aria-label="Zoom in"
               >
                 <ZoomIn className="h-3.5 w-3.5" />
@@ -841,7 +838,7 @@ export default function CafeViewport() {
                     setPanOffset({ x: 0, y: 0 });
                   }}
                   title="Reset camera zoom & pan"
-                  className="cursor-pointer rounded-full p-0.5 text-[#C86D51] hover:bg-[#FEF3C7]"
+                  className="rounded-full p-1 text-coral hover:bg-coral-soft"
                   aria-label="Reset camera"
                 >
                   <RotateCcw className="h-3.5 w-3.5" />
@@ -860,7 +857,7 @@ export default function CafeViewport() {
         style={{
           width: `${SCENE_W}px`,
           height: `${SCENE_H}px`,
-          transform: `translate(${panOffset.x + (state.customizeOpen ? 165 : 0)}px, ${panOffset.y + (state.customizeOpen ? 12 : 0)}px) scale(${effectiveScale})`,
+          transform: `translate(${panOffset.x + (state.customizeOpen ? -185 : 0)}px, ${panOffset.y + (state.customizeOpen ? 18 : 0)}px) scale(${effectiveScale})`,
         }}
       >
         {/* 1. 7x12 Back Walls */}
@@ -1135,7 +1132,7 @@ export default function CafeViewport() {
                 <FacingBadgeArrow facing={state.selectedTool.facing} type={previewObjectType} />
               </div>
               {previewPairedWithTable && (
-                <span className="absolute -top-3 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full border border-[#4A3525] bg-[#8EA276] px-2 py-0.5 text-[9px] font-extrabold text-white shadow">
+                <span className="absolute -top-3 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-sage-deep px-2.5 py-0.5 text-[10px] font-extrabold text-cream-light shadow-sm">
                   <Check className="mr-0.5 inline h-3 w-3" /> Paired with Table!
                 </span>
               )}
@@ -1262,19 +1259,19 @@ export default function CafeViewport() {
 
                 {/* Invalid Chair "Needs Table" Coral Badge */}
                 {isChair && !chairValid && (
-                  <div className="pointer-events-none absolute -top-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full border-2 border-[#4A3525] bg-[#F43F5E] px-2 py-0.5 text-[10px] font-extrabold text-white shadow-md">
+                  <div className="pointer-events-none absolute -top-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-coral px-2.5 py-0.5 text-[10px] font-extrabold text-white shadow-sm">
                     Needs Table
                   </div>
                 )}
 
                 {/* Appliance Live Status Pill */}
                 {isAppliance && readyCount > 0 && (
-                  <div className="pointer-events-none absolute -top-3 left-1/2 -translate-x-1/2 animate-bounce whitespace-nowrap rounded-full border-2 border-[#4A3525] bg-[#10B981] px-2 py-0.5 text-[10px] font-extrabold text-white shadow-md">
+                  <div className="pointer-events-none absolute -top-3 left-1/2 -translate-x-1/2 animate-bounce whitespace-nowrap rounded-full bg-honey px-2.5 py-0.5 text-[10px] font-extrabold text-espresso shadow-sm">
                     {bonuses.hasActiveWaiter ? `Auto-stock (${readyCount})` : `Collect Batch (${readyCount})!`}
                   </div>
                 )}
                 {isAppliance && readyCount === 0 && soonestMs !== null && (
-                  <div className="pointer-events-none absolute -top-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full border-2 border-[#4A3525] bg-[#FFFBEB] px-2 py-0.5 text-[10px] font-extrabold text-[#C86D51] shadow-sm">
+                  <div className="cozy-float pointer-events-none absolute -top-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full px-2.5 py-0.5 text-[10px] font-extrabold tabular-nums text-amber-ink">
                     {Math.ceil(soonestMs / 1000)}s
                   </div>
                 )}
@@ -1304,31 +1301,60 @@ export default function CafeViewport() {
                 zIndex: 100 + (cust.row + cust.col) * 10 + 7,
               }}
             >
-              <CustomerCritterSprite
-                critterId={cust.critterId}
-                isSeated={cust.state === 'seated' || cust.state === 'eating'}
-              />
+              <button
+                type="button"
+                onClick={(event) => {
+                  event.stopPropagation();
+                  const critterNames = {
+                    bunny: 'Clover Bunny',
+                    fox: 'Cinnamon Fox',
+                    bear: 'Bramble Bear',
+                    cat: 'Mochi Cat',
+                    owl: 'Barnaby Owl',
+                  };
+                  const speaker = cust.name || critterNames[cust.critterId] || 'Woodland Guest';
+                  const dishLine = recipe
+                    ? `I heard your ${recipe.name} ${recipe.emoji} is fresh out of the kitchen today!`
+                    : 'Everything in here smells like toasted honey and warm butter!';
+                  openDialogue({
+                    speaker,
+                    portrait: recipe?.emoji || '🐾',
+                    lines: [
+                      cust.thought ? `${cust.thought} — what a lovely little corner café.` : dishLine,
+                      dishLine,
+                    ],
+                  });
+                }}
+                aria-label={`Chat with ${cust.name || 'customer'}`}
+                title="Click to chat"
+                className="block cursor-pointer border-0 bg-transparent p-0 transition hover:scale-105"
+              >
+                <CustomerCritterSprite
+                  critterId={cust.critterId}
+                  isSeated={cust.state === 'seated' || cust.state === 'eating'}
+                />
+              </button>
 
               {/* Browsing Bubble */}
               {cust.state === 'seated' && (
-                <div className="pointer-events-none absolute -top-7 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full border-2 border-[#4A3525] bg-[#FFFBEB] px-2 py-0.5 text-[10px] font-extrabold text-[#4A3525] shadow-md">
-                  {cust.thought || 'Browsing...'}
+                <div className="cozy-float pointer-events-none absolute -top-7 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full px-2.5 py-0.5 text-[10px] font-extrabold text-espresso">
+                  {cust.thought || 'Browsing…'}
                 </div>
               )}
 
               {/* Purchased Treat Bubble */}
               {cust.state === 'eating' && (
-                <div className="pointer-events-none absolute -top-6 left-1/2 -translate-x-1/2 animate-bounce whitespace-nowrap rounded-full border-2 border-[#4A3525] bg-emerald-100 px-2 py-0.5 text-[11px] font-extrabold text-emerald-900 shadow-sm">
+                <div className="pointer-events-none absolute -top-6 left-1/2 -translate-x-1/2 animate-bounce whitespace-nowrap rounded-full bg-sage-soft px-2.5 py-0.5 text-[11px] font-extrabold text-sage-deep">
                   {cust.thought || `Yum! ${recipe?.emoji || '💚'}`}
                 </div>
               )}
 
               {cust.state === 'paying' && (
-                <div className="pointer-events-none absolute -top-7 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full border-2 border-[#4A3525] bg-[#FDE68A] px-2 py-0.5 text-[10px] font-extrabold text-[#4A3525] shadow-md">
+                <div className="pointer-events-none absolute -top-7 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-honey-soft px-2.5 py-0.5 text-[10px] font-extrabold text-espresso">
                   {counterCount === 0
                     ? 'No Counter! Place a Counter'
                     : bonuses.hasActiveCashier
-                      ? 'Checking out...'
+                      ? 'Checking out…'
                       : 'Ready to pay'}
                 </div>
               )}
@@ -1339,12 +1365,12 @@ export default function CafeViewport() {
                   type="button"
                   onClick={() => counterCount > 0 && checkoutCustomer(cust.id)}
                   disabled={counterCount === 0}
-                  className={`absolute -top-7 left-1/2 flex -translate-x-1/2 animate-bounce items-center gap-1 whitespace-nowrap rounded-full border-2 border-[#4A3525] px-2.5 py-0.5 text-[10px] font-extrabold text-[#4A3525] shadow-md ${
-                    counterCount === 0 ? 'cursor-not-allowed bg-[#F43F5E] text-white' : 'cursor-pointer bg-[#F59E0B] hover:bg-amber-400'
+                  className={`absolute -top-7 left-1/2 flex -translate-x-1/2 animate-bounce items-center gap-1 whitespace-nowrap rounded-full px-3 py-1 text-[10px] font-extrabold shadow-md ${
+                    counterCount === 0 ? 'cursor-not-allowed bg-coral text-white' : 'bg-honey text-espresso hover:bg-honey-soft'
                   }`}
                 >
                   <GameIcon name="gold" className="h-3 w-3" />
-                  <span>{bonuses.hasActiveCashier ? 'Checking Out...' : 'Collect!'}</span>
+                  <span>{bonuses.hasActiveCashier ? 'Checking Out…' : 'Collect!'}</span>
                 </button>
               )}
             </div>
@@ -1372,7 +1398,7 @@ export default function CafeViewport() {
           return (
             <div
               key={member.id}
-              className={`pointer-events-none absolute transition-all duration-700 ${floorCutaway ? 'opacity-20' : 'opacity-100'}`}
+              className={`absolute transition-all duration-700 ${floorCutaway ? 'pointer-events-none opacity-20' : 'opacity-100'}`}
               style={{
                 left: `${pos.x}px`,
                 top: `${pos.y + TILE_H / 2}px`,
@@ -1380,9 +1406,29 @@ export default function CafeViewport() {
                 zIndex: 100 + (member.tile.row + member.tile.col) * 10 + 8,
               }}
             >
-              <StaffSprite role={member.role} fur={member.fur} />
-              <div className="-mt-1 whitespace-nowrap rounded-full border border-[#4A3525] bg-[#FFFBEB]/95 px-1.5 py-0.2 text-center text-[9px] font-extrabold text-[#4A3525] shadow-sm">
-                {member.role} • {member.status}
+              <button
+                type="button"
+                onClick={(event) => {
+                  event.stopPropagation();
+                  openDialogue({
+                    speaker: member.name || member.role,
+                    portrait: '🧁',
+                    lines: [
+                      `On ${member.role} duty! My stamina is at ${Math.round(member.stamina)}/${member.maxStamina}.`,
+                      member.tipsEarned > 0
+                        ? `By the way, I tucked ${member.tipsEarned} Gold in tips into the Staff ledger for you!`
+                        : 'Keeping the pastry trays warm and the tables tidy for our guests!',
+                    ],
+                  });
+                }}
+                aria-label={`Chat with ${member.name || member.role}`}
+                title={`Chat with ${member.name || member.role}`}
+                className="block cursor-pointer border-0 bg-transparent p-0 transition hover:scale-105"
+              >
+                <StaffSprite role={member.role} fur={member.fur} />
+              </button>
+              <div className="cozy-float pointer-events-none -mt-1 whitespace-nowrap rounded-full px-2 py-0.5 text-center text-[9px] font-extrabold text-espresso">
+                {member.role} · {member.status}
               </div>
             </div>
           );
@@ -1396,7 +1442,7 @@ export default function CafeViewport() {
             return (
               <div
                 key={popup.id}
-                className="pointer-events-none absolute -translate-x-1/2 -translate-y-14 animate-bounce whitespace-nowrap rounded-full border-2 border-[#4A3525] bg-[#FFFBEB] px-2.5 py-0.5 text-xs font-extrabold text-[#4F6D4E] shadow-lg"
+                className="cozy-float pointer-events-none absolute -translate-x-1/2 -translate-y-14 animate-bounce whitespace-nowrap rounded-full px-3 py-1 text-xs font-extrabold text-sage-deep"
                 style={{
                   left: `${pos.x}px`,
                   top: `${pos.y + TILE_H / 2}px`,
@@ -1409,57 +1455,69 @@ export default function CafeViewport() {
           })}
       </div>
 
-      {!state.customizeOpen && <aside
-        aria-label="Display Counter Stock"
-        className="pointer-events-none absolute right-4 top-20 z-30 w-[min(260px,calc(100vw-2rem))] rounded-2xl border-2 border-[#4A3525] bg-[#FFFBEB]/95 p-2.5 shadow-lg backdrop-blur-sm"
-      >
-        <h2 className="flex items-center gap-1.5 font-display text-xs font-extrabold text-[#4A3525]">
-          <ShoppingBasket className="h-4 w-4 text-[#4F6D4E]" />
-          Display Counter Stock
-        </h2>
-        <div className="cozy-scroll mt-1.5 max-h-32 space-y-1 overflow-y-auto">
-          {state.recipes.filter((recipe) => recipe.unlocked).length === 0 ? (
-            <p className="rounded-lg bg-[#F3EAD8] px-2 py-1.5 text-[10px] font-bold text-[#4A3525]">No café recipes unlocked yet.</p>
-          ) : state.recipes.filter((recipe) => recipe.unlocked).map((recipe) => {
-            const quantity = state.cafeStock?.[recipe.id] || 0;
-            return (
-              <div
-                key={recipe.id}
-                className="flex items-center justify-between gap-2 rounded-lg bg-[#F3EAD8]/80 px-2 py-1"
-              >
-                <span className="min-w-0 truncate text-[10px] font-bold text-[#4A3525]">
-                  {recipe.emoji} {recipe.name}
-                </span>
-                {quantity > 0 ? (
-                  <span className={`shrink-0 rounded-md px-1.5 py-0.5 text-[9px] font-extrabold ${
-                    quantity <= 2 ? 'bg-[#FDE68A] text-[#4A3525]' : 'bg-[#8EA276] text-white'
-                  }`}>
-                    ×{quantity} · {recipe.unitPrice}g
-                  </span>
-                ) : (
-                  <span className="shrink-0 rounded-md bg-rose-100 px-1.5 py-0.5 text-[9px] font-extrabold text-rose-800">
-                    Sold Out!
-                  </span>
-                )}
-              </div>
-            );
-          })}
-        </div>
-      </aside>}
+      {!state.customizeOpen && (
+        <aside
+          aria-label="Display Counter Stock"
+          className="cozy-float pointer-events-auto absolute right-4 top-20 z-30 w-[min(252px,calc(100vw-2rem))] rounded-[26px] p-3.5"
+        >
+          <h2 className="cozy-ruled flex items-center gap-1.5 pb-2 font-display text-xs font-bold text-espresso">
+            <ShoppingBasket className="h-4 w-4 text-sage-deep" />
+            <span>Display Counter</span>
+          </h2>
+          <div className="cozy-scroll mt-2 max-h-36 space-y-1.5 overflow-y-auto pr-0.5">
+            {state.recipes.filter((recipe) => recipe.unlocked).length === 0 ? (
+              <p className="rounded-2xl bg-slot px-3 py-2 text-[11px] font-bold text-taupe">
+                No café recipes unlocked yet.
+              </p>
+            ) : (
+              state.recipes
+                .filter((recipe) => recipe.unlocked)
+                .map((recipe) => {
+                  const quantity = state.cafeStock?.[recipe.id] || 0;
+                  return (
+                    <div
+                      key={recipe.id}
+                      className="flex items-center justify-between gap-2 rounded-full bg-cream px-2.5 py-1"
+                    >
+                      <span className="min-w-0 truncate text-[11px] font-bold text-espresso">
+                        {recipe.emoji} {recipe.name}
+                      </span>
+                      {quantity > 0 ? (
+                        <span
+                          className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-extrabold tabular-nums ${
+                            quantity <= 2
+                              ? 'bg-honey text-espresso'
+                              : 'bg-sage-soft text-sage-deep'
+                          }`}
+                        >
+                          ×{quantity} · {recipe.unitPrice}g
+                        </span>
+                      ) : (
+                        <span className="shrink-0 rounded-full bg-coral-soft px-2 py-0.5 text-[10px] font-extrabold text-coral">
+                          Sold Out
+                        </span>
+                      )}
+                    </div>
+                  );
+                })
+            )}
+          </div>
+        </aside>
+      )}
 
-      {/* Bottom-Center 4-Tool Manipulation Bar (Fitts's Law) during Customization */}
+      {/* Bottom-Center 4-Tool Manipulation Bar during Customization (centered in left workspace) */}
       {state.customizeOpen && (
-        <div className="pointer-events-auto fixed bottom-4 left-[calc(50%+170px)] z-30 flex -translate-x-1/2 items-center gap-2 rounded-3xl border-2 border-b-4 border-[#4A3525] bg-[#FFFBEB]/95 p-1.5 shadow-2xl backdrop-blur-sm">
+        <div className="cozy-float pointer-events-auto fixed bottom-4 left-[calc(50%-200px)] z-30 flex -translate-x-1/2 items-center gap-1.5 rounded-full p-1.5">
           <button
             type="button"
             onClick={() => {
               setMoveSource(null);
               setSelectedTool({ toolMode: 'place' });
             }}
-            className={`flex cursor-pointer items-center gap-1.5 rounded-2xl border-2 border-b-4 px-3.5 py-2 text-xs font-extrabold transition ${
+            className={`cozy-pill px-4 py-2.5 text-xs ${
               (state.selectedTool.toolMode || 'place') === 'place'
-                ? 'border-[#4A3525] bg-[#8EA276] text-white'
-                : 'border-[#4A3525]/35 bg-[#F3EAD8] text-[#4A3525] hover:bg-[#FDE68A]'
+                ? 'cozy-pill-dark'
+                : 'cozy-pill-soft'
             }`}
           >
             <MousePointer className="h-3.5 w-3.5" />
@@ -1472,10 +1530,8 @@ export default function CafeViewport() {
               setMoveSource(null);
               setSelectedTool({ toolMode: 'move' });
             }}
-            className={`flex cursor-pointer items-center gap-1.5 rounded-2xl border-2 border-b-4 px-3.5 py-2 text-xs font-extrabold transition ${
-              state.selectedTool.toolMode === 'move'
-                ? 'border-[#4A3525] bg-[#D99B52] text-[#4A3525]'
-                : 'border-[#4A3525]/35 bg-[#F3EAD8] text-[#4A3525] hover:bg-[#FDE68A]'
+            className={`cozy-pill px-4 py-2.5 text-xs ${
+              state.selectedTool.toolMode === 'move' ? 'cozy-pill-honey' : 'cozy-pill-soft'
             }`}
           >
             <Move className="h-3.5 w-3.5" />
@@ -1488,10 +1544,8 @@ export default function CafeViewport() {
               setMoveSource(null);
               setSelectedTool({ toolMode: 'stash' });
             }}
-            className={`flex cursor-pointer items-center gap-1.5 rounded-2xl border-2 border-b-4 px-3.5 py-2 text-xs font-extrabold transition ${
-              state.selectedTool.toolMode === 'stash'
-                ? 'border-[#4A3525] bg-[#C86D51] text-white'
-                : 'border-[#4A3525]/35 bg-[#F3EAD8] text-[#4A3525] hover:bg-[#FDE68A]'
+            className={`cozy-pill px-4 py-2.5 text-xs ${
+              state.selectedTool.toolMode === 'stash' ? 'cozy-pill-coral' : 'cozy-pill-soft'
             }`}
           >
             <Trash2 className="h-3.5 w-3.5" />
@@ -1501,7 +1555,7 @@ export default function CafeViewport() {
           <button
             type="button"
             onClick={handleRotateAction}
-            className="flex cursor-pointer items-center gap-1.5 rounded-2xl border-2 border-b-4 border-[#4A3525] bg-[#FDE68A] px-3.5 py-2 text-xs font-extrabold text-[#4A3525] transition hover:bg-amber-300"
+            className="cozy-pill cozy-pill-honey px-4 py-2.5 text-xs"
           >
             <RotateCw className="h-3.5 w-3.5" />
             <span className="font-display">Rotate [R]</span>

@@ -1,6 +1,12 @@
 import { useState } from 'react';
-import { Eye, EyeOff, LockKeyhole, LogIn, UserPlus } from 'lucide-react';
+import { Eye, EyeOff, LockKeyhole, LogIn, Sparkles, UserPlus } from 'lucide-react';
 import { api } from '../../services/api';
+import CozySlidingTabs from '../ui/CozySlidingTabs';
+
+const AUTH_TABS = [
+  { id: 'login', label: 'Sign In', icon: LogIn },
+  { id: 'register', label: 'Open New Café', icon: UserPlus },
+];
 
 export default function AuthScreen({ onAuthenticated }) {
   const [mode, setMode] = useState('login');
@@ -55,64 +61,114 @@ export default function AuthScreen({ onAuthenticated }) {
   };
 
   return (
-    <main className="fixed inset-0 z-[100] flex h-screen w-screen items-center justify-center overflow-hidden bg-[radial-gradient(circle_at_top,#FDE68A_0%,#F3EAD8_48%,#DCCDAA_100%)] p-4">
-      <section className="w-full max-w-md rounded-3xl border-2 border-b-8 border-[#4A3525] bg-[#FFFBEB] p-5 shadow-2xl sm:p-7">
+    <main className="fixed inset-0 z-[100] flex h-screen w-screen items-center justify-center overflow-hidden bg-cozy-stars p-4">
+      <section className="cozy-sheet w-full max-w-md animate-pop-in p-6 sm:p-8">
         <header className="text-center">
-          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl border-2 border-[#4A3525] bg-[#D99B52] text-3xl shadow-sm">
+          <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-honey-soft text-3xl ring-4 ring-cream-light">
             🥧
           </div>
-          <h1 className="mt-3 font-display text-3xl font-extrabold text-[#4A3525]">Pocket Pantry</h1>
-          <p className="mt-1 text-sm font-bold text-[#4F6D4E]">Welcome back to the woodland café</p>
+          <h1 className="mt-3 font-display text-3xl font-bold text-espresso">Pocket Pantry</h1>
+          <p className="mt-1 text-sm font-bold text-taupe">Welcome back to the woodland café</p>
         </header>
 
-        <div className="mt-5 grid grid-cols-2 rounded-2xl border-2 border-[#4A3525]/30 bg-[#F3EAD8] p-1">
-          {[
-            ['login', 'Sign In', LogIn],
-            ['register', 'Open New Café', UserPlus],
-          ].map(([key, label, Icon]) => (
-            <button
-              key={key}
-              type="button"
-              onClick={() => { setMode(key); setError(''); }}
-              className={`flex cursor-pointer items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-extrabold transition ${
-                mode === key
-                  ? 'border-2 border-[#4A3525] bg-[#4F6D4E] text-white'
-                  : 'text-[#4A3525] hover:bg-[#FFFBEB]'
-              }`}
-            >
-              <Icon className="h-4 w-4" /> {label}
-            </button>
-          ))}
+        <div className="mt-5">
+          <CozySlidingTabs
+            tabs={AUTH_TABS}
+            value={mode}
+            onChange={(nextMode) => {
+              setMode(nextMode);
+              setError('');
+            }}
+            variant="pill"
+            size="sm"
+            ariaLabel="Account mode"
+          />
         </div>
 
         <form onSubmit={submit} className="mt-5 space-y-3">
           {mode === 'register' && (
             <>
-              <input value={form.cafeName} onChange={update('cafeName')} placeholder="Café Name" className="w-full rounded-xl border-2 border-[#4A3525]/40 bg-white px-3 py-2.5 text-sm font-bold outline-none focus:border-[#4F6D4E]" />
-              <input value={form.email} onChange={update('email')} type="email" placeholder="Email" className="w-full rounded-xl border-2 border-[#4A3525]/40 bg-white px-3 py-2.5 text-sm font-bold outline-none focus:border-[#4F6D4E]" />
+              <input
+                value={form.cafeName}
+                onChange={update('cafeName')}
+                placeholder="Café Name"
+                aria-label="Café Name"
+                className="cozy-input py-2.5 text-sm"
+              />
+              <input
+                value={form.email}
+                onChange={update('email')}
+                type="email"
+                placeholder="Email"
+                aria-label="Email"
+                className="cozy-input py-2.5 text-sm"
+              />
             </>
           )}
-          <input value={form.username} onChange={update('username')} autoComplete="username" placeholder="Username" className="w-full rounded-xl border-2 border-[#4A3525]/40 bg-white px-3 py-2.5 text-sm font-bold outline-none focus:border-[#4F6D4E]" />
-          <div className="relative">
-            <LockKeyhole className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#4A3525]/60" />
-            <input value={form.password} onChange={update('password')} type={showPassword ? 'text' : 'password'} autoComplete={mode === 'login' ? 'current-password' : 'new-password'} placeholder="Password" className="w-full rounded-xl border-2 border-[#4A3525]/40 bg-white py-2.5 pl-9 pr-10 text-sm font-bold outline-none focus:border-[#4F6D4E]" />
-            <button type="button" onClick={() => setShowPassword((shown) => !shown)} className="absolute right-3 top-1/2 -translate-y-1/2 text-[#4A3525]/60" aria-label="Toggle password">
-              {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-            </button>
+          <input
+            value={form.username}
+            onChange={update('username')}
+            autoComplete="username"
+            placeholder="Username"
+            aria-label="Username"
+            className="cozy-input py-2.5 text-sm"
+          />
+          <div>
+            <div className="relative">
+              <LockKeyhole className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-taupe" />
+              <input
+                value={form.password}
+                onChange={update('password')}
+                type={showPassword ? 'text' : 'password'}
+                autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
+                placeholder="Password"
+                aria-label="Password"
+                className="cozy-input py-2.5 pl-10 pr-11 text-sm"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((shown) => !shown)}
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
+                title={showPassword ? 'Hide password' : 'Show password'}
+                className="absolute right-1.5 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full text-taupe transition hover:bg-slot hover:text-espresso"
+              >
+                {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              </button>
+            </div>
+            {mode === 'register' && (
+              <p className="mt-1.5 pl-3 text-[11px] font-semibold text-taupe">
+                Use at least 8 characters for your café password.
+              </p>
+            )}
           </div>
 
           {error && (
-            <div role="alert" className="rounded-xl border-2 border-[#C86D51] bg-[#FEE2E2] px-3 py-2 text-xs font-extrabold text-rose-800">
+            <div
+              role="alert"
+              className="rounded-2xl bg-coral-soft px-4 py-2.5 text-xs font-extrabold text-espresso"
+            >
               {error}
             </div>
           )}
 
-          <button type="submit" disabled={loading} className="w-full cursor-pointer rounded-2xl border-2 border-b-4 border-[#4A3525] bg-[#8EA276] px-4 py-3 text-sm font-extrabold text-white transition hover:bg-[#4F6D4E] disabled:cursor-wait disabled:opacity-60">
+          <button
+            type="submit"
+            disabled={loading}
+            className="cozy-pill cozy-pill-dark w-full py-3.5 text-sm disabled:cursor-wait"
+          >
             {loading ? 'Opening the café...' : mode === 'login' ? 'Sign In' : 'Open New Café'}
           </button>
         </form>
 
-        <button type="button" onClick={demoLogin} className="mt-3 w-full cursor-pointer rounded-xl border-2 border-[#4A3525]/40 bg-[#F3EAD8] px-3 py-2 text-xs font-extrabold text-[#4A3525] hover:bg-[#FDE68A]">
+        <div className="cozy-ruled my-4" />
+
+        <button
+          type="button"
+          onClick={demoLogin}
+          disabled={loading}
+          className="cozy-pill cozy-pill-soft w-full py-2.5 text-xs"
+        >
+          <Sparkles className="h-3.5 w-3.5 text-amber-ink" />
           Quick Demo Login (baker_pip)
         </button>
       </section>

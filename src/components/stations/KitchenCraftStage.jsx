@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { ChevronDown, ChevronUp, Play, RotateCcw, Sparkles, Star } from 'lucide-react';
+import { ChevronDown, ChevronUp, Minus, Play, Plus, RotateCcw, Sparkles, Star } from 'lucide-react';
 import { COOK_RECIPES, sortItemIds } from '../../data/recipes';
 import { useGame } from '../../context/useGame';
 import { CustomerCritterSprite, PetSprite } from '../assets/IsometricSprites';
+import CozyModal from '../ui/CozyModal';
 
 const EMPTY_SLOTS = [null, null, null, null];
 const PAGE_SIZE = 5;
@@ -13,37 +14,50 @@ function EarToppedSlotCard({ index, item, onRemove, accentClass }) {
       type="button"
       onClick={() => item && onRemove(index)}
       disabled={!item}
-      className={`relative flex h-24 w-28 flex-col items-center justify-center rounded-3xl border-2 border-b-4 p-2 text-center transition sm:h-28 sm:w-32 ${
+      aria-label={item ? `Remove ${item.name} from slot ${index + 1}` : `Empty slot ${index + 1}`}
+      title={item ? `Tap to remove ${item.name}` : 'Pick an ingredient below to fill this slot'}
+      className={`group relative flex h-24 w-24 flex-col items-center justify-center rounded-full p-2 text-center transition sm:h-28 sm:w-28 ${
         item
-          ? 'cursor-pointer border-[#4A3525] bg-[#FFFBEB] shadow-md hover:-translate-y-0.5 hover:bg-[#FDE68A]/70'
-          : 'border-dashed border-[#4A3525]/55 bg-[#F3EAD8]/90'
+          ? 'cozy-ring bg-cream-light shadow-[0_10px_24px_-16px_rgb(62_49_38/0.4)] hover:-translate-y-0.5'
+          : 'bg-slot/95 shadow-[inset_0_0_0_2px_var(--color-slot-ring)]'
       }`}
     >
+      {/* Soft borderless critter ear nubs */}
       <span
-        className={`pointer-events-none absolute -top-2.5 left-4 h-3.5 w-4 rounded-t-full border-2 border-b-0 border-[#4A3525] ${accentClass}`}
+        aria-hidden
+        className={`pointer-events-none absolute -top-1.5 left-4 -z-0 h-4 w-4 rounded-full opacity-85 ${accentClass}`}
       />
       <span
-        className={`pointer-events-none absolute -top-2.5 right-4 h-3.5 w-4 rounded-t-full border-2 border-b-0 border-[#4A3525] ${accentClass}`}
+        aria-hidden
+        className={`pointer-events-none absolute -top-1.5 right-4 -z-0 h-4 w-4 rounded-full opacity-85 ${accentClass}`}
       />
 
-      <span className="text-[9px] font-extrabold uppercase tracking-wider text-[#4A3525]/60">
+      {item && (
+        <span
+          aria-hidden
+          className="absolute right-0.5 top-0.5 z-20 flex h-5 w-5 items-center justify-center rounded-full bg-coral text-white ring-2 ring-cream-light transition group-hover:scale-110"
+        >
+          <Minus className="h-3 w-3" strokeWidth={3} />
+        </span>
+      )}
+
+      <span className="relative z-10 text-[10px] font-extrabold uppercase tracking-wider text-taupe">
         {index < 2 ? 'Core' : 'Extra'} {index + 1}
       </span>
 
       {item ? (
         <>
-          <span className="mt-0.5 text-2xl sm:text-3xl">{item.icon}</span>
-          <span className="mt-1 line-clamp-1 w-full font-display text-[11px] font-bold text-[#4A3525]">
+          <span className="relative z-10 mt-0.5 text-2xl leading-none sm:text-3xl">{item.icon}</span>
+          <span className="relative z-10 mt-1 line-clamp-1 w-full px-1 font-display text-[11px] font-bold text-espresso">
             {item.name}
           </span>
-          <span className="text-[9px] font-bold text-[#C86D51]">Tap to remove</span>
         </>
       ) : (
         <>
-          <span className="mt-1 flex h-8 w-8 items-center justify-center rounded-full border-2 border-[#4A3525]/40 bg-[#FFFBEB] text-lg font-extrabold text-[#4A3525]/60">
-            +
+          <span className="relative z-10 mt-1 flex h-7 w-7 items-center justify-center rounded-full bg-cream-light/90 text-taupe">
+            <Plus className="h-4 w-4" strokeWidth={2.5} />
           </span>
-          <span className="mt-1 text-[10px] font-bold text-[#4A3525]/65">Add Item</span>
+          <span className="relative z-10 mt-1 text-[10px] font-bold text-taupe">Add Item</span>
         </>
       )}
     </button>
@@ -104,6 +118,10 @@ export default function KitchenCraftStage({
     ? COOK_RECIPES.find((r) => r.id === result.recipeId)
     : null;
 
+  const canCraft = slottedItems.length >= 2;
+  const neededCount = Math.max(0, 2 - slottedItems.length);
+  const actionVerb = stationWing === 'bake' ? 'Bake' : 'Cook';
+
   return (
     <section
       className={`relative flex h-full w-full flex-col items-center justify-between overflow-hidden px-6 pb-20 pt-16 sm:px-20 sm:pb-22 sm:pt-20 ${bgClass}`}
@@ -113,24 +131,28 @@ export default function KitchenCraftStage({
 
       {/* Compact Header Pill */}
       <header className="flex flex-col items-center text-center">
-        <div
-          className={`inline-flex items-center gap-1.5 rounded-full border-2 border-[#4A3525] bg-[#FFFBEB] px-3 py-1 text-xs font-extrabold shadow-sm ${badgeToneClass}`}
-        >
-          {badgeIcon}
-          <span className="font-display">{title}</span>
+        <div className="cozy-float inline-flex flex-wrap items-center justify-center gap-2 rounded-full px-4 py-1.5 text-xs font-extrabold text-espresso">
+          <span className={`inline-flex items-center gap-1.5 ${badgeToneClass}`}>
+            {badgeIcon}
+            <span className="font-display text-sm font-bold text-espresso">{title}</span>
+          </span>
           {matchingRecipe && (
-            <span className="ml-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] text-[#4F6D4E]">
-              Matches {matchingRecipe.name}!
-              {isFirstBonus ? ` (+${matchingRecipe.firstDiscoveryGold}G First Bonus)` : ''}
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-sage-soft px-2.5 py-0.5 text-[11px] font-extrabold text-sage-deep">
+              <span>Matches {matchingRecipe.name}!</span>
+              {isFirstBonus && (
+                <span className="rounded-full bg-honey px-1.5 py-0.5 text-[10px] font-black text-espresso">
+                  +{matchingRecipe.firstDiscoveryGold}G First Bonus
+                </span>
+              )}
             </span>
           )}
         </div>
       </header>
 
-      {/* Center Stage: 2 Left Cards — Vessel — 2 Right Cards */}
+      {/* Center Stage: 2 Left Circular Slots — Vessel — 2 Right Circular Slots */}
       <div className="flex flex-col items-center justify-center">
-        <div className="flex items-center justify-center gap-4 sm:gap-8">
-          <div className="flex flex-col gap-3 sm:gap-4">
+        <div className="flex items-center justify-center gap-4 sm:gap-9">
+          <div className="flex flex-col gap-3.5 sm:gap-5">
             {[0, 1].map((idx) => {
               const item = slots[idx]
                 ? state.inventory.ingredients.find((e) => e.id === slots[idx])
@@ -148,43 +170,51 @@ export default function KitchenCraftStage({
           </div>
 
           <div className="flex flex-col items-center">
-            {renderVessel(slottedItems.length >= 2)}
+            {renderVessel(canCraft)}
 
-            <div className="mt-1 flex items-center gap-3">
+            <div className="mt-2 flex items-center gap-2.5">
               <button
                 type="button"
-                disabled={slottedItems.length < 2}
+                disabled={!canCraft}
+                title={
+                  !canCraft
+                    ? `Add ${neededCount} more ingredient${neededCount === 1 ? '' : 's'} to ${actionVerb.toLowerCase()}`
+                    : undefined
+                }
                 onClick={() => {
                   experimentCook(slottedItems, stationWing);
                   setSlots(EMPTY_SLOTS);
                 }}
-                className={`flex items-center gap-1.5 rounded-full border-2 border-[#4A3525] px-5 py-2 text-xs font-extrabold shadow-md transition sm:text-sm ${
-                  slottedItems.length >= 2
-                    ? `cursor-pointer border-b-4 text-white ${actionBtnClass}`
-                    : 'cursor-not-allowed bg-stone-200 text-stone-500'
+                className={`cozy-pill px-6 py-2.5 text-xs sm:text-sm ${
+                  canCraft ? actionBtnClass : 'cozy-pill-soft'
                 }`}
               >
                 <Play className="h-3.5 w-3.5 fill-current" />
-                <span>{stationWing === 'bake' ? 'Bake' : 'Cook'}</span>
+                <span>{actionVerb}</span>
               </button>
 
               <button
                 type="button"
                 disabled={slottedItems.length === 0}
+                title={slottedItems.length === 0 ? 'No ingredients slotted' : 'Clear all slots'}
                 onClick={() => setSlots(EMPTY_SLOTS)}
-                className={`flex items-center gap-1.5 rounded-full border-2 border-[#4A3525] px-4 py-2 text-xs font-extrabold shadow-md transition sm:text-sm ${
-                  slottedItems.length > 0
-                    ? 'cursor-pointer border-b-4 bg-[#FFFBEB] text-[#4A3525] hover:bg-[#FDE68A]'
-                    : 'cursor-not-allowed bg-stone-100 text-stone-400'
-                }`}
+                className="cozy-pill cozy-pill-soft px-4 py-2.5 text-xs sm:text-sm"
               >
                 <RotateCcw className="h-3.5 w-3.5" />
                 <span>Clear</span>
               </button>
             </div>
+
+            <p className="mt-1.5 min-h-[16px] text-[11px] font-bold text-taupe">
+              {canCraft
+                ? matchingRecipe
+                  ? `Ready to ${actionVerb.toLowerCase()} ${matchingRecipe.name}`
+                  : `Ready to experiment with ${slottedItems.length} ingredients`
+                : `Pick ${neededCount} more ingredient${neededCount === 1 ? '' : 's'} to ${actionVerb.toLowerCase()}`}
+            </p>
           </div>
 
-          <div className="flex flex-col gap-3 sm:gap-4">
+          <div className="flex flex-col gap-3.5 sm:gap-5">
             {[2, 3].map((idx) => {
               const item = slots[idx]
                 ? state.inventory.ingredients.find((e) => e.id === slots[idx])
@@ -204,80 +234,103 @@ export default function KitchenCraftStage({
       </div>
 
       {/* Bottom Ingredient Ribbon */}
-      <div className="w-full max-w-3xl rounded-2xl border-2 border-b-4 border-[#4A3525] bg-[#FFFBEB]/95 px-3 py-2 shadow-lg">
-        <div className="flex items-center justify-between gap-2">
-          <div className="grid flex-1 grid-cols-5 gap-2">
-            {visibleIngredients.map((item) => {
-              const remaining = item.qty - (counts[item.id] || 0);
-              const disabled = remaining <= 0 || slots.every(Boolean);
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  disabled={disabled}
-                  onClick={() => addItem(item.id)}
-                  className={`relative flex items-center gap-2 rounded-xl border-2 px-2 py-1.5 text-left transition ${
-                    disabled
-                      ? 'cursor-not-allowed border-[#4A3525]/20 bg-stone-100 opacity-55'
-                      : 'cursor-pointer border-[#4A3525]/60 bg-[#F3EAD8] hover:bg-[#FDE68A]'
-                  }`}
-                >
-                  <span className="text-xl">{item.icon}</span>
-                  <div className="min-w-0 flex-1">
-                    <div className="truncate font-display text-[11px] font-bold text-[#4A3525]">
-                      {item.name}
-                    </div>
-                    <div className="text-[10px] font-extrabold text-[#4F6D4E]">
-                      x{remaining}
-                    </div>
-                  </div>
-                </button>
-              );
-            })}
+      <div className="cozy-float w-full max-w-3xl rounded-[26px] px-3.5 py-2.5">
+        {ownedIngredients.length === 0 ? (
+          <div className="py-3 text-center text-xs font-bold text-taupe">
+            Your pantry has no ingredients right now — harvest in the Garden or restock at the Market.
           </div>
+        ) : (
+          <div className="flex items-center justify-between gap-2.5">
+            <div className="grid flex-1 grid-cols-5 gap-2">
+              {visibleIngredients.map((item) => {
+                const remaining = item.qty - (counts[item.id] || 0);
+                const disabled = remaining <= 0 || slots.every(Boolean);
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    disabled={disabled}
+                    title={
+                      remaining <= 0
+                        ? `All ${item.name} are already slotted`
+                        : slots.every(Boolean)
+                          ? 'All 4 slots are full'
+                          : `Add ${item.name} (${remaining} left)`
+                    }
+                    onClick={() => addItem(item.id)}
+                    className={`relative flex items-center gap-2 rounded-[20px] px-2.5 py-2 text-left transition ${
+                      disabled
+                        ? 'cursor-not-allowed bg-slot/65 opacity-50'
+                        : 'bg-card hover:-translate-y-0.5 hover:bg-cream-light hover:ring-2 hover:ring-honey-ring/80'
+                    }`}
+                  >
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-cream-light text-lg">
+                      {item.icon}
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate font-display text-xs font-bold text-espresso">
+                        {item.name}
+                      </div>
+                      <div className="text-[11px] font-extrabold text-sage-deep">
+                        ×{remaining}
+                      </div>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
 
-          <div className="flex shrink-0 flex-col gap-1">
-            <button
-              type="button"
-              disabled={safePage === 0}
-              onClick={() => setPage((p) => Math.max(0, p - 1))}
-              aria-label="Previous ingredients"
-              className="flex h-6 w-7 cursor-pointer items-center justify-center rounded-lg border-2 border-[#4A3525] bg-[#FDE68A] text-[#4A3525] disabled:cursor-not-allowed disabled:opacity-40"
-            >
-              <ChevronUp className="h-3.5 w-3.5" />
-            </button>
-            <button
-              type="button"
-              disabled={safePage >= totalPages - 1}
-              onClick={() => setPage((p) => Math.min(totalPages - 1, p + 1))}
-              aria-label="Next ingredients"
-              className="flex h-6 w-7 cursor-pointer items-center justify-center rounded-lg border-2 border-[#4A3525] bg-[#FDE68A] text-[#4A3525] disabled:cursor-not-allowed disabled:opacity-40"
-            >
-              <ChevronDown className="h-3.5 w-3.5" />
-            </button>
+            <div className="flex shrink-0 flex-col items-center gap-1">
+              <button
+                type="button"
+                disabled={safePage === 0}
+                onClick={() => setPage((p) => Math.max(0, p - 1))}
+                aria-label="Previous ingredients"
+                title="Previous ingredients"
+                className="cozy-icon-btn h-7 w-7"
+              >
+                <ChevronUp className="h-4 w-4" />
+              </button>
+              {totalPages > 1 && (
+                <span className="text-[10px] font-extrabold tabular-nums text-taupe">
+                  {safePage + 1}/{totalPages}
+                </span>
+              )}
+              <button
+                type="button"
+                disabled={safePage >= totalPages - 1}
+                onClick={() => setPage((p) => Math.min(totalPages - 1, p + 1))}
+                aria-label="Next ingredients"
+                title="Next ingredients"
+                className="cozy-icon-btn h-7 w-7"
+              >
+                <ChevronDown className="h-4 w-4" />
+              </button>
+            </div>
           </div>
-        </div>
+        )}
       </div>
 
       {/* Discovery / Craft Result Modal */}
-      {result && (
-        <div
-          onClick={clearCookResult}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#4A3525]/55 p-4 backdrop-blur-[2px]"
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="relative w-full max-w-md rounded-3xl border-4 border-b-8 border-[#4A3525] bg-gradient-to-b from-[#FFFBEB] via-[#FEF3C7] to-[#FDE68A] p-6 text-center shadow-2xl"
-          >
-            <div className="pointer-events-none absolute -left-8 -top-8 hidden sm:block">
-              <PetSprite petId={leftPetId} />
-            </div>
-            <div className="pointer-events-none absolute -right-8 -top-8 hidden sm:block">
-              <CustomerCritterSprite critterId={rightCritterId} />
-            </div>
-
-            <div className="inline-flex items-center gap-1.5 rounded-full border-2 border-[#4A3525] bg-[#D99B52] px-3.5 py-1 text-xs font-extrabold text-[#4A3525] shadow-sm">
-              <Sparkles className="h-4 w-4 text-white" />
+      <CozyModal
+        open={Boolean(result)}
+        onClose={clearCookResult}
+        size="sm"
+        pattern
+        bodyClassName="pt-2 text-center"
+      >
+        {result && (
+          <div className="flex flex-col items-center">
+            <div
+              className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1 text-xs font-extrabold ${
+                result.type === 'discovery'
+                  ? 'bg-honey text-espresso'
+                  : result.type === 'sample'
+                    ? 'bg-sage-soft text-sage-deep'
+                    : 'bg-slot text-ink-soft'
+              }`}
+            >
+              <Sparkles className="h-3.5 w-3.5" />
               <span>
                 {result.type === 'discovery'
                   ? 'First Discovery Bonus!'
@@ -287,33 +340,47 @@ export default function KitchenCraftStage({
               </span>
             </div>
 
-            <div className="mt-3 flex items-center justify-center gap-1 text-[#F59E0B]">
+            <div className="mt-3 flex items-center justify-center gap-1 text-honey-ring">
               {Array.from({
                 length: result.type === 'discovery' ? 5 : result.type === 'sample' ? 4 : 3,
               }).map((_, idx) => (
-                <Star key={idx} className="h-5 w-5 fill-current stroke-[#4A3525]" />
+                <Star key={idx} className="h-5 w-5 fill-honey stroke-amber-ink" />
               ))}
             </div>
 
-            <div className="mx-auto mt-3 flex h-24 w-24 items-center justify-center rounded-3xl border-2 border-b-4 border-[#4A3525] bg-[#FFFBEB] text-5xl shadow-md">
-              {resultRecipe?.emoji || '🍲'}
+            <div className="mt-4 flex items-center justify-center gap-4">
+              <div className="pointer-events-none hidden sm:block">
+                <PetSprite petId={leftPetId} />
+              </div>
+
+              <div className="cozy-ring flex h-24 w-24 shrink-0 items-center justify-center rounded-full bg-cream-light text-5xl">
+                {resultRecipe?.emoji || '🍲'}
+              </div>
+
+              <div className="pointer-events-none hidden sm:block">
+                <CustomerCritterSprite critterId={rightCritterId} />
+              </div>
             </div>
 
-            <h2 className="mt-3 font-display text-2xl font-extrabold text-[#4A3525]">
+            <h2 className="mt-4 font-display text-2xl font-bold text-espresso">
               {resultRecipe?.name || 'Experimental Hearth Stew'}
             </h2>
-            <p className="mt-1 text-xs font-bold text-[#4A3525]/80">{result.message}</p>
+            <p className="cozy-ruled mt-2 w-full pb-3 text-xs font-bold text-taupe">
+              {result.message}
+            </p>
 
             <button
               type="button"
               onClick={clearCookResult}
-              className="mt-5 cursor-pointer rounded-2xl border-2 border-b-4 border-[#4A3525] bg-[#8EA276] px-6 py-2.5 font-display text-sm font-bold text-white shadow-md hover:bg-[#4F6D4E]"
+              className={`cozy-pill mt-5 px-7 py-2.5 font-display text-sm ${
+                result.type === 'discovery' ? 'cozy-pill-honey' : 'cozy-pill-sage'
+              }`}
             >
               Collect & Continue
             </button>
           </div>
-        </div>
-      )}
+        )}
+      </CozyModal>
     </section>
   );
 }

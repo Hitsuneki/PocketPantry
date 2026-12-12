@@ -1,7 +1,9 @@
 import { useState } from 'react';
-import { X } from 'lucide-react';
 import { useGame } from '../../context/useGame';
 import GameIcon from '../assets/GameIcon';
+import CozyCloseButton from '../ui/CozyCloseButton';
+import CozyGoldPill from '../ui/CozyGoldPill';
+import useEscapeKey from '../ui/useEscapeKey';
 
 const MAX_GOLD = 1_000_000_000;
 
@@ -11,6 +13,8 @@ export default function DevCheatPanel() {
   const [amount, setAmount] = useState('1000');
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
+
+  useEscapeKey(() => setOpen(false), open);
 
   const applyGold = async (mode) => {
     const parsedAmount = Number(amount);
@@ -41,31 +45,28 @@ export default function DevCheatPanel() {
   };
 
   return (
-    <div className="pointer-events-auto fixed bottom-24 right-4 z-[60]">
+    <div className="pointer-events-auto fixed bottom-24 right-4 z-[25] flex flex-col items-end">
       {open && (
         <section
           aria-label="Developer cheats"
-          className="mb-2 w-72 max-w-[calc(100vw-2rem)] rounded-2xl border-2 border-b-4 border-[#4A3525] bg-[#FFFBEB] p-4 text-[#4A3525] shadow-2xl"
+          className="cozy-sheet mb-2.5 w-76 max-w-[calc(100vw-2rem)] animate-pop-in p-4 sm:p-5"
         >
-          <div className="mb-3 flex items-center justify-between">
-            <h2 className="flex items-center gap-2 font-display font-extrabold">
-              <GameIcon name="gold" className="h-5 w-5" />
+          <div className="cozy-ruled mb-3 flex items-center justify-between gap-2 pb-3">
+            <h2 className="flex items-center gap-2 font-display text-base font-bold text-espresso">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-honey-soft">
+                <GameIcon name="gold" className="h-4 w-4" />
+              </span>
               Developer Cheats
             </h2>
-            <button
-              type="button"
-              onClick={() => setOpen(false)}
-              aria-label="Close developer cheats"
-              className="rounded-lg p-1 hover:bg-[#F3EAD8]"
-            >
-              <X className="h-4 w-4" />
-            </button>
+            <CozyCloseButton onClick={() => setOpen(false)} label="Close developer cheats" />
           </div>
 
-          <p className="mb-3 text-xs font-bold">
-            Current gold: {state.player.gold.toLocaleString()}
-          </p>
-          <label htmlFor="dev-gold-amount" className="mb-1 block text-xs font-extrabold">
+          <div className="cozy-well mb-3 flex items-center justify-between px-3.5 py-2">
+            <span className="text-xs font-extrabold text-taupe">Current gold</span>
+            <CozyGoldPill amount={state.player.gold} />
+          </div>
+
+          <label htmlFor="dev-gold-amount" className="mb-1.5 block text-xs font-extrabold text-ink-soft">
             Amount
           </label>
           <input
@@ -75,15 +76,19 @@ export default function DevCheatPanel() {
             max={MAX_GOLD}
             step="1"
             value={amount}
-            onChange={(event) => setAmount(event.target.value)}
-            className="mb-3 w-full rounded-xl border-2 border-[#4A3525]/30 bg-white px-3 py-2 text-sm font-bold outline-none focus:border-[#4F6D4E]"
+            onChange={(event) => {
+              setAmount(event.target.value);
+              setError('');
+            }}
+            className="cozy-input mb-3 text-sm"
           />
+
           <div className="grid grid-cols-2 gap-2">
             <button
               type="button"
               onClick={() => applyGold('add')}
               disabled={saving}
-              className="rounded-xl border-2 border-b-4 border-[#4A3525] bg-[#A7F3D0] px-2 py-2 text-xs font-extrabold disabled:opacity-50"
+              className="cozy-pill cozy-pill-sage py-2.5 text-xs"
             >
               Add Gold
             </button>
@@ -91,17 +96,19 @@ export default function DevCheatPanel() {
               type="button"
               onClick={() => applyGold('set')}
               disabled={saving}
-              className="rounded-xl border-2 border-b-4 border-[#4A3525] bg-[#FDE68A] px-2 py-2 text-xs font-extrabold disabled:opacity-50"
+              className="cozy-pill cozy-pill-honey py-2.5 text-xs"
             >
               Set Gold
             </button>
           </div>
+
           {error && (
-            <p role="alert" className="mt-2 text-xs font-bold text-rose-700">
+            <p role="alert" className="mt-2.5 rounded-2xl bg-coral-soft px-3 py-2 text-xs font-extrabold text-espresso">
               {error}
             </p>
           )}
-          <p className="mt-3 text-[10px] font-semibold text-[#4A3525]/70">
+
+          <p className="mt-3 text-[11px] font-semibold text-taupe">
             Saves the test balance to your game account.
           </p>
         </section>
@@ -111,9 +118,12 @@ export default function DevCheatPanel() {
         type="button"
         onClick={() => setOpen((isOpen) => !isOpen)}
         aria-expanded={open}
-        className="flex cursor-pointer items-center gap-2 rounded-xl border-2 border-b-4 border-[#4A3525] bg-[#FDE68A] px-3 py-2 text-xs font-extrabold text-[#4A3525] shadow-lg hover:bg-amber-300"
+        title="Toggle developer cheats"
+        className="cozy-hud-btn h-10 px-3.5 text-xs"
       >
-        <GameIcon name="gold" className="h-4 w-4" />
+        <span className="flex h-6 w-6 items-center justify-center rounded-full bg-honey">
+          <GameIcon name="gold" className="h-3.5 w-3.5" />
+        </span>
         Dev Cheats
       </button>
     </div>
