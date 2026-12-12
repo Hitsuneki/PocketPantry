@@ -3,7 +3,6 @@ import { ChevronDown, ChevronUp, Minus, Play, Plus, RotateCcw, Sparkles, Star } 
 import { COOK_RECIPES, sortItemIds } from '../../data/recipes';
 import { useGame } from '../../context/useGame';
 import GameArtIcon from '../assets/GameArtIcon';
-import GameIcon from '../assets/GameIcon';
 import { CustomerCritterSprite, PetSprite } from '../assets/IsometricSprites';
 import CozyModal from '../ui/CozyModal';
 
@@ -110,15 +109,18 @@ export default function KitchenCraftStage({
   };
 
   const wingRecipes = COOK_RECIPES.filter((r) => r.stationWing === stationWing);
-  const matchingRecipe =
-    wingRecipes.find((r) => sortItemIds(r.ingredients) === sortItemIds(slottedItems)) ||
-    COOK_RECIPES.find((r) => sortItemIds(r.ingredients) === sortItemIds(slottedItems));
-  const isFirstBonus = Boolean(matchingRecipe && !state.firstDiscoveries?.[matchingRecipe.id]);
+  const matchingRecipe = wingRecipes.find(
+    (r) => sortItemIds(r.ingredients) === sortItemIds(slottedItems)
+  );
+  const isKnownMatch = Boolean(
+    matchingRecipe && state.firstDiscoveries?.[matchingRecipe.id]
+  );
 
   const result = state.lastCookResult;
   const resultRecipe = result?.recipeId
     ? COOK_RECIPES.find((r) => r.id === result.recipeId)
     : null;
+  const isNoDiscovery = result?.type === 'no_discovery';
 
   const canCraft = slottedItems.length >= 2;
   const neededCount = Math.max(0, 2 - slottedItems.length);
@@ -138,16 +140,6 @@ export default function KitchenCraftStage({
             {badgeIcon}
             <span className="font-display text-sm font-bold text-espresso">{title}</span>
           </span>
-          {matchingRecipe && (
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-sage-soft px-2.5 py-0.5 text-[11px] font-extrabold text-sage-deep">
-              <span>Matches {matchingRecipe.name}!</span>
-              {isFirstBonus && (
-                <span className="rounded-full bg-honey px-1.5 py-0.5 text-[10px] font-black text-espresso">
-                  +{matchingRecipe.firstDiscoveryGold}G First Bonus
-                </span>
-              )}
-            </span>
-          )}
         </div>
       </header>
 
@@ -209,8 +201,8 @@ export default function KitchenCraftStage({
 
             <p className="mt-1.5 min-h-[16px] text-[11px] font-bold text-taupe">
               {canCraft
-                ? matchingRecipe
-                  ? `Ready to ${actionVerb.toLowerCase()} ${matchingRecipe.name}`
+                ? isKnownMatch
+                  ? `Known recipe: ${matchingRecipe.name}`
                   : `Ready to experiment with ${slottedItems.length} ingredients`
                 : `Pick ${neededCount} more ingredient${neededCount === 1 ? '' : 's'} to ${actionVerb.toLowerCase()}`}
             </p>
@@ -329,7 +321,7 @@ export default function KitchenCraftStage({
                   ? 'bg-honey text-espresso'
                   : result.type === 'sample'
                     ? 'bg-sage-soft text-sage-deep'
-                    : 'bg-slot text-ink-soft'
+                    : 'bg-slot text-taupe'
               }`}
             >
               <Sparkles className="h-3.5 w-3.5" />
@@ -338,38 +330,48 @@ export default function KitchenCraftStage({
                   ? 'First Discovery Bonus!'
                   : result.type === 'sample'
                     ? 'Fresh Batch Ready!'
-                    : 'Cozy Creation!'}
+                    : 'No Match'}
               </span>
             </div>
 
-            <div className="mt-3 flex items-center justify-center gap-1 text-honey-ring">
-              {Array.from({
-                length: result.type === 'discovery' ? 5 : result.type === 'sample' ? 4 : 3,
-              }).map((_, idx) => (
-                <Star key={idx} className="h-5 w-5 fill-honey stroke-amber-ink" />
-              ))}
-            </div>
+            {!isNoDiscovery && (
+              <div className="mt-3 flex items-center justify-center gap-1 text-honey-ring">
+                {Array.from({
+                  length: result.type === 'discovery' ? 5 : 4,
+                }).map((_, idx) => (
+                  <Star key={idx} className="h-5 w-5 fill-honey stroke-amber-ink" />
+                ))}
+              </div>
+            )}
 
             <div className="mt-4 flex items-center justify-center gap-4">
-              <div className="pointer-events-none hidden sm:block">
-                <PetSprite petId={leftPetId} />
-              </div>
+              {!isNoDiscovery && (
+                <div className="pointer-events-none hidden sm:block">
+                  <PetSprite petId={leftPetId} />
+                </div>
+              )}
 
-              <div className="cozy-ring flex h-24 w-24 shrink-0 items-center justify-center rounded-full bg-cream-light text-5xl">
+              <div
+                className={`flex h-24 w-24 shrink-0 items-center justify-center rounded-full text-5xl ${
+                  isNoDiscovery ? 'bg-slot text-taupe' : 'cozy-ring bg-cream-light'
+                }`}
+              >
                 {resultRecipe ? (
                   <GameArtIcon type="recipe" id={resultRecipe.id} className="h-16 w-16" />
                 ) : (
-                  <GameIcon name="effect-sparkle" className="h-12 w-12" />
+                  <span className="font-display text-3xl font-bold text-taupe">?</span>
                 )}
               </div>
 
-              <div className="pointer-events-none hidden sm:block">
-                <CustomerCritterSprite critterId={rightCritterId} />
-              </div>
+              {!isNoDiscovery && (
+                <div className="pointer-events-none hidden sm:block">
+                  <CustomerCritterSprite critterId={rightCritterId} />
+                </div>
+              )}
             </div>
 
             <h2 className="mt-4 font-display text-2xl font-bold text-espresso">
-              {resultRecipe?.name || 'Experimental Hearth Stew'}
+              {resultRecipe?.name || 'No Discovery'}
             </h2>
             <p className="cozy-ruled mt-2 w-full pb-3 text-xs font-bold text-taupe">
               {result.message}
@@ -379,10 +381,14 @@ export default function KitchenCraftStage({
               type="button"
               onClick={clearCookResult}
               className={`cozy-pill mt-5 px-7 py-2.5 font-display text-sm ${
-                result.type === 'discovery' ? 'cozy-pill-honey' : 'cozy-pill-sage'
+                result.type === 'discovery'
+                  ? 'cozy-pill-honey'
+                  : isNoDiscovery
+                    ? 'cozy-pill-soft'
+                    : 'cozy-pill-sage'
               }`}
             >
-              Collect & Continue
+              {isNoDiscovery ? 'Try Again' : 'Collect & Continue'}
             </button>
           </div>
         )}

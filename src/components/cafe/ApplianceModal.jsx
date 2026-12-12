@@ -265,7 +265,7 @@ export default function ApplianceModal({ target, onClose }) {
 
           {compatibleRecipes.length === 0 ? (
             <p className="py-6 text-center text-xs font-bold text-taupe">
-              No unlocked recipes for this appliance yet.
+              No discovered recipes for this station yet. Experiment in Bake, Cook, or Cauldron to discover new recipes!
             </p>
           ) : (
             <div className="cozy-scroll mt-3 max-h-[220px] space-y-2.5 overflow-y-auto pr-1">

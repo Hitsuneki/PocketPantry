@@ -623,6 +623,82 @@
   }
 }
 
+@keyframes beeRoamA {
+  0% {
+    transform: translate(0px, 0px) scaleX(1);
+  }
+  20% {
+    transform: translate(110px, -45px) scaleX(1);
+  }
+  45% {
+    transform: translate(175px, 25px) scaleX(1);
+  }
+  50% {
+    transform: translate(170px, 32px) scaleX(-1);
+  }
+  75% {
+    transform: translate(45px, 68px) scaleX(-1);
+  }
+  95% {
+    transform: translate(-12px, 14px) scaleX(-1);
+  }
+  100% {
+    transform: translate(0px, 0px) scaleX(1);
+  }
+}
+
+@keyframes beeRoamB {
+  0% {
+    transform: translate(0px, 0px) scaleX(-1);
+  }
+  25% {
+    transform: translate(-125px, -38px) scaleX(-1);
+  }
+  48% {
+    transform: translate(-185px, 34px) scaleX(-1);
+  }
+  52% {
+    transform: translate(-178px, 40px) scaleX(1);
+  }
+  78% {
+    transform: translate(-60px, 78px) scaleX(1);
+  }
+  100% {
+    transform: translate(0px, 0px) scaleX(-1);
+  }
+}
+
+@keyframes beeRoamC {
+  0% {
+    transform: translate(0px, 0px) scaleX(1);
+  }
+  22% {
+    transform: translate(85px, 52px) scaleX(1);
+  }
+  48% {
+    transform: translate(140px, -18px) scaleX(1);
+  }
+  52% {
+    transform: translate(134px, -24px) scaleX(-1);
+  }
+  76% {
+    transform: translate(22px, -64px) scaleX(-1);
+  }
+  100% {
+    transform: translate(0px, 0px) scaleX(1);
+  }
+}
+
+@keyframes wingFlutter {
+  0%,
+  100% {
+    transform: translateY(0px) rotate(-4deg);
+  }
+  50% {
+    transform: translateY(-7px) rotate(5deg);
+  }
+}
+
 .animate-float-slow {
   animation: floatSlow 2.8s ease-in-out infinite;
 }
@@ -633,6 +709,22 @@
 
 .animate-zzz {
   animation: zzzFloat 2.6s ease-in-out infinite;
+}
+
+.animate-bee-a {
+  animation: beeRoamA 11s ease-in-out infinite;
+}
+
+.animate-bee-b {
+  animation: beeRoamB 14s ease-in-out infinite;
+}
+
+.animate-bee-c {
+  animation: beeRoamC 12.5s ease-in-out infinite;
+}
+
+.animate-wing-flutter {
+  animation: wingFlutter 0.75s ease-in-out infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {

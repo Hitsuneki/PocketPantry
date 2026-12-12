@@ -24,29 +24,55 @@ try {
         'password_hash' => password_hash('password123', PASSWORD_DEFAULT),
         'uid' => $uid,
     ]);
+    try {
+        $pdo->prepare("UPDATE users SET role = 'admin' WHERE id = :uid")->execute(['uid' => $uid]);
+    } catch (Throwable) {
+        // Role column may not be migrated yet; run backend/migrations/005_user_roles.sql.
+    }
 
     $profile = $pdo->prepare('INSERT INTO player_profiles (user_id, cafe_name, level, xp, gold, reputation) VALUES (:uid, :name, 1, 20, 320, 15) ON DUPLICATE KEY UPDATE cafe_name = VALUES(cafe_name)');
     $profile->execute(['uid' => $uid, 'name' => 'Pippin Hearth Café']);
 
-    $tile = $pdo->prepare('INSERT INTO cafe_tiles (user_id, grid_type, row_idx, col_idx, swatch_id, object_type, facing) VALUES (:uid, \'floor\', :row, :col, :floor, :object, :facing) ON DUPLICATE KEY UPDATE swatch_id = VALUES(swatch_id), object_type = VALUES(object_type), facing = VALUES(facing)');
-    foreach ([[2,2,'honey_oak','counter','S'],[5,4,'cream_checker','table','S'],[5,3,'cream_checker','chair','E'],[5,5,'cream_checker','chair','W'],[1,2,'honey_oak','oven','S']] as $item) {
-        $tile->execute(['uid' => $uid, 'row' => $item[0], 'col' => $item[1], 'floor' => $item[2], 'object' => $item[3], 'facing' => $item[4]]);
+    $tile = $pdo->prepare("INSERT INTO cafe_tiles (user_id, grid_type, row_idx, col_idx, swatch_id, object_type, facing) VALUES (:uid, 'floor', :row, :col, 'honey_oak', :object, :facing) ON DUPLICATE KEY UPDATE swatch_id = VALUES(swatch_id), object_type = VALUES(object_type), facing = VALUES(facing)");
+    $defaultTiles = [
+        [0, 0, 'woven_basket', 'S'],
+        [0, 1, 'refrigerator', 'S'],
+        [0, 2, 'oven', 'E'],
+        [0, 3, 'microwave', 'S'],
+        [0, 4, 'coffee_machine', 'E'],
+        [2, 0, 'counter', 'E'],
+        [2, 1, 'counter', 'E'],
+        [2, 2, 'counter', 'E'],
+        [2, 4, 'pantry_crate', 'W'],
+        [5, 8, 'chair', 'S'],
+        [5, 9, 'table', 'S'],
+        [9, 1, 'chair', 'S'],
+        [9, 2, 'table', 'S'],
+        [9, 3, 'chair', 'N'],
+        [9, 8, 'chair', 'S'],
+        [9, 9, 'table', 'S'],
+        [9, 10, 'chair', 'N'],
+    ];
+    foreach ($defaultTiles as $item) {
+        $tile->execute(['uid' => $uid, 'row' => $item[0], 'col' => $item[1], 'object' => $item[2], 'facing' => $item[3]]);
     }
 
-    $oven = $pdo->prepare('SELECT a.id FROM appliances a JOIN cafe_tiles t ON t.id = a.tile_id WHERE a.user_id = :uid AND t.row_idx = 1 AND t.col_idx = 2');
-    $oven->execute(['uid' => $uid]);
-    $ovenId = (int)($oven->fetch()['id'] ?? 0);
-    if (!$ovenId) {
-        $tileLookup = $pdo->prepare('SELECT id FROM cafe_tiles WHERE user_id = :uid AND grid_type = \'floor\' AND row_idx = 1 AND col_idx = 2');
-        $tileLookup->execute(['uid' => $uid]);
-        $tileId = (int)($tileLookup->fetch()['id'] ?? 0);
-        $ovenInsert = $pdo->prepare('INSERT INTO appliances (user_id, tile_id, appliance_type, level) VALUES (:uid, :tile, \'oven\', 1)');
-        $ovenInsert->execute(['uid' => $uid, 'tile' => $tileId ?: null]);
-        $ovenId = (int)$pdo->lastInsertId();
-    }
+    $appCheck = $pdo->prepare('SELECT a.id FROM appliances a JOIN cafe_tiles t ON t.id = a.tile_id WHERE a.user_id = :uid AND t.row_idx = :row AND t.col_idx = :col');
+    $tileLookup = $pdo->prepare("SELECT id FROM cafe_tiles WHERE user_id = :uid AND grid_type = 'floor' AND row_idx = :row AND col_idx = :col");
+    $appInsert = $pdo->prepare('INSERT INTO appliances (user_id, tile_id, appliance_type, level) VALUES (:uid, :tile, :type, 1)');
     $slot = $pdo->prepare('INSERT IGNORE INTO appliance_slots (appliance_id, slot_index, recipe_id, started_at, completes_at) VALUES (:aid, :idx, NULL, NULL, NULL)');
-    $slot->execute(['aid' => $ovenId, 'idx' => 0]);
-    $slot->execute(['aid' => $ovenId, 'idx' => 1]);
+    foreach ([[0, 2, 'oven'], [0, 3, 'microwave'], [0, 4, 'coffee_machine']] as $app) {
+        $appCheck->execute(['uid' => $uid, 'row' => $app[0], 'col' => $app[1]]);
+        $aid = (int)($appCheck->fetch()['id'] ?? 0);
+        if (!$aid) {
+            $tileLookup->execute(['uid' => $uid, 'row' => $app[0], 'col' => $app[1]]);
+            $tileId = (int)($tileLookup->fetch()['id'] ?? 0);
+            $appInsert->execute(['uid' => $uid, 'tile' => $tileId ?: null, 'type' => $app[2]]);
+            $aid = (int)$pdo->lastInsertId();
+        }
+        $slot->execute(['aid' => $aid, 'idx' => 0]);
+        $slot->execute(['aid' => $aid, 'idx' => 1]);
+    }
 
     $stock = $pdo->prepare('INSERT INTO cafe_shelf_stock (user_id, recipe_id, stock_qty, unit_price) VALUES (:uid, \'honeyberry_tart\', 8, 2) ON DUPLICATE KEY UPDATE stock_qty = 8');
     $stock->execute(['uid' => $uid]);

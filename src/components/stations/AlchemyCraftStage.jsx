@@ -137,10 +137,17 @@ export default function AlchemyCraftStage({
       ? CAULDRON_FORMULAS.find((f) => sortItemIds(f.inputs) === sortedInput)
       : RUNE_ALTAR_FORMULAS.find((f) => sortItemIds(f.inputs) === sortedInput);
 
-  const matchLabel = brewMatch
-    ? `Brews ${brewMatch.name} → Café Counter`
-    : formulaMatch
-      ? `Crafts ${formulaMatch.output.name}`
+  const brewKnown = Boolean(brewMatch && state.firstDiscoveries?.[brewMatch.id]);
+  const formulaKnown = Boolean(
+    formulaMatch &&
+      (state.firstDiscoveries?.[formulaMatch.id] ||
+        state.firstDiscoveries?.[formulaMatch.output?.id])
+  );
+
+  const matchLabel = brewKnown
+    ? `Known brew: ${brewMatch.name}`
+    : formulaKnown
+      ? `Known formula: ${formulaMatch.output.name}`
       : null;
 
   const canCraft = slottedItems.length >= minRequired;
@@ -149,6 +156,7 @@ export default function AlchemyCraftStage({
   const leftIndices = Array.from({ length: half }, (_, idx) => idx);
   const rightIndices = Array.from({ length: half }, (_, idx) => idx + half);
   const result = state.lastApothecaryResult;
+  const isNoDiscovery = result?.type === 'no_discovery';
 
   return (
     <section
@@ -162,11 +170,6 @@ export default function AlchemyCraftStage({
             {badgeIcon}
             <span className="font-display text-sm font-bold text-espresso">{title}</span>
           </span>
-          {matchLabel && (
-            <span className="rounded-full bg-lilac-soft px-2.5 py-0.5 text-[11px] font-extrabold text-espresso">
-              {matchLabel}
-            </span>
-          )}
         </div>
       </header>
 
@@ -353,42 +356,66 @@ export default function AlchemyCraftStage({
               className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1 text-xs font-extrabold ${
                 result.isNewDiscovery
                   ? 'bg-honey text-espresso'
-                  : 'bg-lilac-soft text-espresso'
+                  : isNoDiscovery
+                    ? 'bg-slot text-taupe'
+                    : 'bg-lilac-soft text-espresso'
               }`}
             >
               <Sparkles className="h-3.5 w-3.5" />
-              <span>{result.isNewDiscovery ? 'First Discovery Bonus!' : 'Craft Complete!'}</span>
+              <span>
+                {result.isNewDiscovery
+                  ? 'First Discovery Bonus!'
+                  : isNoDiscovery
+                    ? 'No Match'
+                    : 'Craft Complete!'}
+              </span>
             </div>
 
-            <div className="mt-3 flex items-center justify-center gap-1 text-honey-ring">
-              {Array.from({ length: result.stars || 4 }).map((_, idx) => (
-                <Star key={idx} className="h-5 w-5 fill-honey stroke-amber-ink" />
-              ))}
-            </div>
+            {!isNoDiscovery && (
+              <div className="mt-3 flex items-center justify-center gap-1 text-honey-ring">
+                {Array.from({ length: result.stars || 4 }).map((_, idx) => (
+                  <Star key={idx} className="h-5 w-5 fill-honey stroke-amber-ink" />
+                ))}
+              </div>
+            )}
 
             <div className="mt-4 flex items-center justify-center gap-4">
-              <div className="pointer-events-none hidden sm:block">
-                <PetSprite petId="cinnamon_bun" />
-              </div>
+              {!isNoDiscovery && (
+                <div className="pointer-events-none hidden sm:block">
+                  <PetSprite petId="cinnamon_bun" />
+                </div>
+              )}
 
-              <div className="flex h-24 w-24 shrink-0 items-center justify-center rounded-full bg-cream-light text-5xl ring-2 ring-lilac">
-                {result.artType === 'effect' ? (
+              <div
+                className={`flex h-24 w-24 shrink-0 items-center justify-center rounded-full text-5xl ${
+                  isNoDiscovery
+                    ? 'bg-slot text-taupe'
+                    : 'bg-cream-light ring-2 ring-lilac'
+                }`}
+              >
+                {isNoDiscovery ? (
+                  <span className="font-display text-3xl font-bold text-taupe">?</span>
+                ) : result.artType === 'effect' ? (
                   <GameIcon name="effect-sparkle" className="h-14 w-14" />
                 ) : (
                   <GameArtIcon type={result.artType} id={result.artId} className="h-16 w-16" />
                 )}
               </div>
 
-              <div className="pointer-events-none hidden sm:block">
-                <CustomerCritterSprite critterId="owl" />
-              </div>
+              {!isNoDiscovery && (
+                <div className="pointer-events-none hidden sm:block">
+                  <CustomerCritterSprite critterId="owl" />
+                </div>
+              )}
             </div>
 
-            <span className="mt-3 inline-block rounded-full bg-lilac-soft px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-espresso">
-              {result.badge}
-            </span>
+            {!isNoDiscovery && (
+              <span className="mt-3 inline-block rounded-full bg-lilac-soft px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-espresso">
+                {result.badge}
+              </span>
+            )}
 
-            <h2 className="mt-1.5 font-display text-2xl font-bold text-espresso">
+            <h2 className="mt-3 font-display text-2xl font-bold text-espresso">
               {result.name}
             </h2>
             <p className="cozy-ruled mt-2 w-full pb-3 text-xs font-bold text-taupe">
@@ -399,10 +426,14 @@ export default function AlchemyCraftStage({
               type="button"
               onClick={clearApothecaryResult}
               className={`cozy-pill mt-5 px-7 py-2.5 font-display text-sm ${
-                result.isNewDiscovery ? 'cozy-pill-honey' : 'cozy-pill-dark'
+                result.isNewDiscovery
+                  ? 'cozy-pill-honey'
+                  : isNoDiscovery
+                    ? 'cozy-pill-soft'
+                    : 'cozy-pill-dark'
               }`}
             >
-              Claim & Continue
+              {isNoDiscovery ? 'Try Again' : 'Claim & Continue'}
             </button>
           </div>
         )}

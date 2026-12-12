@@ -72,7 +72,7 @@ function ChefsWhimBanner() {
   );
 }
 
-function MasterGameShell({ onLogout }) {
+function MasterGameShell({ onLogout, isAdmin = false }) {
   const {
     state,
     toast,
@@ -116,7 +116,7 @@ function MasterGameShell({ onLogout }) {
 
       {/* Persistent Master HUD Shell */}
       <div className="pointer-events-none fixed inset-0 z-30">
-        {import.meta.env.DEV && <DevCheatPanel />}
+        {isAdmin && <DevCheatPanel />}
 
         {/* Top-Left: Profile Card */}
         {!isCustomizing && (
@@ -225,12 +225,14 @@ function MasterGameShell({ onLogout }) {
 
 export default function App() {
   const [authState, setAuthState] = useState('checking');
+  const [authUser, setAuthUser] = useState(null);
   const [initialGameState, setInitialGameState] = useState(null);
 
   const checkSession = async () => {
     setAuthState('checking');
     try {
-      await api.get('/auth/me.php');
+      const meResponse = await api.get('/auth/me.php');
+      setAuthUser(meResponse?.user || null);
       const response = await api.get('/state/load_game.php');
       if (response.game?.stateSnapshot) {
         const migrated = migrateSavedState(response.game.stateSnapshot);
@@ -369,6 +371,7 @@ export default function App() {
       }
       setAuthState('authenticated');
     } catch {
+      setAuthUser(null);
       setAuthState('unauthenticated');
     }
   };
@@ -376,6 +379,8 @@ export default function App() {
   useEffect(() => {
     checkSession();
   }, []);
+
+  const isAdmin = authUser?.role === 'admin';
 
   if (authState === 'checking') {
     return (
@@ -391,8 +396,14 @@ export default function App() {
     return <AuthScreen onAuthenticated={checkSession} />;
   }
   return (
-    <GameProvider initialState={initialGameState}>
-      <MasterGameShell onLogout={() => setAuthState('unauthenticated')} />
+    <GameProvider initialState={initialGameState} isAdmin={isAdmin}>
+      <MasterGameShell
+        isAdmin={isAdmin}
+        onLogout={() => {
+          setAuthUser(null);
+          setAuthState('unauthenticated');
+        }}
+      />
     </GameProvider>
   );
 }

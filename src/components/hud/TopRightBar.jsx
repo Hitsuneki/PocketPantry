@@ -5,6 +5,7 @@ import {
   Shuffle,
   SkipBack,
   SkipForward,
+  Trash2,
 } from 'lucide-react';
 import GameIcon from '../assets/GameIcon';
 import { useBgm } from '../../context/useBgm';
@@ -16,6 +17,7 @@ import MailModal from '../modals/MailModal';
 export default function TopRightBar({ onOpenMarket, onOpenStaff, onLogout, customizationMode = false }) {
   const {
     state,
+    isAdmin,
     updateSettings,
     resetDemoState,
     pushToast,
@@ -43,6 +45,8 @@ export default function TopRightBar({ onOpenMarket, onOpenStaff, onLogout, custo
 
   const [openPanel, setOpenPanel] = useState(null); // 'mail' | 'settings' | null
   const [confirmLogout, setConfirmLogout] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deletingAccount, setDeletingAccount] = useState(false);
 
   useEffect(() => {
     initializeFromLegacySettings(state.settings);
@@ -131,6 +135,7 @@ export default function TopRightBar({ onOpenMarket, onOpenStaff, onLogout, custo
           type="button"
           onClick={() => {
             setConfirmLogout(false);
+            setConfirmDelete(false);
             setOpenPanel((p) => (p === 'settings' ? null : 'settings'));
           }}
           aria-label="Open Settings"
@@ -307,21 +312,60 @@ export default function TopRightBar({ onOpenMarket, onOpenStaff, onLogout, custo
 
           {/* Account Actions */}
           <div className="grid grid-cols-2 gap-2.5 pt-1">
-            <button
-              type="button"
-              onClick={() => {
-                resetDemoState();
-                setOpenPanel(null);
-              }}
-              className="cozy-pill cozy-pill-soft py-3"
-            >
-              <GameIcon name="utility-refresh" className="h-4 w-4" />
-              <span>Reset Demo</span>
-            </button>
+            {isAdmin ? (
+              <button
+                type="button"
+                onClick={() => {
+                  resetDemoState();
+                  setOpenPanel(null);
+                }}
+                className="cozy-pill cozy-pill-soft py-3"
+              >
+                <GameIcon name="utility-refresh" className="h-4 w-4" />
+                <span>Reset Demo</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                disabled={deletingAccount}
+                onClick={() => {
+                  setConfirmLogout(false);
+                  if (!confirmDelete) {
+                    setConfirmDelete(true);
+                  } else {
+                    setDeletingAccount(true);
+                    api
+                      .post('/auth/delete_account.php')
+                      .then(() => {
+                        setConfirmDelete(false);
+                        setOpenPanel(null);
+                        onLogout?.();
+                      })
+                      .catch((error) => {
+                        pushToast(error.message || 'Could not delete account.', 'rose');
+                      })
+                      .finally(() => {
+                        setDeletingAccount(false);
+                      });
+                  }
+                }}
+                className={`cozy-pill py-3 ${confirmDelete ? 'cozy-pill-coral' : 'cozy-pill-soft text-coral hover:!bg-coral-soft'}`}
+              >
+                <Trash2 className="h-4 w-4" strokeWidth={2.4} />
+                <span>
+                  {deletingAccount
+                    ? 'Deleting…'
+                    : confirmDelete
+                      ? 'Confirm Delete'
+                      : 'Delete Account'}
+                </span>
+              </button>
+            )}
 
             <button
               type="button"
               onClick={() => {
+                setConfirmDelete(false);
                 if (!confirmLogout) {
                   setConfirmLogout(true);
                 } else {
@@ -344,6 +388,11 @@ export default function TopRightBar({ onOpenMarket, onOpenStaff, onLogout, custo
               <span>{confirmLogout ? 'Confirm Logout' : 'Logout'}</span>
             </button>
           </div>
+          {confirmDelete && !isAdmin && (
+            <p className="text-center text-xs font-extrabold text-coral">
+              This permanently deletes your account and café save. Click again to confirm.
+            </p>
+          )}
           {confirmLogout && (
             <p className="text-center text-xs font-extrabold text-coral">
               Click again to save and sign out.

@@ -11,7 +11,7 @@ import {
   Trees,
   Wand2,
 } from 'lucide-react';
-import { EXTRA_SEEDS_CATALOG, INGREDIENT_CATALOG } from '../../data/catalog';
+import { EXTRA_SEEDS_CATALOG, INGREDIENT_CATALOG, getBotanicaClass } from '../../data/catalog';
 import {
   DECAY_WINDOWS_MS,
   FERTILIZER_CATALOG,
@@ -28,7 +28,7 @@ import { useGame } from '../../context/useGame';
 import { TILE_H, TILE_W } from '../assets/IsometricSprites';
 import GameArtIcon from '../assets/GameArtIcon';
 import GameIcon from '../assets/GameIcon';
-import { PollinatorSwarmOverlay } from './GardenCropSprite';
+import { GardenCropSprite, PollinatorSwarmOverlay, RuneTotemPedestal } from './GardenCropSprite';
 import GardenTileCell from './GardenTileCell';
 import CozyGoldPill from '../ui/CozyGoldPill';
 import CozyModal from '../ui/CozyModal';
@@ -403,39 +403,95 @@ export default function GardenViewport() {
         }}
       >
         <div className="relative shrink-0" style={{ width: `${boardW}px`, height: `${boardH}px` }}>
-          {Array.from({ length: GARDEN_GRID_SIZE }).map((_, row) =>
-            Array.from({ length: GARDEN_GRID_SIZE }).map((__, col) => {
-              const key = `${row},${col}`;
-              const tile = gardenTiles[key];
+          {/* Layer 1: Ground / Land Tiles (strictly below all plants, totem & pollinators) */}
+          <div className="absolute inset-0 z-10">
+            {Array.from({ length: GARDEN_GRID_SIZE }).map((_, row) =>
+              Array.from({ length: GARDEN_GRID_SIZE }).map((__, col) => {
+                const key = `${row},${col}`;
+                const tile = gardenTiles[key];
+                const { x, y } = getIsoPos(row, col);
+                const inTotemAura =
+                  Math.abs(row - GARDEN_TOTEM_ROW) <= 1 && Math.abs(col - GARDEN_TOTEM_COL) <= 1;
+
+                return (
+                  <GardenTileCell
+                    key={key}
+                    row={row}
+                    col={col}
+                    x={x}
+                    y={y}
+                    tile={tile}
+                    userId={1}
+                    now={now}
+                    inTotemAura={inTotemAura}
+                    activeTotemRune={activeTotemRune}
+                    isAoEHighlighted={aoeHighlightKeys.has(key)}
+                    onPointerDown={handleTilePointerDown}
+                    onPointerEnter={handleTilePointerEnter}
+                    showLeftBevel={row === GARDEN_GRID_SIZE - 1}
+                    showRightBevel={col === GARDEN_GRID_SIZE - 1}
+                  />
+                );
+              })
+            )}
+          </div>
+
+          {/* Layer 2: Unclipped Plants, Crops & Rune Totem (depth-sorted above all land tiles) */}
+          <div className="pointer-events-none absolute inset-0 z-20">
+            {(() => {
+              const totemPos = getIsoPos(GARDEN_TOTEM_ROW, GARDEN_TOTEM_COL);
+              return (
+                <div
+                  className="pointer-events-none absolute -translate-x-1/2 -translate-y-4"
+                  style={{
+                    left: `${totemPos.x}px`,
+                    top: `${totemPos.y}px`,
+                    zIndex: 100 + GARDEN_TOTEM_ROW + GARDEN_TOTEM_COL,
+                  }}
+                >
+                  <RuneTotemPedestal activeRune={activeTotemRune} />
+                </div>
+              );
+            })()}
+
+            {Object.entries(gardenTiles).map(([key, tile]) => {
+              if (!tile || tile.soilState !== 'planted' || !tile.plantedAt || !tile.harvestAt) {
+                return null;
+              }
+              const [row, col] = key.split(',').map(Number);
+              if (row === GARDEN_TOTEM_ROW && col === GARDEN_TOTEM_COL) return null;
+              const span = Math.max(1, tile.harvestAt - tile.plantedAt);
+              const pct = Math.min(1, Math.max(0, (now - tile.plantedAt) / span));
+              const stage = pct >= 1 ? 3 : pct > 0.33 ? 2 : 1;
               const { x, y } = getIsoPos(row, col);
-              const isTotemTile = row === GARDEN_TOTEM_ROW && col === GARDEN_TOTEM_COL;
+              const seedMeta = tile.seedId ? seedMap[tile.seedId] : null;
               const inTotemAura =
                 Math.abs(row - GARDEN_TOTEM_ROW) <= 1 && Math.abs(col - GARDEN_TOTEM_COL) <= 1;
-              const seedMeta = tile?.seedId ? seedMap[tile.seedId] : null;
+              const isWatered = Boolean(tile.isWatered || inTotemAura);
 
               return (
-                <GardenTileCell
-                  key={key}
-                  row={row}
-                  col={col}
-                  x={x}
-                  y={y}
-                  tile={tile}
-                  userId={1}
-                  now={now}
-                  isTotemTile={isTotemTile}
-                  inTotemAura={inTotemAura}
-                  activeTotemRune={activeTotemRune}
-                  isAoEHighlighted={aoeHighlightKeys.has(key)}
-                  seedMeta={seedMeta}
-                  onPointerDown={handleTilePointerDown}
-                  onPointerEnter={handleTilePointerEnter}
-                  showLeftBevel={row === GARDEN_GRID_SIZE - 1}
-                  showRightBevel={col === GARDEN_GRID_SIZE - 1}
-                />
+                <div
+                  key={`crop-${key}`}
+                  className="pointer-events-none absolute -translate-x-1/2 -translate-y-4"
+                  style={{
+                    left: `${x}px`,
+                    top: `${y + 4}px`,
+                    zIndex: 100 + row + col,
+                  }}
+                >
+                  <GardenCropSprite
+                    stage={stage}
+                    botanicaClass={getBotanicaClass(seedMeta?.ingredientId)}
+                    cropId={seedMeta?.ingredientId}
+                    isWatered={isWatered}
+                    fertilizerType={tile.fertilizerType}
+                  />
+                </div>
               );
-            })
-          )}
+            })}
+          </div>
+
+          {/* Layer 3: Flying Pollinators (Bees & Butterflies above everything) */}
           <PollinatorSwarmOverlay active={ecoStatus.active} />
         </div>
       </div>

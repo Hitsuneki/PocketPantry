@@ -1,5 +1,6 @@
 import { Award, ChefHat, Compass, Sparkles, Sprout, Star, Users } from 'lucide-react';
 import { useGame } from '../../context/useGame';
+import { INGREDIENT_CATALOG } from '../../data/catalog';
 import GameIcon from '../assets/GameIcon';
 import CozyModal from '../ui/CozyModal';
 import CozyGoldPill from '../ui/CozyGoldPill';
@@ -22,7 +23,7 @@ function StatLine({ label, value }) {
 }
 
 export default function ProfileModal({ open, onClose, avatar }) {
-  const { state, seating, bonuses, spatialBonuses, storageInfo } = useGame();
+  const { state, isAdmin, seating, bonuses, spatialBonuses, storageInfo } = useGame();
   const { player, stats = {} } = state;
 
   const xpToNext = Math.max(1, player.xpToNext || 100);
@@ -30,8 +31,18 @@ export default function ProfileModal({ open, onClose, avatar }) {
   const xpRemaining = Math.max(0, xpToNext - player.xp);
 
   const totalRecipes = (state.recipes || []).length;
-  const discoveredCount = Object.keys(state.firstDiscoveries || {}).length;
+  const discoveredCount = isAdmin
+    ? totalRecipes
+    : (state.recipes || []).filter((r) => Boolean(state.firstDiscoveries?.[r.id])).length;
   const discoveryPct = totalRecipes > 0 ? Math.round((discoveredCount / totalRecipes) * 100) : 0;
+
+  const allIngredients = Object.values(INGREDIENT_CATALOG);
+  const discoveredIngredients = isAdmin
+    ? allIngredients.length
+    : allIngredients.filter((ing) => {
+        const owned = (state.inventory?.ingredients || []).find((i) => i.id === ing.id)?.qty || 0;
+        return Boolean(state.firstDiscoveries?.[ing.id]) || owned > 0;
+      }).length;
 
   const hiredStaffCount = (state.staffRoster || []).filter((m) => m.hired).length;
   const rankTitle = player.title || getBakerRank(player.level);
@@ -165,7 +176,10 @@ export default function ProfileModal({ open, onClose, avatar }) {
             <StatLine label="Garden Harvests" value={stats.gardenHarvests || 0} />
             <StatLine label="Wild Forages" value={stats.wildForages || 0} />
             <StatLine label="Cauldron Syntheses" value={stats.syntheses || 0} />
-            <StatLine label="Recipes Discovered" value={stats.recipesDiscovered || discoveredCount} />
+            <StatLine
+              label="Ingredients Found"
+              value={`${discoveredIngredients}/${allIngredients.length}`}
+            />
           </div>
         </section>
 

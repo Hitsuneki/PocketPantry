@@ -4,6 +4,7 @@ require_once __DIR__ . '/../../middleware/cors.php';
 require_once __DIR__ . '/../../config/database.php';
 require_once __DIR__ . '/../../helpers/response.php';
 require_once __DIR__ . '/../../helpers/validator.php';
+require_once __DIR__ . '/../../helpers/auth_helper.php';
 
 if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') jsonError('Method not allowed.', 405);
 $body = json_decode((string)file_get_contents('php://input'), true);
@@ -20,11 +21,21 @@ try {
     if (!$user || !password_verify($password, (string)$user['password_hash'])) {
         jsonError('Invalid username or password.', 401);
     }
+    $role = getUserRole($pdo, (int)$user['id']);
     if (session_status() !== PHP_SESSION_ACTIVE) session_start();
     session_regenerate_id(true);
     $_SESSION['user_id'] = (int)$user['id'];
     $_SESSION['username'] = $user['username'];
-    jsonSuccess(['user' => ['id' => (int)$user['id'], 'username' => $user['username'], 'cafeName' => $user['cafe_name']]]);
+    $_SESSION['role'] = $role;
+    jsonSuccess([
+        'user' => [
+            'id' => (int)$user['id'],
+            'username' => $user['username'],
+            'cafeName' => $user['cafe_name'],
+            'role' => $role,
+            'isAdmin' => $role === 'admin',
+        ],
+    ]);
 } catch (Throwable $error) {
     jsonError('Unable to sign in.', 500);
 }

@@ -5,6 +5,7 @@ import {
   Check,
   Clock,
   Flame,
+  Lock,
   Search,
   Snowflake,
   Sparkles,
@@ -97,7 +98,7 @@ export default function IndexModal({ open = true, onClose }) {
 }
 
 function IndexModalContent({ onClose }) {
-  const { state } = useGame();
+  const { state, isAdmin } = useGame();
   const [activeTypeId, setActiveTypeId] = useState('patisserie');
   const [activeCategory, setActiveCategory] = useState('ALL');
   const [whimOnly, setWhimOnly] = useState(false);
@@ -107,6 +108,28 @@ function IndexModalContent({ onClose }) {
 
   const activeType = GRIMOIRE_TYPES.find((t) => t.id === activeTypeId) || GRIMOIRE_TYPES[0];
   const isRecipeType = ['patisserie', 'hearthcraft', 'cauldron_brews'].includes(activeTypeId);
+
+  const isRecipeEntry = (entry) => Boolean(entry && 'appliance' in entry);
+  const isRuneEntry = (entry) => Boolean(entry && entry.output && entry.inputs);
+
+  const isEntryDiscovered = (entry) => {
+    if (!entry) return false;
+    if (isAdmin) return true;
+    if (isRecipeEntry(entry)) {
+      return Boolean(state.firstDiscoveries?.[entry.id]);
+    }
+    if (isRuneEntry(entry)) {
+      return (
+        Boolean(state.firstDiscoveries?.[entry.output.id]) ||
+        Boolean(state.firstDiscoveries?.[entry.id]) ||
+        getOwnedCount(state.inventory, entry.output.id) > 0
+      );
+    }
+    return (
+      Boolean(state.firstDiscoveries?.[entry.id]) ||
+      getOwnedCount(state.inventory, entry.id) > 0
+    );
+  };
 
   const whimIds = useMemo(
     () =>
@@ -261,9 +284,7 @@ function IndexModalContent({ onClose }) {
   };
 
   const hasActiveFilters = activeCategory !== 'ALL' || Boolean(query) || whimOnly;
-
-  const isRecipeEntry = (entry) => Boolean(entry && 'appliance' in entry);
-  const isRuneEntry = (entry) => Boolean(entry && entry.output && entry.inputs);
+  const discoveredInSection = items.filter((entry) => isEntryDiscovered(entry)).length;
 
   const canCraftRecipe = (recipe) =>
     Object.entries(recipe.ingredients || {}).every(
@@ -394,7 +415,7 @@ function IndexModalContent({ onClose }) {
         </div>
 
         <span className="text-xs font-bold tabular-nums text-taupe">
-          {items.length} {items.length === 1 ? 'item' : 'items'}
+          {discoveredInSection}/{items.length} discovered
         </span>
       </div>
 
@@ -427,6 +448,7 @@ function IndexModalContent({ onClose }) {
             <div className="cozy-scroll flex max-h-[34vh] w-full shrink-0 flex-col gap-2 overflow-y-auto p-1 md:max-h-none md:w-[330px] lg:w-[360px]">
               {items.map((entry) => {
                 const selected = activeEntry?.id === entry.id;
+                const discovered = isEntryDiscovered(entry);
                 const isRec = isRecipeEntry(entry);
                 const isRune = isRuneEntry(entry);
                 const artType = isRec
@@ -441,7 +463,14 @@ function IndexModalContent({ onClose }) {
                 let subline;
                 let rightCue;
 
-                if (isRec) {
+                if (!discovered) {
+                  subline = `${entry.fantasyCategory} · Undiscovered`;
+                  rightCue = (
+                    <span title="Undiscovered" className="text-taupe/70">
+                      <Lock className="h-3.5 w-3.5" />
+                    </span>
+                  );
+                } else if (isRec) {
                   const ready = canCraftRecipe(entry);
                   subline = `${entry.fantasyCategory} · ${entry.unitPrice}G`;
                   rightCue = isWhim ? (
@@ -490,23 +519,31 @@ function IndexModalContent({ onClose }) {
                     className={`flex w-full items-center gap-3.5 rounded-[22px] px-4 py-3 text-left transition ${
                       selected
                         ? 'bg-cream-light ring-[2.5px] ring-honey-ring'
-                        : 'bg-card/85 hover:bg-cream-light'
+                        : discovered
+                          ? 'bg-card/85 hover:bg-cream-light'
+                          : 'bg-card/55 opacity-80 hover:bg-cream-light hover:opacity-100'
                     }`}
                   >
                     <span
                       className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-2xl ${
-                        isWhim
-                          ? 'bg-honey-soft'
-                          : isRune
-                            ? 'bg-lilac-soft'
-                            : 'bg-cream'
+                        !discovered
+                          ? 'bg-slot text-taupe'
+                          : isWhim
+                            ? 'bg-honey-soft'
+                            : isRune
+                              ? 'bg-lilac-soft'
+                              : 'bg-cream'
                       }`}
                     >
-                      <GameArtIcon type={artType} id={artId} className="h-8 w-8" />
+                      {discovered ? (
+                        <GameArtIcon type={artType} id={artId} className="h-8 w-8" />
+                      ) : (
+                        <Lock className="h-4 w-4" />
+                      )}
                     </span>
                     <div className="min-w-0 flex-1">
                       <p className="truncate font-display text-[15px] font-bold text-espresso">
-                        {name}
+                        {discovered ? name : '???'}
                       </p>
                       <p className="truncate text-xs font-semibold text-taupe">{subline}</p>
                     </div>
@@ -533,8 +570,35 @@ function IndexModalContent({ onClose }) {
                   </button>
                 )}
 
+                {/* ── Undiscovered Mystery Page (Regular Accounts) ── */}
+                {!isEntryDiscovered(activeEntry) && (
+                  <div className="mx-auto flex h-full max-w-[460px] flex-col items-center justify-center py-10 text-center">
+                    <span className="flex h-20 w-20 items-center justify-center rounded-full bg-slot text-taupe">
+                      <Lock className="h-8 w-8" strokeWidth={2.2} />
+                    </span>
+                    <p className="mt-4 text-xs font-extrabold uppercase tracking-wider text-taupe">
+                      {activeEntry.fantasyCategory}
+                    </p>
+                    <h2 className="mt-1 font-display text-2xl font-bold text-espresso">
+                      Undiscovered Entry
+                    </h2>
+                    <p className="mt-3 text-sm font-semibold leading-relaxed text-taupe">
+                      {isRecipeEntry(activeEntry)
+                        ? `Experiment at the ${getStationLabel(activeEntry.appliance)} to discover this recipe and record it in your Pantry Index.`
+                        : isRuneEntry(activeEntry)
+                          ? 'Combine ingredients at the Rune Inscription Altar (Cauldron > Runes) to discover this arcane rune.'
+                          : `Gather from ${activeEntry.obtainFrom || 'the Garden or Woodland Market'} to record this item in your Pantry Index.`}
+                    </p>
+                    {(activeEntry.firstDiscoveryGold || activeEntry.firstDiscoveryRep) && (
+                      <div className="mt-6 rounded-full bg-honey-soft px-4 py-2 text-xs font-extrabold text-espresso">
+                        First Discovery Bonus: +{activeEntry.firstDiscoveryGold || 0}G · +{activeEntry.firstDiscoveryRep || 0} Rep
+                      </div>
+                    )}
+                  </div>
+                )}
+
                 {/* ── Recipe Detail Page ── */}
-                {isRecipeEntry(activeEntry) && (() => {
+                {isEntryDiscovered(activeEntry) && isRecipeEntry(activeEntry) && (() => {
                   const recipe = activeEntry;
                   const firstDone = Boolean(state.firstDiscoveries?.[recipe.id]);
                   const isWhim = whimIds.has(recipe.id);
@@ -685,7 +749,7 @@ function IndexModalContent({ onClose }) {
                 })()}
 
                 {/* ── Botanica & Pantry Goods Detail Page ── */}
-                {!isRecipeEntry(activeEntry) && !isRuneEntry(activeEntry) && (() => {
+                {isEntryDiscovered(activeEntry) && !isRecipeEntry(activeEntry) && !isRuneEntry(activeEntry) && (() => {
                   const entry = activeEntry;
                   const owned = getOwnedCount(state.inventory, entry.id);
                   const uses = usedInLookup[entry.id] || [];
@@ -789,7 +853,7 @@ function IndexModalContent({ onClose }) {
                 })()}
 
                 {/* ── Arcane Rune Detail Page ── */}
-                {isRuneEntry(activeEntry) && (() => {
+                {isEntryDiscovered(activeEntry) && isRuneEntry(activeEntry) && (() => {
                   const formula = activeEntry;
                   const rune = formula.output;
                   const owned = getOwnedCount(state.inventory, rune.id);
