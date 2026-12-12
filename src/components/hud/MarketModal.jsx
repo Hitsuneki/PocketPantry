@@ -1,6 +1,12 @@
-import { Clock, Coins, Lock, Package, RefreshCw, Sparkles, X } from 'lucide-react';
+import { useState } from 'react';
+import { Clock, Lock, Package, Sparkles, Store } from 'lucide-react';
 import { useGame } from '../../context/useGame';
 import { MarketKeeperMascot } from '../assets/IsometricSprites';
+import GameArtIcon from '../assets/GameArtIcon';
+import GameIcon from '../assets/GameIcon';
+import CozyModal from '../ui/CozyModal';
+import CozyGoldPill from '../ui/CozyGoldPill';
+import CozySlidingTabs from '../ui/CozySlidingTabs';
 
 function formatTimer(ms) {
   const sec = Math.max(0, Math.ceil(ms / 1000));
@@ -20,6 +26,8 @@ export default function MarketModal({ onClose }) {
     unlockMarketSlot,
   } = useGame();
 
+  const [shelfTab, setShelfTab] = useState('daily');
+
   const market = state.market;
   if (!market) return null;
 
@@ -27,228 +35,279 @@ export default function MarketModal({ onClose }) {
   const isStorageFull = usage.totalUsed >= capacities.total;
   const globalRemainingMs = Math.max(0, (market.nextGlobalRestockAt || now) - now);
   const refreshCost = market.refreshCost || 50;
+  const canRefresh = state.player.gold >= refreshCost;
+  const topInStockCount = market.topShelf.filter((s) => s.stock > 0).length;
+  const bottomUnlockedCount = market.bottomShelf.filter((s) => s.unlocked).length;
+
+  const tabs = [
+    { id: 'daily', label: `Daily Crates (${topInStockCount}/${market.topShelf.length})`, icon: Store },
+    { id: 'reserve', label: `Reserve Shelf (${bottomUnlockedCount}/${market.bottomShelf.length})`, icon: Package },
+  ];
 
   return (
-    <div className="pointer-events-auto fixed inset-0 z-50 flex items-center justify-center bg-[#4A3525]/50 p-3 backdrop-blur-[2px]">
-      <div className="relative flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-3xl border-4 border-b-8 border-[#4A3525] bg-[#F3EAD8] shadow-2xl">
-        {/* Striped Awning Header */}
-        <div
-          className="relative border-b-4 border-[#4A3525] px-5 pb-3 pt-4"
-          style={{
-            background:
-              'repeating-linear-gradient(90deg, #C86D51 0px, #C86D51 28px, #FFFBEB 28px, #FFFBEB 56px)',
-          }}
-        >
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border-2 border-[#4A3525] bg-[#FFFBEB]/95 px-4 py-2.5 shadow-md">
-            <div className="flex items-center gap-3">
-              <span className="font-display text-2xl font-extrabold tracking-wider text-[#C86D51]">
-                MARKET
-              </span>
-              <span
-                className={`flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-extrabold ${
-                  isStorageFull
-                    ? 'border-rose-700 bg-rose-100 text-rose-800'
-                    : 'border-[#4A3525]/40 bg-[#F3EAD8] text-[#4A3525]'
-                }`}
-              >
-                <Package className="h-3.5 w-3.5 text-[#4F6D4E]" />
-                {usage.totalUsed}/{capacities.total}
-              </span>
-            </div>
-
-            <div className="flex items-center gap-2">
-              <span className="flex items-center gap-1 rounded-full border border-[#4A3525]/35 bg-[#FDE68A]/70 px-3 py-1 text-xs font-extrabold text-[#4A3525]">
-                <Clock className="h-3.5 w-3.5 text-[#C86D51]" />
-                New stock in: {formatTimer(globalRemainingMs)}
-              </span>
-
-              <button
-                type="button"
-                onClick={refreshMarket}
-                disabled={state.player.gold < refreshCost}
-                className={`flex items-center gap-1.5 rounded-xl border-2 border-[#4A3525] px-3 py-1 text-xs font-extrabold transition ${
-                  state.player.gold >= refreshCost
-                    ? 'cursor-pointer border-b-4 bg-[#D99B52] text-[#4A3525] hover:bg-amber-400'
-                    : 'cursor-not-allowed bg-stone-200 text-stone-500'
-                }`}
-              >
-                <RefreshCw className="h-3.5 w-3.5" />
-                <span>Refresh ({refreshCost} Gold)</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={onClose}
-                className="cursor-pointer rounded-xl border-2 border-[#4A3525] bg-[#F3EAD8] p-1.5 text-[#4A3525] hover:bg-[#FDE68A]"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-          </div>
+    <CozyModal
+      onClose={onClose}
+      pattern
+      size="xl"
+      title="Woodland Market"
+      icon={<Store className="h-5 w-5 text-espresso" strokeWidth={2.3} />}
+      bodyClassName="px-6 pb-7 sm:px-9 sm:pb-8"
+      headerRight={
+        <div className="flex items-center gap-2.5">
+          <span
+            title={
+              isStorageFull
+                ? 'Pantry is full — add storage or compost spoiled food'
+                : `Pantry storage: ${usage.totalUsed} of ${capacities.total}`
+            }
+            className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-extrabold ${
+              isStorageFull ? 'bg-coral-soft text-coral' : 'bg-cream-light text-ink-soft'
+            }`}
+          >
+            <Package className="h-3.5 w-3.5" />
+            <span className="tabular-nums">
+              {usage.totalUsed}/{capacities.total}
+            </span>
+            {isStorageFull && <span>· Full</span>}
+          </span>
+          <CozyGoldPill amount={state.player.gold} />
         </div>
+      }
+    >
+      {/* Clean Navigation + Quiet Utility Strip */}
+      <div className="flex flex-wrap items-center justify-between gap-4 pt-1">
+        <CozySlidingTabs
+          tabs={tabs}
+          value={shelfTab}
+          onChange={setShelfTab}
+          variant="underline"
+          ariaLabel="Market shelves"
+        />
 
-        {/* Wooden Shelves Grid */}
-        <div className="relative flex-1 overflow-y-auto p-4 sm:p-5">
-          {/* Row 1: Top Shelf Slots */}
-          <div className="rounded-2xl border-2 border-[#4A3525] bg-[#D99B52]/30 p-3 shadow-inner">
-            <div className="mb-2 flex items-center justify-between">
-              <h3 className="font-display text-xs font-bold uppercase tracking-wider text-[#4A3525]">
-                Top Wooden Shelf • Ingredients, Seeds & Basic Runes
-              </h3>
-              <span className="text-[11px] font-extrabold text-[#4A3525]">
-                Your Gold: {state.player.gold.toLocaleString()}G
-              </span>
-            </div>
+        <div className="flex flex-wrap items-center gap-3 pb-1">
+          <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-taupe">
+            <Clock className="h-3.5 w-3.5 text-amber-ink" />
+            <span>Restocks in</span>
+            <span className="tabular-nums text-espresso">{formatTimer(globalRemainingMs)}</span>
+          </span>
 
-            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6">
-              {market.topShelf.map((slot) => {
-                const soldOut = slot.stock <= 0;
-                const restockLeft = slot.restockAt ? Math.max(0, slot.restockAt - now) : 0;
-                const canAfford = state.player.gold >= slot.price;
+          <button
+            type="button"
+            onClick={refreshMarket}
+            disabled={!canRefresh}
+            title={
+              canRefresh
+                ? `Refresh all daily crates for ${refreshCost} Gold`
+                : `Need ${refreshCost} Gold to refresh`
+            }
+            className={`cozy-pill px-4 py-2 text-xs ${
+              canRefresh ? 'cozy-pill-honey' : 'cozy-pill-soft'
+            }`}
+          >
+            <GameIcon name="utility-refresh" className="h-3.5 w-3.5" />
+            <span>Refresh · {refreshCost}G</span>
+          </button>
+        </div>
+      </div>
 
-                return (
-                  <div
-                    key={slot.slotId}
-                    className="flex flex-col justify-between rounded-2xl border-2 border-[#4A3525] bg-[#FFFBEB] p-2.5 text-center shadow-sm"
-                  >
-                    <div>
-                      <div className="flex items-center justify-between text-[10px] font-extrabold">
-                        <span className="rounded-md bg-[#F3EAD8] px-1.5 py-0.5 text-[#4A3525]">
-                          x{slot.bundleQty}
-                        </span>
-                        <span
-                          className={`rounded-md px-1.5 py-0.5 ${
-                            soldOut
-                              ? 'bg-rose-100 text-rose-700'
-                              : 'bg-emerald-100 text-emerald-800'
-                          }`}
-                        >
-                          Stock {slot.stock}
-                        </span>
-                      </div>
+      {isStorageFull && (
+        <div className="mt-4 rounded-2xl bg-coral-soft/85 px-4 py-2.5 text-xs font-extrabold text-coral">
+          Your pantry storage is full ({usage.totalUsed}/{capacities.total}). Compost spoiled items or place more storage to hold extra crates.
+        </div>
+      )}
 
-                      <div className="my-2 text-3xl">{slot.icon}</div>
-                      <div className="line-clamp-2 min-h-[30px] font-display text-xs font-bold text-[#4A3525]">
+      {/* Airy Crate Grid */}
+      <div className="mt-6">
+        {shelfTab === 'daily' ? (
+          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            {market.topShelf.map((slot) => {
+              const soldOut = slot.stock <= 0;
+              const restockLeft = slot.restockAt ? Math.max(0, slot.restockAt - now) : 0;
+              const canAfford = state.player.gold >= slot.price;
+              const canInstantRestock = state.player.gold >= 20;
+
+              return (
+                <article
+                  key={slot.slotId}
+                  className={`flex flex-col justify-between rounded-[28px] p-6 transition ${
+                    soldOut ? 'bg-cream-light/65' : 'bg-cream-light hover:-translate-y-0.5'
+                  }`}
+                >
+                  <div className="flex items-center gap-4">
+                    <span
+                      className={`flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-cream text-3xl ${
+                        soldOut ? 'opacity-45 grayscale-[0.4]' : ''
+                      }`}
+                    >
+                      <GameArtIcon type={slot.itemType} id={slot.itemId} className="h-12 w-12" />
+                    </span>
+
+                    <div className="min-w-0 flex-1">
+                      <h3 className="truncate font-display text-base font-bold text-espresso">
                         {slot.name}
-                      </div>
+                      </h3>
+                      <p className="mt-0.5 text-xs font-bold text-taupe">
+                        Bundle ×{slot.bundleQty} ·{' '}
+                        <span className={soldOut ? 'text-coral' : 'text-sage-deep'}>
+                          {soldOut ? 'Sold out' : `${slot.stock} left`}
+                        </span>
+                      </p>
+                      {soldOut && (
+                        <p className="mt-1 text-[11px] font-extrabold tabular-nums text-amber-ink">
+                          Returns in {formatTimer(restockLeft)}
+                        </p>
+                      )}
                     </div>
+                  </div>
 
+                  <div className="mt-5">
                     {soldOut ? (
                       <button
                         type="button"
                         onClick={() => instantRestockMarketSlot('topShelf', slot.slotId)}
-                        className="mt-2 w-full cursor-pointer rounded-xl border-2 border-[#4A3525] bg-[#FDE68A] px-2 py-1.5 text-[10px] font-extrabold text-[#4A3525] hover:bg-[#D99B52]"
+                        title={
+                          canInstantRestock
+                            ? 'Restock this crate immediately for 20 Gold'
+                            : 'Need 20 Gold for instant restock'
+                        }
+                        className={`cozy-pill w-full py-2.5 text-xs ${
+                          canInstantRestock ? 'cozy-pill-honey' : 'cozy-pill-soft'
+                        }`}
                       >
-                        Restock {formatTimer(restockLeft)} (20G)
+                        Restock Now · 20G
                       </button>
                     ) : (
                       <button
                         type="button"
                         disabled={!canAfford}
                         onClick={() => buyMarketItem('topShelf', slot.slotId)}
-                        className={`mt-2 flex w-full items-center justify-center gap-1 rounded-xl border-2 border-[#4A3525] px-2 py-1.5 text-xs font-extrabold transition ${
-                          canAfford
-                            ? 'cursor-pointer border-b-4 bg-[#8EA276] text-white hover:bg-[#4F6D4E]'
-                            : 'cursor-not-allowed bg-stone-200 text-stone-500'
+                        title={
+                          !canAfford
+                            ? `Need ${slot.price} Gold`
+                            : `Buy ×${slot.bundleQty} ${slot.name} for ${slot.price} Gold`
+                        }
+                        className={`cozy-pill w-full py-2.5 text-xs ${
+                          canAfford ? 'cozy-pill-dark' : 'cozy-pill-soft'
                         }`}
                       >
-                        <Coins className="h-3.5 w-3.5" />
-                        <span>{slot.price}G</span>
+                        <GameIcon name="gold" className="h-3.5 w-3.5" />
+                        <span className="tabular-nums">Buy · {slot.price}G</span>
                       </button>
                     )}
                   </div>
-                );
-              })}
-            </div>
-            {/* Wooden Shelf Plank Accent */}
-            <div className="mt-2.5 h-3 w-full rounded-lg border-2 border-[#4A3525] bg-[#D99B52]" />
+                </article>
+              );
+            })}
           </div>
-
-          {/* Row 2: Bottom Expansion Shelf + Shopkeeper Mascot */}
-          <div className="mt-3.5 grid items-end gap-3 lg:grid-cols-[1fr_210px]">
-            <div className="rounded-2xl border-2 border-[#4A3525] bg-[#D99B52]/30 p-3 shadow-inner">
-              <h3 className="mb-2 font-display text-xs font-bold uppercase tracking-wider text-[#4A3525]">
-                Bottom Reserve Shelf • Permanent Expansion Slots
-              </h3>
-
-              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-                {market.bottomShelf.map((slot) => {
-                  if (!slot.unlocked) {
-                    const canUnlock = state.player.gold >= slot.unlockCost;
-                    return (
-                      <div
-                        key={slot.slotId}
-                        className="flex flex-col items-center justify-between rounded-2xl border-2 border-dashed border-[#4A3525]/55 bg-[#F3EAD8] p-3 text-center"
-                      >
-                        <div className="flex h-10 w-10 items-center justify-center rounded-full border-2 border-[#4A3525]/40 bg-[#FFFBEB] text-[#4A3525]/70">
-                          <Lock className="h-5 w-5" />
-                        </div>
-                        <div className="mt-1.5 font-display text-xs font-bold text-[#4A3525]">
-                          Locked Crate
-                        </div>
-                        <button
-                          type="button"
-                          disabled={!canUnlock}
-                          onClick={() => unlockMarketSlot(slot.slotId)}
-                          className={`mt-2 w-full rounded-xl border-2 border-[#4A3525] px-2 py-1.5 text-[11px] font-extrabold transition ${
-                            canUnlock
-                              ? 'cursor-pointer border-b-4 bg-[#D99B52] text-[#4A3525] hover:bg-amber-400'
-                              : 'cursor-not-allowed bg-stone-200 text-stone-500'
-                          }`}
-                        >
-                          Buy Slot ({slot.unlockCost.toLocaleString()}G)
-                        </button>
+        ) : (
+          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+            {market.bottomShelf.map((slot) => {
+              if (!slot.unlocked) {
+                const canUnlock = state.player.gold >= slot.unlockCost;
+                return (
+                  <article
+                    key={slot.slotId}
+                    className="flex flex-col justify-between rounded-[28px] border-2 border-dashed border-dotted-line bg-cream-light/55 p-6"
+                  >
+                    <div className="flex items-center gap-4">
+                      <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-slot text-taupe">
+                        <Lock className="h-6 w-6" />
+                      </span>
+                      <div className="min-w-0">
+                        <h3 className="font-display text-base font-bold text-espresso">
+                          Reserve Crate
+                        </h3>
+                        <p className="mt-0.5 text-xs font-bold text-taupe">
+                          Unlock a permanent bonus supply slot
+                        </p>
                       </div>
-                    );
-                  }
-
-                  const soldOut = slot.stock <= 0;
-                  const canAfford = state.player.gold >= slot.price;
-                  return (
-                    <div
-                      key={slot.slotId}
-                      className="flex flex-col justify-between rounded-2xl border-2 border-[#4A3525] bg-[#FFFBEB] p-2.5 text-center shadow-sm"
-                    >
-                      <div>
-                        <div className="flex justify-between text-[10px] font-extrabold">
-                          <span className="rounded bg-[#F3EAD8] px-1.5 py-0.5">
-                            x{slot.bundleQty}
-                          </span>
-                          <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-emerald-800">
-                            {slot.stock} left
-                          </span>
-                        </div>
-                        <div className="my-1.5 text-2xl">{slot.icon}</div>
-                        <div className="font-display text-xs font-bold text-[#4A3525]">
-                          {slot.name}
-                        </div>
-                      </div>
-                      <button
-                        type="button"
-                        disabled={soldOut || !canAfford}
-                        onClick={() => buyMarketItem('bottomShelf', slot.slotId)}
-                        className="mt-2 w-full cursor-pointer rounded-xl border-2 border-b-4 border-[#4A3525] bg-[#8EA276] px-2 py-1 text-xs font-extrabold text-white hover:bg-[#4F6D4E] disabled:cursor-not-allowed disabled:bg-stone-200 disabled:text-stone-500"
-                      >
-                        {soldOut ? 'Restocking...' : `${slot.price}G`}
-                      </button>
                     </div>
-                  );
-                })}
-              </div>
-              <div className="mt-2.5 h-3 w-full rounded-lg border-2 border-[#4A3525] bg-[#D99B52]" />
-            </div>
 
-            {/* Bottom-Right Shopkeeper Critter Mascot */}
-            <div className="hidden flex-col items-center justify-end lg:flex">
-              <div className="mb-1 rounded-2xl border-2 border-[#4A3525] bg-[#FFFBEB] px-3 py-1.5 text-center text-[11px] font-extrabold text-[#4A3525] shadow-sm">
-                <Sparkles className="mr-1 inline h-3 w-3 text-[#C86D51]" />
-                Fresh woodland crates daily!
-              </div>
-              <MarketKeeperMascot />
-            </div>
+                    <button
+                      type="button"
+                      disabled={!canUnlock}
+                      onClick={() => unlockMarketSlot(slot.slotId)}
+                      title={
+                        canUnlock
+                          ? `Unlock permanent crate for ${slot.unlockCost.toLocaleString()} Gold`
+                          : `Need ${slot.unlockCost.toLocaleString()} Gold to unlock`
+                      }
+                      className={`cozy-pill mt-5 w-full py-2.5 text-xs ${
+                        canUnlock ? 'cozy-pill-honey' : 'cozy-pill-soft'
+                      }`}
+                    >
+                      Unlock Crate · {slot.unlockCost.toLocaleString()}G
+                    </button>
+                  </article>
+                );
+              }
+
+              const soldOut = slot.stock <= 0;
+              const canAfford = state.player.gold >= slot.price;
+              return (
+                <article
+                  key={slot.slotId}
+                  className={`flex flex-col justify-between rounded-[28px] p-6 transition ${
+                    soldOut ? 'bg-cream-light/65' : 'bg-cream-light hover:-translate-y-0.5'
+                  }`}
+                >
+                  <div className="flex items-center gap-4">
+                    <span
+                      className={`flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-cream text-3xl ${
+                        soldOut ? 'opacity-45 grayscale-[0.4]' : ''
+                      }`}
+                    >
+                      <GameArtIcon type={slot.itemType} id={slot.itemId} className="h-12 w-12" />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <h3 className="truncate font-display text-base font-bold text-espresso">
+                        {slot.name}
+                      </h3>
+                      <p className="mt-0.5 text-xs font-bold text-taupe">
+                        Bundle ×{slot.bundleQty} ·{' '}
+                        <span className={soldOut ? 'text-coral' : 'text-sage-deep'}>
+                          {soldOut ? 'Restocking soon' : `${slot.stock} left`}
+                        </span>
+                      </p>
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    disabled={soldOut || !canAfford}
+                    onClick={() => buyMarketItem('bottomShelf', slot.slotId)}
+                    className={`cozy-pill mt-5 w-full py-2.5 text-xs ${
+                      !soldOut && canAfford ? 'cozy-pill-dark' : 'cozy-pill-soft'
+                    }`}
+                  >
+                    {soldOut ? (
+                      <span>Restocking…</span>
+                    ) : (
+                      <>
+                        <GameIcon name="gold" className="h-3.5 w-3.5" />
+                        <span className="tabular-nums">Buy · {slot.price}G</span>
+                      </>
+                    )}
+                  </button>
+                </article>
+              );
+            })}
           </div>
+        )}
+      </div>
+
+      {/* Quiet Mascot Footer */}
+      <div className="mt-7 flex items-center justify-between gap-4 rounded-[26px] bg-cream-light/70 px-6 py-3">
+        <div className="flex items-center gap-3 text-xs font-bold text-taupe">
+          <Sparkles className="h-4 w-4 shrink-0 text-amber-ink" />
+          <span>
+            &ldquo;Fresh ingredients, garden seeds, and starter runes arrive every restock cycle.&rdquo;
+          </span>
+        </div>
+        <div className="hidden shrink-0 scale-75 sm:block">
+          <MarketKeeperMascot />
         </div>
       </div>
-    </div>
+    </CozyModal>
   );
 }

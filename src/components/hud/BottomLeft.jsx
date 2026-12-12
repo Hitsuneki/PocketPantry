@@ -1,7 +1,15 @@
-import { useState } from 'react';
-import { Backpack, BookOpen, Plus, Snowflake, Trash2, X } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { Plus } from 'lucide-react';
 import { useGame } from '../../context/useGame';
 import IndexModal from '../stations/IndexModal';
+import GameIcon from '../assets/GameIcon';
+import GameArtIcon from '../assets/GameArtIcon';
+import CozyScallopedDrawer, {
+  CozyDetailRow,
+  CozyDrawerControls,
+  CozySlot,
+  CozySlotGrid,
+} from '../ui/CozyScallopedDrawer';
 
 function formatSpoilCountdown(expiresAt, now) {
   if (!expiresAt) return '';
@@ -11,6 +19,23 @@ function formatSpoilCountdown(expiresAt, now) {
   return m > 0 ? `${m}m ${String(s).padStart(2, '0')}s` : `${s}s`;
 }
 
+const STORAGE_LABELS = {
+  fridge: 'Refrigerator',
+  basket: 'Woven Basket',
+  pantry: 'Pantry Crate',
+  satchel: 'Satchel',
+};
+
+const SORT_OPTIONS = [
+  { id: 'default', label: 'Default' },
+  { id: 'qty', label: 'Quantity' },
+  { id: 'name', label: 'A–Z' },
+];
+
+const createGameIcon = (name) => function InventoryGameIcon({ className }) {
+  return <GameIcon name={name} className={className} />;
+};
+
 export default function BottomLeft() {
   const {
     state,
@@ -19,13 +44,450 @@ export default function BottomLeft() {
     restockIngredient,
     moveIngredientStorage,
     compostSpoiledFood,
+    setActiveMode,
+    setAlchemySubView,
   } = useGame();
-  const [modal, setModal] = useState(null);
+
+  const [modal, setModal] = useState(null); // 'inventory' | 'index' | null
   const [invTab, setInvTab] = useState('ingredients');
   const [storageView, setStorageView] = useState('all');
+  const [selectedKey, setSelectedKey] = useState(null);
+  const [search, setSearch] = useState('');
+  const [sort, setSort] = useState('default');
+  const [filterStockOnly, setFilterStockOnly] = useState(false);
 
   const { capacities, usage } = storageInfo;
-  const spoiledItems = state.inventory.spoiled || [];
+  const spoiledItems = useMemo(() => state.inventory?.spoiled || [], [state.inventory?.spoiled]);
+
+  const drawerTabs = useMemo(
+    () => [
+      { id: 'ingredients', label: 'Pantry Goods', icon: createGameIcon('ingredients') },
+      {
+        id: 'storage',
+        label: 'Pantry Storage',
+        icon: createGameIcon('appliance'),
+        count: spoiledItems.length > 0 ? spoiledItems.length : undefined,
+      },
+      { id: 'recipes', label: 'Recipes', icon: createGameIcon('recipes') },
+      { id: 'seeds', label: 'Seeds', icon: createGameIcon('mode-garden') },
+      { id: 'runes', label: 'Runes', icon: createGameIcon('mode-runes') },
+    ],
+    [spoiledItems.length]
+  );
+
+  const tabMeta = {
+    ingredients: {
+      title: 'Pantry Goods',
+      subtitle: `${(state.inventory?.ingredients || []).filter((i) => i.qty > 0).length} stocked ingredients`,
+    },
+    storage: {
+      title: 'Pantry Storage',
+      subtitle: `${usage.totalUsed} / ${capacities.total} slots used`,
+    },
+    recipes: {
+      title: 'Recipe Book',
+      subtitle: `${(state.recipes || []).filter((r) => r.unlocked).length} unlocked recipes`,
+    },
+    seeds: {
+      title: 'Seed Pouches',
+      subtitle: `${(state.inventory?.seeds || []).reduce((acc, s) => acc + (s.qty || 0), 0)} total seeds`,
+    },
+    runes: {
+      title: 'Arcane Runes',
+      subtitle: `${(state.inventory?.runes || []).reduce((acc, r) => acc + (r.qty || 0), 0)} inscribed runes`,
+    },
+  }[invTab];
+
+  // Build normalized slot items for the active category
+  const slotItems = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    const matchesQuery = (name = '', note = '') =>
+      !q || name.toLowerCase().includes(q) || note.toLowerCase().includes(q);
+
+    let list = [];
+
+    if (invTab === 'ingredients') {
+      list = (state.inventory?.ingredients || [])
+        .filter((item) => (!filterStockOnly || (item.qty || 0) > 0) && matchesQuery(item.name, item.category))
+        .map((item) => ({
+          key: `ing:${item.id}`,
+          kind: 'ingredient',
+          id: item.id,
+          name: item.name,
+          icon: item.icon,
+          qty: item.qty || 0,
+          raw: item,
+        }));
+    } else if (invTab === 'storage') {
+      const matchesStorage = (st) => {
+        if (storageView === 'satchel') return !st || st === 'satchel';
+        if (storageView === 'fridge') return st === 'fridge';
+        if (storageView === 'dry') return st === 'basket' || st === 'pantry';
+        return true;
+      };
+      const spoiledList = spoiledItems
+        .filter((sp) => matchesStorage(sp.storage) && matchesQuery(sp.name, 'spoiled'))
+        .map((sp) => ({
+          key: `spoiled:${sp.id}`,
+          kind: 'spoiled',
+          id: sp.id,
+          name: sp.name,
+          icon: sp.icon,
+          qty: sp.qty || 1,
+          raw: sp,
+        }));
+      const freshList = (state.inventory?.ingredients || [])
+        .filter(
+          (item) =>
+            (item.qty || 0) > 0 &&
+            matchesStorage(item.storage) &&
+            (!filterStockOnly || item.requiresCold) &&
+            matchesQuery(item.name, item.storage)
+        )
+        .map((item) => ({
+          key: `store:${item.id}`,
+          kind: 'storage',
+          id: item.id,
+          name: item.name,
+          icon: item.icon,
+          qty: item.qty || 0,
+          raw: item,
+        }));
+      list = [...spoiledList, ...freshList];
+    } else if (invTab === 'recipes') {
+      list = (state.recipes || [])
+        .filter(
+          (recipe) =>
+            recipe.unlocked &&
+            (!filterStockOnly || (state.cafeStock?.[recipe.id] || 0) > 0) &&
+            matchesQuery(recipe.name, recipe.description)
+        )
+        .map((recipe) => ({
+          key: `rec:${recipe.id}`,
+          kind: 'recipe',
+          id: recipe.id,
+          name: recipe.name,
+          icon: recipe.emoji,
+          qty: state.cafeStock?.[recipe.id] || 0,
+          raw: recipe,
+        }));
+    } else if (invTab === 'seeds') {
+      list = (state.inventory?.seeds || [])
+        .filter((seed) => (!filterStockOnly || (seed.qty || 0) > 0) && matchesQuery(seed.name, seed.note))
+        .map((seed) => ({
+          key: `seed:${seed.id}`,
+          kind: 'seed',
+          id: seed.id,
+          name: seed.name,
+          icon: seed.icon,
+          qty: seed.qty || 0,
+          raw: seed,
+        }));
+    } else if (invTab === 'runes') {
+      list = (state.inventory?.runes || [])
+        .filter((rune) => (!filterStockOnly || (rune.qty || 0) > 0) && matchesQuery(rune.name, rune.note))
+        .map((rune) => ({
+          key: `rune:${rune.id}`,
+          kind: 'rune',
+          id: rune.id,
+          name: rune.name,
+          icon: rune.icon,
+          qty: rune.qty || 0,
+          raw: rune,
+        }));
+    }
+
+    if (sort === 'qty') {
+      return [...list].sort((a, b) => (b.qty || 0) - (a.qty || 0));
+    }
+    if (sort === 'name') {
+      return [...list].sort((a, b) => a.name.localeCompare(b.name));
+    }
+    return list;
+  }, [invTab, state.inventory, state.recipes, state.cafeStock, spoiledItems, storageView, search, sort, filterStockOnly]);
+
+  const activeItem = useMemo(() => {
+    if (slotItems.length === 0) return null;
+    return slotItems.find((item) => item.key === selectedKey) || slotItems[0];
+  }, [slotItems, selectedKey]);
+
+  const buildSpotlight = (entry) => {
+    if (!entry) return null;
+    const item = entry.raw;
+    const artId = entry.kind === 'spoiled' ? item.originalId : entry.id;
+    const artType = entry.kind === 'spoiled' || entry.kind === 'storage' ? 'ingredient' : entry.kind;
+    const art = <GameArtIcon type={artType} id={artId} className="h-16 w-16" />;
+
+    if (entry.kind === 'spoiled') {
+      return {
+        id: entry.key,
+        art,
+        title: entry.name,
+        accentColor: 'var(--color-coral)',
+        accentLabel: 'Spoiled · Blocking Slots',
+        subtitle: `In ${STORAGE_LABELS[item.storage] || 'Basket'} · Blocking ${item.qty} slot${item.qty > 1 ? 's' : ''}`,
+        details: (
+          <div>
+            <CozyDetailRow label="Stored In" value={STORAGE_LABELS[item.storage] || 'Basket'} />
+            <CozyDetailRow label="Slots Blocked" value={`${item.qty}`} tone="var(--color-coral)" />
+            <p className="mt-2 font-semibold text-taupe">
+              Compost spoiled ingredients to clear storage space for fresh harvests.
+            </p>
+          </div>
+        ),
+        actions: [
+          {
+            label: `Compost (${usage.spoiled})`,
+            icon: <GameIcon name="utility-trash" className="h-3.5 w-3.5" />,
+            variant: 'coral',
+            onClick: () => compostSpoiledFood(),
+          },
+        ],
+      };
+    }
+
+    if (entry.kind === 'ingredient' || entry.kind === 'storage') {
+      const inFridge = item.storage === 'fridge';
+      const freshness = item.freshness ?? 100;
+      const expiringSoon = !inFridge && item.requiresCold && freshness < 35;
+      const accentColor = inFridge
+        ? 'var(--color-sky-ink)'
+        : expiringSoon
+          ? 'var(--color-coral)'
+          : item.requiresCold
+            ? 'var(--color-honey)'
+            : 'var(--color-sage)';
+      const statusText = inFridge
+        ? 'Chilled · Safe'
+        : item.requiresCold
+          ? `${expiringSoon ? 'Expiring' : 'Fresh'} (${formatSpoilCountdown(item.expiresAt, now) || 'Fresh'})`
+          : 'Shelf-Stable';
+
+      const actions = [];
+      if (entry.kind === 'ingredient') {
+        actions.push({
+          label: 'Restock +3 (18G)',
+          icon: <Plus className="h-3.5 w-3.5" />,
+          variant: 'dark',
+          onClick: () => restockIngredient(item.id),
+        });
+        if (item.requiresCold && !inFridge && (item.qty || 0) > 0) {
+          actions.push({
+            label: 'Chill',
+            icon: <GameIcon name="effect-cold" className="h-3.5 w-3.5" />,
+            variant: 'honey',
+            onClick: () => moveIngredientStorage(item.id, 'fridge'),
+          });
+        }
+      } else {
+        if (item.storage !== 'fridge') {
+          actions.push({
+            label: 'To Fridge',
+            icon: <GameIcon name="effect-cold" className="h-3.5 w-3.5" />,
+            variant: 'dark',
+            onClick: () => moveIngredientStorage(item.id, 'fridge'),
+          });
+        }
+        if (item.storage !== 'basket') {
+          actions.push({
+            label: 'To Basket',
+            variant: 'soft',
+            onClick: () => moveIngredientStorage(item.id, 'basket'),
+          });
+        }
+        if (item.storage !== 'pantry') {
+          actions.push({
+            label: 'To Pantry',
+            variant: 'soft',
+            onClick: () => moveIngredientStorage(item.id, 'pantry'),
+          });
+        }
+      }
+
+      return {
+        id: entry.key,
+        art,
+        title: item.name,
+        accentColor,
+        accentLabel: item.category || item.rarity || 'Pantry Ingredient',
+        chips: [
+          { label: STORAGE_LABELS[item.storage] || 'Satchel' },
+          {
+            label: statusText,
+            style: inFridge
+              ? { background: 'var(--color-sky-soft)', color: 'var(--color-sky-ink)' }
+              : expiringSoon
+                ? { background: 'var(--color-coral-soft)', color: 'var(--color-coral)' }
+                : { background: 'var(--color-sage-soft)', color: 'var(--color-sage-deep)' },
+          },
+        ],
+        details: (
+          <div>
+            <CozyDetailRow label="In Stock" value={`×${item.qty || 0}`} />
+            <CozyDetailRow label="Stored In" value={STORAGE_LABELS[item.storage] || 'Satchel'} />
+            <CozyDetailRow label="Freshness" value={statusText} />
+            <CozyDetailRow
+              label="Storage Care"
+              value={item.requiresCold ? 'Best chilled in Fridge' : 'Dry pantry friendly'}
+            />
+          </div>
+        ),
+        actions,
+      };
+    }
+
+    if (entry.kind === 'recipe') {
+      const stocked = state.cafeStock?.[item.id] || 0;
+      return {
+        id: entry.key,
+        art,
+        title: item.name,
+        accentColor: 'var(--color-honey)',
+        accentLabel: (item.appliance || 'kitchen').replaceAll('_', ' '),
+        subtitle: item.description,
+        chips: [
+          { label: `${item.unitPrice || 0}G / serving` },
+          {
+            label: stocked > 0 ? `${stocked} on display` : 'Sold out',
+            style:
+              stocked > 0
+                ? { background: 'var(--color-sage-soft)', color: 'var(--color-sage-deep)' }
+                : { background: 'var(--color-coral-soft)', color: 'var(--color-coral)' },
+          },
+        ],
+        details: (
+          <div>
+            <CozyDetailRow label="Station" value={(item.appliance || 'Kitchen').replaceAll('_', ' ')} />
+            <CozyDetailRow label="Menu Price" value={`${item.unitPrice || 0} Gold`} tone="var(--color-amber-ink)" />
+            <CozyDetailRow label="Display Stock" value={`${stocked}`} />
+            {item.ingredients?.length > 0 && (
+              <p className="mt-2 font-semibold text-taupe">
+                Needs: {item.ingredients.map((id) => id.replaceAll('_', ' ')).join(', ')}
+              </p>
+            )}
+          </div>
+        ),
+        actions: [
+          {
+            label: 'Go to Kitchen',
+            variant: 'dark',
+            onClick: () => {
+              setModal(null);
+              setActiveMode('Bake');
+            },
+          },
+        ],
+      };
+    }
+
+    if (entry.kind === 'seed') {
+      return {
+        id: entry.key,
+        art,
+        title: item.name,
+        accentColor: 'var(--color-sage)',
+        accentLabel: 'Garden Seed',
+        subtitle: item.note,
+        details: (
+          <div>
+            <CozyDetailRow label="Pouches" value={`×${item.qty || 0}`} />
+            <p className="mt-2 font-semibold text-taupe">{item.note || 'Plant in tilled garden beds.'}</p>
+          </div>
+        ),
+        actions: [
+          {
+            label: 'Plant in Garden',
+            icon: <GameIcon name="mode-garden" className="h-3.5 w-3.5" />,
+            variant: 'dark',
+            onClick: () => {
+              setModal(null);
+              setActiveMode('Garden');
+            },
+          },
+        ],
+      };
+    }
+
+    return {
+      id: entry.key,
+      art,
+      title: item.name,
+      accentColor: 'var(--color-lilac)',
+      accentLabel: 'Arcane Rune',
+      subtitle: item.note,
+      details: (
+        <div>
+          <CozyDetailRow label="Inscribed" value={`×${item.qty || 0}`} />
+          <p className="mt-2 font-semibold text-taupe">{item.note || 'Socket in the garden totem or brew in the cauldron.'}</p>
+        </div>
+      ),
+      actions: [
+        {
+          label: 'Open Rune Altar',
+          icon: <GameIcon name="mode-runes" className="h-3.5 w-3.5" />,
+          variant: 'dark',
+          onClick: () => {
+            setModal(null);
+            setAlchemySubView('runes');
+            setActiveMode('Cauldron');
+          },
+        },
+      ],
+    };
+  };
+
+  const storageToolbar =
+    invTab === 'storage' ? (
+      <div className="mb-2.5 space-y-2">
+        <div className="flex flex-wrap items-center justify-between gap-1.5 rounded-2xl bg-cream-light px-3 py-2 text-[11px] font-extrabold text-ink-soft">
+          <span className="flex items-center gap-1.5">
+            <GameIcon name="hud-pantry" className="h-3.5 w-3.5" />
+            {usage.totalUsed}/{capacities.total}
+          </span>
+          <div className="flex items-center gap-1.5 text-[10px]">
+            <span className="rounded-full bg-sky-soft px-2 py-0.5 text-sky-ink">
+              Fridge {usage.fridge}/{capacities.fridge}
+            </span>
+            <span className="rounded-full bg-slot px-2 py-0.5 text-ink-soft">
+              Dry {usage.dry}/{capacities.dry}
+            </span>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap gap-1">
+          {[
+            ['all', 'All'],
+            ['satchel', `Satchel (${usage.satchel})`],
+            ['fridge', `Fridge (${usage.fridge})`],
+            ['dry', `Dry (${usage.dry})`],
+          ].map(([key, label]) => (
+            <button
+              key={key}
+              type="button"
+              onClick={() => setStorageView(key)}
+              className={`rounded-full px-2.5 py-1 text-[10px] font-extrabold transition ${
+                storageView === key
+                  ? 'bg-cocoa text-cream-light'
+                  : 'bg-slot text-ink-soft hover:bg-slot-ring'
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+
+        {spoiledItems.length > 0 && (
+          <button
+            type="button"
+            onClick={compostSpoiledFood}
+            className="cozy-pill cozy-pill-coral w-full py-2 text-xs"
+          >
+            <GameIcon name="utility-trash" className="h-3.5 w-3.5" />
+            <span>Compost Spoiled (Free {usage.spoiled} Slots)</span>
+          </button>
+        )}
+      </div>
+    ) : null;
 
   return (
     <>
@@ -33,336 +495,118 @@ export default function BottomLeft() {
         <button
           type="button"
           onClick={() => setModal('index')}
-          className="flex cursor-pointer items-center gap-1.5 rounded-2xl border-2 border-b-4 border-amber-950 bg-[#7C3AED] px-3 py-1.5 text-xs font-extrabold text-white shadow-md transition hover:-translate-y-0.5 hover:bg-violet-700"
+          className="cozy-hud-btn h-10 px-4 text-xs"
         >
-          <BookOpen className="h-4 w-4" />
+          <GameIcon name="hud-index" className="h-4 w-4" />
           <span className="font-display">Index</span>
         </button>
+
         <button
           type="button"
           onClick={() => setModal('inventory')}
-          className="flex cursor-pointer items-center gap-2.5 rounded-3xl border-2 border-b-4 border-amber-900 bg-[#FDE68A] px-4 py-3 text-amber-950 shadow-lg transition hover:-translate-y-0.5 hover:bg-[#F59E0B]/80"
+          className="cozy-hud-btn relative h-auto rounded-full py-2 pl-2 pr-5"
         >
-          <div className="flex h-9 w-9 items-center justify-center rounded-2xl border-2 border-amber-900 bg-[#FFFBEB]">
-            <Backpack className="h-5 w-5 text-[#EA580C]" />
-          </div>
+          <span className="flex h-10 w-10 items-center justify-center rounded-full bg-honey">
+            <GameIcon name="hud-pantry" className="h-5 w-5" />
+          </span>
           <div className="text-left">
-            <div className="font-display text-sm font-bold leading-tight">Inventory</div>
-            <div className="text-[11px] font-bold text-amber-900/80">Satchel & Recipes</div>
+            <div className="font-display text-sm font-bold leading-tight text-espresso">Pantry</div>
+            <div className="text-[11px] font-bold text-taupe">Satchel &amp; Storage</div>
           </div>
+          {spoiledItems.length > 0 && (
+            <span className="cozy-badge-count" title="Spoiled items need composting">
+              {spoiledItems.length}
+            </span>
+          )}
         </button>
       </div>
 
+      {/* Right-Hand Scalloped Inventory & Pantry Drawer + Left Spotlight Bubble */}
       {modal === 'inventory' && (
-        <div className="pointer-events-auto fixed inset-0 z-50 flex items-center justify-center bg-amber-950/40 p-4 backdrop-blur-[2px]">
-          <div className="w-full max-w-xl rounded-3xl border-2 border-b-4 border-amber-900 bg-[#FFFBEB] p-5 shadow-2xl">
-            <div className="flex items-center justify-between border-b-2 border-amber-900/15 pb-3">
-              <div className="flex items-center gap-2.5">
-                <div className="flex h-10 w-10 items-center justify-center rounded-2xl border-2 border-amber-900 bg-[#FEF3C7]">
-                  <Backpack className="h-5 w-5 text-[#EA580C]" />
-                </div>
-                <div>
-                  <h2 className="font-display text-xl font-bold text-amber-950">Forager&apos;s Satchel</h2>
-                  <p className="text-xs font-semibold text-amber-800">Ingredients, recipes, seeds, and runes</p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setModal(null)}
-                aria-label="Close Inventory"
-                className="cursor-pointer rounded-xl border-2 border-amber-900 bg-[#FEF3C7] p-1.5 text-amber-900 hover:bg-[#FDE68A]"
-              >
-                <X className="h-4 w-4" />
-              </button>
+        <CozyScallopedDrawer
+          title={tabMeta.title}
+          subtitle={tabMeta.subtitle}
+          gold={state.player?.gold}
+          onClose={() => setModal(null)}
+          closeLabel="Close Pantry"
+          backdrop
+          tabs={drawerTabs}
+          activeTab={invTab}
+          onTabChange={(next) => {
+            setInvTab(next);
+            setSelectedKey(null);
+            setFilterStockOnly(false);
+          }}
+          toolbar={storageToolbar}
+          spotlight={buildSpotlight(activeItem)}
+          footer={
+            <CozyDrawerControls
+              sortOptions={SORT_OPTIONS}
+              sort={sort}
+              onSortChange={setSort}
+              search={search}
+              onSearchChange={setSearch}
+              filterActive={filterStockOnly}
+              onFilterClick={() => setFilterStockOnly((v) => !v)}
+              filterLabel={
+                invTab === 'storage'
+                  ? 'Toggle perishables only'
+                  : 'Toggle in-stock items only'
+              }
+            />
+          }
+        >
+          {slotItems.length === 0 ? (
+            <div className="flex flex-col items-center justify-center rounded-3xl bg-cream-light/80 px-4 py-8 text-center">
+              <p className="font-display text-sm font-bold text-espresso">Nothing here yet</p>
+              <p className="mt-1 text-xs font-bold text-taupe">
+                {search || filterStockOnly
+                  ? 'Try clearing your search or filter.'
+                  : 'Visit the Garden or Market to gather fresh stock.'}
+              </p>
             </div>
-
-            <div className="mt-3 grid grid-cols-5 gap-1.5 rounded-2xl border-2 border-amber-900/25 bg-[#FEF3C7] p-1">
-              {[
-                ['ingredients', 'Ingredients'],
-                ['recipes', 'Recipes'],
-                ['seeds', 'Seeds'],
-                ['runes', 'Runes'],
-                ['storage', 'Storage'],
-              ].map(([key, label]) => (
-                <button
-                  key={key}
-                  type="button"
-                  onClick={() => setInvTab(key)}
-                  className={`cursor-pointer rounded-xl px-2 py-1.5 text-xs font-extrabold transition ${
-                    invTab === key
-                      ? 'border-2 border-amber-900 bg-[#FDE68A] text-amber-950 shadow-sm'
-                      : 'text-amber-800 hover:bg-[#FFFBEB]/60'
-                  }`}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-
-            <div className="cozy-scroll mt-4 max-h-[min(55vh,380px)] overflow-y-auto pr-1">
-              {invTab === 'ingredients' && (
-                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                  {state.inventory.ingredients.map((item) => (
-                    <div key={item.id} className="flex items-center justify-between rounded-2xl border-2 border-amber-900/40 bg-[#FEF3C7]/80 p-3">
-                      <div className="flex items-center gap-2.5">
-                        <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-amber-900/30 bg-[#FFFBEB] text-xl">{item.icon}</span>
-                        <div>
-                          <div className="font-display text-sm font-bold text-amber-950">{item.name}</div>
-                          <div className="text-[11px] font-bold text-amber-800">{item.category || item.rarity}</div>
-                        </div>
-                      </div>
-                      <div className="flex items-center gap-1.5">
-                        <span className="rounded-xl border-2 border-amber-900 bg-[#FDE68A] px-2 py-0.5 text-xs font-extrabold text-amber-950">x{item.qty}</span>
-                        <button
-                          type="button"
-                          title="Buy +3 for 18 Gold"
-                          onClick={() => restockIngredient(item.id)}
-                          className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-xl border-2 border-amber-900 bg-[#10B981] text-white transition hover:bg-emerald-600"
-                        >
-                          <Plus className="h-3.5 w-3.5" />
-                        </button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-
-              {invTab === 'storage' && (
-                (() => {
-                  const ingredients = (state.inventory.ingredients || []).filter((i) => (i.qty || 0) > 0);
-                  const visible = ingredients.filter((item) => {
-                    if (storageView === 'satchel') return !item.storage || item.storage === 'satchel';
-                    if (storageView === 'fridge') return item.storage === 'fridge';
-                    if (storageView === 'dry') return item.storage === 'basket' || item.storage === 'pantry';
-                    return true;
-                  });
-                  const visibleSpoiled = spoiledItems.filter((sp) => {
-                    if (storageView === 'satchel') return !sp.storage || sp.storage === 'satchel';
-                    if (storageView === 'fridge') return sp.storage === 'fridge';
-                    if (storageView === 'dry') return sp.storage === 'basket' || sp.storage === 'pantry';
-                    return true;
-                  });
-
-                  const storageLabelMap = {
-                    fridge: 'Refrigerator',
-                    basket: 'Woven Basket',
-                    pantry: 'Pantry Crate',
-                    satchel: 'Satchel',
-                  };
-
-                  return (
-                    <div className="space-y-2.5">
-                      {/* Total Capacity Summary Banner */}
-                      <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border-2 border-amber-900/35 bg-[#FDE68A]/55 px-3 py-2 text-[11px] font-extrabold text-amber-950">
-                        <span>
-                          Total Storage: {usage.totalUsed} / {capacities.total}
+          ) : (
+            <CozySlotGrid count={slotItems.length} minSlots={16} columns={4}>
+              {slotItems.map((entry) => {
+                const isSelected = activeItem?.key === entry.key;
+                const isSpoiled = entry.kind === 'spoiled';
+                const inFridge =
+                  (entry.kind === 'ingredient' || entry.kind === 'storage') &&
+                  entry.raw.storage === 'fridge';
+                return (
+                  <CozySlot
+                    key={entry.key}
+                    selected={isSelected}
+                    onClick={() => setSelectedKey(entry.key)}
+                    qty={entry.qty}
+                    label={`${entry.name} (${entry.qty})`}
+                    dim={!isSpoiled && entry.qty === 0}
+                    tone={isSpoiled ? 'var(--color-coral-soft)' : undefined}
+                    onRemove={isSpoiled ? () => compostSpoiledFood() : undefined}
+                    removeLabel="Compost spoiled items"
+                    corner={
+                      inFridge ? (
+                        <span className="flex h-5 w-5 items-center justify-center rounded-full bg-sky-soft text-sky-ink ring-2 ring-cream">
+                          <GameIcon name="effect-cold" className="h-3 w-3" />
                         </span>
-                        <span className="flex flex-wrap gap-2 text-[10px]">
-                          <span className="rounded-md bg-sky-100 px-1.5 py-0.5 text-sky-900">
-                            Fridge {usage.fridge}/{capacities.fridge}
-                          </span>
-                          <span className="rounded-md bg-[#FFFBEB] px-1.5 py-0.5 text-amber-900">
-                            Basket {usage.basket}/{capacities.basket}
-                          </span>
-                          <span className="rounded-md bg-amber-100 px-1.5 py-0.5 text-amber-900">
-                            Pantry {usage.pantry}/{capacities.pantry}
-                          </span>
+                      ) : isSpoiled ? (
+                        <span className="flex h-5 w-5 items-center justify-center rounded-full bg-coral text-[9px] font-black text-white ring-2 ring-cream">
+                          !
                         </span>
-                      </div>
-
-                      {/* Storage Filter Pills */}
-                      <div className="flex flex-wrap gap-1.5">
-                        {[
-                          ['all', 'All'],
-                          ['satchel', `Satchel (${usage.satchel})`],
-                          ['fridge', `Refrigerator (${usage.fridge} / ${capacities.fridge})`],
-                          ['dry', `Baskets & Dry (${usage.dry} / ${capacities.dry})`],
-                        ].map(([key, label]) => (
-                          <button
-                            key={key}
-                            type="button"
-                            onClick={() => setStorageView(key)}
-                            className={`cursor-pointer rounded-xl border-2 border-amber-900/40 px-2.5 py-1 text-[10px] font-extrabold transition ${
-                              storageView === key ? 'bg-[#FDE68A] text-amber-950' : 'bg-[#FEF3C7] text-amber-900'
-                            }`}
-                          >
-                            {label}
-                          </button>
-                        ))}
-                      </div>
-
-                      {/* Spoiled Items + Compost Action */}
-                      {spoiledItems.length > 0 && (
-                        <div className="space-y-2 rounded-2xl border-2 border-rose-900/50 bg-rose-50 p-2.5">
-                          {visibleSpoiled.map((sp) => (
-                            <div key={sp.id} className="flex items-center justify-between gap-2 rounded-xl border border-rose-900/30 bg-white px-2.5 py-1.5">
-                              <div className="flex items-center gap-2">
-                                <span className="text-xl">{sp.icon}</span>
-                                <div>
-                                  <div className="font-display text-xs font-bold text-rose-950">
-                                    {sp.name} ×{sp.qty}
-                                  </div>
-                                  <span className="text-[10px] font-bold text-rose-700">
-                                    In {storageLabelMap[sp.storage] || 'Basket'} • Blocking {sp.qty} slots
-                                  </span>
-                                </div>
-                              </div>
-                              <span className="rounded-full bg-rose-600 px-2 py-0.5 text-[9px] font-extrabold text-white">
-                                Spoiled
-                              </span>
-                            </div>
-                          ))}
-                          <button
-                            type="button"
-                            onClick={compostSpoiledFood}
-                            className="flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border-2 border-b-4 border-rose-950 bg-rose-600 px-3 py-2 text-xs font-extrabold text-white hover:bg-rose-700"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                            <span>Compost Spoiled (Free {usage.spoiled} Slots)</span>
-                          </button>
-                        </div>
-                      )}
-
-                      {visible.length === 0 && visibleSpoiled.length === 0 ? (
-                        <div className="rounded-2xl border-2 border-dashed border-amber-900/30 bg-[#FEF3C7]/60 p-4 text-center text-xs font-bold text-amber-900/75">
-                          No ingredients stored in this section.
-                        </div>
-                      ) : (
-                        visible.map((item) => {
-                          const freshness = item.freshness ?? 100;
-                          const inFridge = item.storage === 'fridge';
-                          const badge = inFridge
-                            ? 'Chilled · Safe'
-                            : item.requiresCold
-                              ? freshness < 35
-                                ? `Expiring Soon (${formatSpoilCountdown(item.expiresAt, now)})`
-                                : `Fresh (${formatSpoilCountdown(item.expiresAt, now)})`
-                              : 'Shelf-Stable';
-
-                          return (
-                            <div
-                              key={item.id}
-                              className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border-2 border-amber-900/40 bg-[#FEF3C7]/85 p-3"
-                            >
-                              <div className="flex items-center gap-2.5">
-                                <span className="text-2xl">{item.icon}</span>
-                                <div>
-                                  <div className="font-display text-sm font-bold text-amber-950">
-                                    {item.name} ×{item.qty}
-                                  </div>
-                                  <div className="mt-0.5 flex flex-wrap items-center gap-1">
-                                    <span className="rounded-md bg-white/80 px-1.5 py-0.5 text-[9px] font-extrabold text-amber-900">
-                                      {storageLabelMap[item.storage] || 'Satchel'}
-                                    </span>
-                                    <span
-                                      className={`rounded-full px-2 py-0.5 text-[9px] font-extrabold ${
-                                        inFridge
-                                          ? 'bg-sky-100 text-sky-900'
-                                          : item.requiresCold && freshness < 35
-                                            ? 'bg-amber-300 text-amber-950'
-                                            : 'bg-emerald-100 text-emerald-800'
-                                      }`}
-                                    >
-                                      {inFridge && <Snowflake className="mr-0.5 inline h-2.5 w-2.5" />}
-                                      {badge}
-                                    </span>
-                                  </div>
-                                </div>
-                              </div>
-
-                              <div className="flex flex-wrap gap-1">
-                                {item.storage !== 'fridge' && (
-                                  <button
-                                    type="button"
-                                    onClick={() => moveIngredientStorage(item.id, 'fridge')}
-                                    className="cursor-pointer rounded-lg border border-amber-900 bg-sky-100 px-2 py-1 text-[10px] font-extrabold text-sky-950 hover:bg-sky-200"
-                                  >
-                                    Move to Fridge
-                                  </button>
-                                )}
-                                {item.storage !== 'basket' && (
-                                  <button
-                                    type="button"
-                                    onClick={() => moveIngredientStorage(item.id, 'basket')}
-                                    className="cursor-pointer rounded-lg border border-amber-900 bg-[#FDE68A] px-2 py-1 text-[10px] font-extrabold text-amber-950 hover:bg-amber-300"
-                                  >
-                                    Move to Basket
-                                  </button>
-                                )}
-                                {item.storage !== 'pantry' && (
-                                  <button
-                                    type="button"
-                                    onClick={() => moveIngredientStorage(item.id, 'pantry')}
-                                    className="cursor-pointer rounded-lg border border-amber-900 bg-[#FFFBEB] px-2 py-1 text-[10px] font-extrabold text-amber-950 hover:bg-amber-100"
-                                  >
-                                    Move to Pantry
-                                  </button>
-                                )}
-                              </div>
-                            </div>
-                          );
-                        })
-                      )}
-                    </div>
-                  );
-                })()
-              )}
-
-              {invTab === 'recipes' && (
-                <div className="space-y-2.5">
-                  {state.recipes.filter((recipe) => recipe.unlocked).map((recipe) => (
-                    <div key={recipe.id} className="flex items-center justify-between rounded-2xl border-2 border-amber-900/40 bg-[#FEF3C7]/80 p-3">
-                      <div className="flex items-center gap-3">
-                        <span className="flex h-11 w-11 items-center justify-center rounded-xl border border-amber-900/30 bg-[#FFFBEB] text-2xl">{recipe.emoji}</span>
-                        <div>
-                          <div className="font-display text-sm font-bold text-amber-950">{recipe.name}</div>
-                          <div className="text-xs text-amber-900/80">{recipe.description}</div>
-                        </div>
-                      </div>
-                      <span className="shrink-0 rounded-xl border border-amber-900/40 bg-[#FFFBEB] px-2.5 py-1 text-[11px] font-extrabold uppercase text-[#EA580C]">
-                        {recipe.appliance.replaceAll('_', ' ')}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              )}
-
-              {invTab === 'seeds' && (
-                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                  {state.inventory.seeds.map((seed) => (
-                    <div key={seed.id} className="flex items-center justify-between rounded-2xl border-2 border-emerald-800/30 bg-emerald-50 p-3">
-                      <div className="flex items-center gap-2.5">
-                        <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-emerald-800/20 bg-white text-xl">{seed.icon}</span>
-                        <div>
-                          <div className="font-display text-sm font-bold text-emerald-950">{seed.name}</div>
-                          <div className="text-[11px] font-semibold text-emerald-800">{seed.note}</div>
-                        </div>
-                      </div>
-                      <span className="rounded-xl border-2 border-emerald-900 bg-emerald-200 px-2 py-0.5 text-xs font-extrabold text-emerald-950">x{seed.qty}</span>
-                    </div>
-                  ))}
-                </div>
-              )}
-
-              {invTab === 'runes' && (
-                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                  {state.inventory.runes.map((rune) => (
-                    <div key={rune.id} className="flex items-center justify-between rounded-2xl border-2 border-violet-900/30 bg-violet-50 p-3">
-                      <div className="flex items-center gap-2.5">
-                        <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-violet-900/20 bg-white text-xl">{rune.icon}</span>
-                        <div>
-                          <div className="font-display text-sm font-bold text-violet-950">{rune.name}</div>
-                          <div className="text-[11px] font-semibold text-violet-800">{rune.note}</div>
-                        </div>
-                      </div>
-                      <span className="rounded-xl border-2 border-violet-900 bg-violet-200 px-2 py-0.5 text-xs font-extrabold text-violet-950">x{rune.qty}</span>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
+                      ) : null
+                    }
+                  >
+                    <GameArtIcon
+                      type={entry.kind === 'spoiled' || entry.kind === 'storage' ? 'ingredient' : entry.kind}
+                      id={entry.kind === 'spoiled' ? entry.raw.originalId : entry.id}
+                      className="h-10 w-10"
+                    />
+                  </CozySlot>
+                );
+              })}
+            </CozySlotGrid>
+          )}
+        </CozyScallopedDrawer>
       )}
 
       <IndexModal open={modal === 'index'} onClose={() => setModal(null)} />

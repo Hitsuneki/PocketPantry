@@ -1,26 +1,30 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Archive,
-  Coins,
-  Eye,
-  EyeOff,
+  Check,
+  MousePointer,
+  Move,
   RotateCcw,
   RotateCw,
   ShoppingBasket,
-  Sparkles,
+  Trash2,
   Users,
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
 import {
   APPLIANCE_TYPES,
+  FACING_ORDER,
   FLOOR_SWATCHES,
   GRID_SIZE,
-  PLACEABLE_CATALOG,
   WALL_HEIGHT,
   WALL_SWATCHES,
 } from '../../data/seedData';
+import { CUSTOMIZATION_THEMES, THEMED_PLACEABLE_ITEMS } from '../../data/cafeCustomizationCatalog';
+import { getApplianceAssetUrl, getFurnitureAssetUrl, getStainAssetUrl } from '../../data/cafeAssetManifest';
 import { useGame } from '../../context/useGame';
+import GameArtIcon from '../assets/GameArtIcon';
+import GameIcon from '../assets/GameIcon';
+import { getAdjacentTile } from '../../utils/seatingValidator';
 import {
   CustomerCritterSprite,
   FacingBadgeArrow,
@@ -54,16 +58,25 @@ export default function CafeViewport() {
     now,
     seating,
     bonuses,
+    spatialBonuses,
+    storageInfo,
+    pushToast,
     placeTileObject,
     placeStashedItem,
+    moveTileObject,
     removeTileObject,
     rotateObject,
     setFloorSwatch,
+    setWallSwatch,
+    setEntranceMarker,
+    setExitMarker,
+    restoreCafeLayout,
     cleanSparkle,
     checkoutCustomer,
     toggleWallCutaway,
     rotateBrushFacing,
     setSelectedTool,
+    openDialogue,
   } = useGame();
 
   const containerRef = useRef(null);
@@ -77,6 +90,82 @@ export default function CafeViewport() {
   const [hoveredTile, setHoveredTile] = useState(null);
   const [selectedTile, setSelectedTile] = useState(null);
   const [openAppliance, setOpenAppliance] = useState(null);
+  const [autoCutaway, setAutoCutaway] = useState(true);
+  const [moveSource, setMoveSource] = useState(null);
+  const [undoCount, setUndoCount] = useState(0);
+  const [redoCount, setRedoCount] = useState(0);
+  const isPaintingRef = useRef(false);
+  const strokeSnapshotRef = useRef(null);
+  const strokeChangedRef = useRef(false);
+  const undoHistoryRef = useRef([]);
+  const redoHistoryRef = useRef([]);
+  const wasCustomizingRef = useRef(state.customizeOpen);
+
+  const captureLayout = useCallback(() => ({
+    grid: structuredClone(state.grid),
+    wallSwatch: state.wallSwatch,
+    wallSegments: structuredClone(state.wallSegments || {}),
+    entrancePos: structuredClone(state.entrancePos || null),
+    exitPos: structuredClone(state.exitPos || null),
+    stash: structuredClone(state.stash || []),
+    gold: state.player.gold,
+  }), [state.grid, state.wallSwatch, state.wallSegments, state.entrancePos, state.exitPos, state.stash, state.player.gold]);
+
+  const pushUndoSnapshot = useCallback((snapshot) => {
+    undoHistoryRef.current = [...undoHistoryRef.current.slice(-39), snapshot || captureLayout()];
+    redoHistoryRef.current = [];
+    setUndoCount(undoHistoryRef.current.length);
+    setRedoCount(0);
+  }, [captureLayout]);
+
+  const finishPaintStroke = useCallback(() => {
+    if (!isPaintingRef.current) return;
+    isPaintingRef.current = false;
+    if (strokeChangedRef.current && strokeSnapshotRef.current) {
+      pushUndoSnapshot(strokeSnapshotRef.current);
+    }
+    strokeSnapshotRef.current = null;
+    strokeChangedRef.current = false;
+  }, [pushUndoSnapshot]);
+
+  const undoLastAction = useCallback(() => {
+    const snapshot = undoHistoryRef.current.pop();
+    if (!snapshot) return;
+    redoHistoryRef.current = [...redoHistoryRef.current.slice(-39), captureLayout()];
+    restoreCafeLayout(snapshot);
+    setUndoCount(undoHistoryRef.current.length);
+    setRedoCount(redoHistoryRef.current.length);
+    setSelectedTile(null);
+    setMoveSource(null);
+  }, [captureLayout, restoreCafeLayout]);
+
+  const redoLastAction = useCallback(() => {
+    const snapshot = redoHistoryRef.current.pop();
+    if (!snapshot) return;
+    undoHistoryRef.current = [...undoHistoryRef.current.slice(-39), captureLayout()];
+    restoreCafeLayout(snapshot);
+    setUndoCount(undoHistoryRef.current.length);
+    setRedoCount(redoHistoryRef.current.length);
+    setSelectedTile(null);
+    setMoveSource(null);
+  }, [captureLayout, restoreCafeLayout]);
+
+  useEffect(() => {
+    window.addEventListener('pointerup', finishPaintStroke);
+    return () => window.removeEventListener('pointerup', finishPaintStroke);
+  }, [finishPaintStroke]);
+
+  useEffect(() => {
+    if (!state.customizeOpen && wasCustomizingRef.current) {
+      finishPaintStroke();
+      undoHistoryRef.current = [];
+      redoHistoryRef.current = [];
+      setUndoCount(0);
+      setRedoCount(0);
+      setMoveSource(null);
+    }
+    wasCustomizingRef.current = state.customizeOpen;
+  }, [state.customizeOpen, finishPaintStroke]);
 
   const floorSwatchMap = useMemo(
     () => Object.fromEntries(FLOOR_SWATCHES.map((s) => [s.id, s])),
@@ -87,26 +176,94 @@ export default function CafeViewport() {
     [state.wallSwatch]
   );
 
-  // Responsive scene scaling
+  // Responsive scene scaling (reserves space for 340px left drawer when customizing)
   useEffect(() => {
     const el = containerRef.current;
     if (!el) return undefined;
     const updateScale = () => {
-      const wScale = (el.clientWidth - 110) / SCENE_W;
-      const hScale = (el.clientHeight - 130) / SCENE_H;
-      const next = Math.max(0.5, Math.min(1.12, Math.min(wScale, hScale)));
+      const availW = state.customizeOpen ? el.clientWidth - 380 : el.clientWidth - 110;
+      const availH = el.clientHeight - (state.customizeOpen ? 190 : 130);
+      const wScale = Math.max(0.35, availW / SCENE_W);
+      const hScale = Math.max(0.35, availH / SCENE_H);
+      const next = Math.max(0.48, Math.min(1.12, Math.min(wScale, hScale)));
       setFitScale(next);
     };
     updateScale();
     const obs = new ResizeObserver(updateScale);
     obs.observe(el);
     return () => obs.disconnect();
-  }, []);
+  }, [state.customizeOpen]);
 
-  // Spacebar Pan + Strict Customization-Only 'R' Rotation
+  const handleRotateAction = useCallback(() => {
+    if (!state.customizeOpen) return;
+    const target = selectedTile || hoveredTile;
+    if (target) {
+      const isEntrance =
+        state.entrancePos &&
+        state.entrancePos.row === target.row &&
+        state.entrancePos.col === target.col;
+      const isExit =
+        state.exitPos &&
+        state.exitPos.row === target.row &&
+        state.exitPos.col === target.col;
+      if (state.grid?.[target.row]?.[target.col]?.objectType) {
+        pushUndoSnapshot();
+        rotateObject(target.row, target.col);
+        return;
+      }
+      if (isEntrance) {
+        pushUndoSnapshot();
+        const nextFacing =
+          FACING_ORDER[(FACING_ORDER.indexOf(state.entrancePos.facing || 'S') + 1) % FACING_ORDER.length];
+        setEntranceMarker({ ...state.entrancePos, facing: nextFacing });
+        return;
+      }
+      if (isExit) {
+        pushUndoSnapshot();
+        const nextFacing =
+          FACING_ORDER[(FACING_ORDER.indexOf(state.exitPos.facing || 'S') + 1) % FACING_ORDER.length];
+        setExitMarker({ ...state.exitPos, facing: nextFacing });
+        return;
+      }
+    }
+    rotateBrushFacing();
+  }, [
+    hoveredTile,
+    pushUndoSnapshot,
+    rotateBrushFacing,
+    rotateObject,
+    selectedTile,
+    setEntranceMarker,
+    setExitMarker,
+    state.customizeOpen,
+    state.entrancePos,
+    state.exitPos,
+    state.grid,
+  ]);
+
+  // Spacebar Pan + Customization Hotkeys (Esc, M, X, R, Ctrl+Z, Ctrl+Y)
   useEffect(() => {
     const onKeyDown = (e) => {
-      if (['INPUT', 'TEXTAREA'].includes(document.activeElement?.tagName)) return;
+      if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) return;
+
+      if ((e.ctrlKey || e.metaKey) && state.customizeOpen) {
+        const k = e.key.toLowerCase();
+        if (k === 'z' && e.shiftKey) {
+          e.preventDefault();
+          redoLastAction();
+          return;
+        }
+        if (k === 'z') {
+          e.preventDefault();
+          undoLastAction();
+          return;
+        }
+        if (k === 'y') {
+          e.preventDefault();
+          redoLastAction();
+          return;
+        }
+      }
 
       if (e.code === 'Space') {
         e.preventDefault();
@@ -114,13 +271,19 @@ export default function CafeViewport() {
         return;
       }
 
-      if ((e.key === 'r' || e.key === 'R') && state.customizeOpen) {
-        const target = hoveredTile || selectedTile;
-        if (target && state.grid?.[target.row]?.[target.col]?.objectType) {
-          rotateObject(target.row, target.col);
-        } else {
-          rotateBrushFacing();
-        }
+      if (!state.customizeOpen) return;
+      if (e.key === 'Escape') {
+        setMoveSource(null);
+        setSelectedTile(null);
+        setSelectedTool({ toolMode: 'place' });
+      } else if (e.key.toLowerCase() === 'm') {
+        setMoveSource(null);
+        setSelectedTool({ toolMode: 'move' });
+      } else if (e.key.toLowerCase() === 'x') {
+        setMoveSource(null);
+        setSelectedTool({ toolMode: 'stash' });
+      } else if (e.key.toLowerCase() === 'r') {
+        handleRotateAction();
       }
     };
 
@@ -138,7 +301,13 @@ export default function CafeViewport() {
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
     };
-  }, [hoveredTile, selectedTile, state.grid, state.customizeOpen, rotateObject, rotateBrushFacing]);
+  }, [
+    state.customizeOpen,
+    handleRotateAction,
+    undoLastAction,
+    redoLastAction,
+    setSelectedTool,
+  ]);
 
   const handleWheel = (e) => {
     e.preventDefault();
@@ -176,15 +345,117 @@ export default function CafeViewport() {
     }
   };
 
+  const selectedThemeAsset = THEMED_PLACEABLE_ITEMS.find(
+    (item) => item.id === state.selectedTool.itemId
+  );
+  const selectedBaseType =
+    selectedThemeAsset?.baseType ||
+    state.selectedTool.baseType ||
+    state.selectedTool.itemId;
+
+  const markUndoBeforeChange = () => {
+    if (isPaintingRef.current) {
+      strokeChangedRef.current = true;
+    } else {
+      pushUndoSnapshot();
+    }
+  };
+
   const handleTileClick = (row, col) => {
     if (isSpacePressed || isPanning) return;
     const cell = state.grid[row][col];
 
     if (state.customizeOpen) {
-      const { tab, itemId, stashId, facing } = state.selectedTool;
+      const { tab, itemId, stashId, facing, toolMode = 'place' } = state.selectedTool;
+
+      if (toolMode === 'move') {
+        const hasEntrance =
+          state.entrancePos && state.entrancePos.row === row && state.entrancePos.col === col;
+        const hasExit = state.exitPos && state.exitPos.row === row && state.exitPos.col === col;
+
+        if (moveSource) {
+          if (moveSource.kind === 'entrance') {
+            if (!cell.objectType) {
+              markUndoBeforeChange();
+              setEntranceMarker({ row, col, facing: moveSource.facing || 'S' });
+              setMoveSource(null);
+              setSelectedTile({ row, col });
+            }
+            return;
+          }
+          if (moveSource.kind === 'exit') {
+            if (!cell.objectType) {
+              markUndoBeforeChange();
+              setExitMarker({ row, col, facing: moveSource.facing || 'S' });
+              setMoveSource(null);
+              setSelectedTile({ row, col });
+            }
+            return;
+          }
+          if (!cell.objectType && (moveSource.row !== row || moveSource.col !== col)) {
+            markUndoBeforeChange();
+            moveTileObject(moveSource.row, moveSource.col, row, col);
+            setMoveSource(null);
+            setSelectedTile({ row, col });
+          } else if (cell.objectType) {
+            setMoveSource({ kind: 'object', row, col });
+            setSelectedTile({ row, col });
+          }
+        } else if (cell.objectType) {
+          setMoveSource({ kind: 'object', row, col });
+          setSelectedTile({ row, col });
+        } else if (hasEntrance) {
+          setMoveSource({ kind: 'entrance', row, col, facing: state.entrancePos.facing });
+          setSelectedTile({ row, col });
+        } else if (hasExit) {
+          setMoveSource({ kind: 'exit', row, col, facing: state.exitPos.facing });
+          setSelectedTile({ row, col });
+        }
+        return;
+      }
+
+      if (toolMode === 'stash' || itemId === 'eraser') {
+        const hasEntrance =
+          state.entrancePos && state.entrancePos.row === row && state.entrancePos.col === col;
+        const hasExit = state.exitPos && state.exitPos.row === row && state.exitPos.col === col;
+        if (cell.objectType) {
+          markUndoBeforeChange();
+          removeTileObject(row, col);
+          if (selectedTile?.row === row && selectedTile?.col === col) setSelectedTile(null);
+        } else if (hasEntrance) {
+          markUndoBeforeChange();
+          setEntranceMarker(null);
+        } else if (hasExit) {
+          markUndoBeforeChange();
+          setExitMarker(null);
+        }
+        return;
+      }
+
+      if (tab === 'markers') {
+        if (cell.objectType) {
+          pushToast('Choose an open floor tile for Entrance / Exit!', 'rose');
+          return;
+        }
+        markUndoBeforeChange();
+        if (itemId === 'entrance_tile') {
+          setEntranceMarker({ row, col, facing });
+        } else if (itemId === 'exit_tile') {
+          setExitMarker({ row, col, facing });
+        }
+        setSelectedTile({ row, col });
+        return;
+      }
 
       if (tab === 'floors') {
-        setFloorSwatch(row, col, itemId);
+        if (itemId && cell.floorSwatch !== itemId) {
+          markUndoBeforeChange();
+          setFloorSwatch(row, col, itemId);
+        }
+        return;
+      }
+
+      if (tab === 'walls') {
         return;
       }
 
@@ -194,27 +465,25 @@ export default function CafeViewport() {
           return;
         }
         if (stashId) {
+          markUndoBeforeChange();
           placeStashedItem(row, col, stashId, facing);
           setSelectedTile({ row, col });
         }
         return;
       }
 
-      if (tab === 'furniture' || tab === 'appliances') {
-        if (itemId === 'eraser') {
-          removeTileObject(row, col);
-          if (selectedTile?.row === row && selectedTile?.col === col) {
-            setSelectedTile(null);
-          }
-          return;
-        }
-
+      if (['tables', 'chairs', 'counters_storage', 'appliances', 'furniture'].includes(tab)) {
         if (cell.objectType) {
           setSelectedTile({ row, col });
           return;
         }
 
-        placeTileObject(row, col, itemId, facing);
+        if (!selectedBaseType) return;
+        markUndoBeforeChange();
+        placeTileObject(row, col, selectedBaseType, facing, {
+          theme_id: selectedThemeAsset?.theme_id || state.selectedTool.theme_id,
+          variant_id: selectedThemeAsset?.variant_id || state.selectedTool.variant_id,
+        });
         setSelectedTile({ row, col });
         return;
       }
@@ -240,13 +509,40 @@ export default function CafeViewport() {
     setSelectedTile(null);
   };
 
-  const handleRotateAction = () => {
-    if (!state.customizeOpen) return;
-    const target = selectedTile || hoveredTile;
-    if (target && state.grid?.[target.row]?.[target.col]?.objectType) {
-      rotateObject(target.row, target.col);
-    } else {
-      rotateBrushFacing();
+  const handleTilePointerDown = (event, row, col) => {
+    if (!state.customizeOpen || event.button !== 0) return;
+    event.preventDefault();
+    if (
+      state.selectedTool.toolMode !== 'move' &&
+      state.selectedTool.toolMode !== 'stash' &&
+      ['floors', 'walls'].includes(state.selectedTool.tab)
+    ) {
+      isPaintingRef.current = true;
+      strokeSnapshotRef.current = captureLayout();
+      strokeChangedRef.current = false;
+    }
+    handleTileClick(row, col);
+  };
+
+  const handleWallPointerDown = (event, side, index) => {
+    if (!state.customizeOpen || state.selectedTool.tab !== 'walls' || event.button !== 0) return;
+    event.preventDefault();
+    isPaintingRef.current = true;
+    strokeSnapshotRef.current = captureLayout();
+    strokeChangedRef.current = false;
+    const key = `${side}-${index}`;
+    if ((state.wallSegments || {})[key] !== state.selectedTool.itemId) {
+      strokeChangedRef.current = true;
+      setWallSwatch(state.selectedTool.itemId, key);
+    }
+  };
+
+  const handleWallPointerEnter = (side, index) => {
+    if (!isPaintingRef.current || state.selectedTool.tab !== 'walls') return;
+    const key = `${side}-${index}`;
+    if ((state.wallSegments || {})[key] !== state.selectedTool.itemId) {
+      strokeChangedRef.current = true;
+      setWallSwatch(state.selectedTool.itemId, key);
     }
   };
 
@@ -274,21 +570,85 @@ export default function CafeViewport() {
     );
   }, [state.staffRoster, state.staffSlots]);
 
-  const effectiveScale = Math.max(0.48, Math.min(1.5, fitScale * userZoom));
-  const floorCutaway =
-    state.customizeOpen && state.selectedTool?.tab === 'floors';
+  const effectiveScale = Math.max(0.45, Math.min(1.5, fitScale * userZoom));
+  const floorCutaway = state.customizeOpen && autoCutaway && state.selectedTool?.tab === 'floors';
   const counterCount = (state.grid || []).flat().filter((cell) => cell.objectType === 'counter').length;
+  const storageUsed = storageInfo?.usage?.totalUsed || 0;
+  const storageCapacity = storageInfo?.capacities?.total || 0;
+  const selectedTab = state.selectedTool?.tab;
+  const selectedBaseObject =
+    selectedThemeAsset?.baseType || state.selectedTool?.baseType || state.selectedTool?.itemId;
+  const liveFacingTarget = useMemo(() => {
+    const t = hoveredTile || selectedTile;
+    if (t) {
+      const objCell = state.grid?.[t.row]?.[t.col];
+      if (objCell?.objectType) return objCell.facing;
+      if (state.entrancePos?.row === t.row && state.entrancePos?.col === t.col) {
+        return state.entrancePos.facing || 'S';
+      }
+      if (state.exitPos?.row === t.row && state.exitPos?.col === t.col) {
+        return state.exitPos.facing || 'S';
+      }
+    }
+    return state.selectedTool?.facing || 'S';
+  }, [hoveredTile, selectedTile, state.grid, state.entrancePos, state.exitPos, state.selectedTool?.facing]);
+
   const stashSelection =
     state.customizeOpen && state.selectedTool.tab === 'stash' && state.selectedTool.stashId
       ? (state.stash || []).find((s) => s.stashId === state.selectedTool.stashId)
       : null;
+
+  const shouldCutObject = (cell, row, col) => {
+    if (!state.customizeOpen || !autoCutaway) return false;
+    if (['move', 'stash'].includes(state.selectedTool?.toolMode)) return false;
+    if (state.selectedTool?.itemId === 'eraser') return false;
+    if (selectedTab === 'floors') return true;
+    if (selectedTab === 'walls') return row < 2 || col < 2;
+    if (selectedTab === 'stash') {
+      return stashSelection?.objectType ? cell.objectType !== stashSelection.objectType : true;
+    }
+    if (['tables', 'chairs', 'counters_storage', 'appliances', 'furniture'].includes(selectedTab)) {
+      return selectedBaseObject ? cell.objectType !== selectedBaseObject : false;
+    }
+    return false;
+  };
   const previewObjectType = stashSelection
     ? stashSelection.objectType
     : state.customizeOpen &&
-        (state.selectedTool.tab === 'furniture' || state.selectedTool.tab === 'appliances') &&
+        ['tables', 'chairs', 'counters_storage', 'appliances', 'furniture'].includes(state.selectedTool.tab) &&
         state.selectedTool.itemId !== 'eraser'
-      ? state.selectedTool.itemId
+      ? selectedBaseObject
       : null;
+  const previewThemeId = stashSelection?.theme_id || selectedThemeAsset?.theme_id || state.selectedTool.theme_id;
+  const previewVariantId =
+    stashSelection?.variant_id || selectedThemeAsset?.variant_id || state.selectedTool.variant_id;
+  const previewThemeFilter = CUSTOMIZATION_THEMES.find((theme) => theme.id === previewThemeId)?.filter;
+  const previewAssetUrl = APPLIANCE_TYPES.includes(previewObjectType) || previewObjectType === 'refrigerator'
+    ? getApplianceAssetUrl(
+        previewObjectType,
+        previewThemeId || state.selectedTool.activeThemeId || 'cozy_cartoon',
+        state.selectedTool.facing,
+        previewVariantId
+      )
+    : getFurnitureAssetUrl(
+        previewObjectType,
+        previewThemeId || state.selectedTool.activeThemeId || 'cozy_cartoon',
+        state.selectedTool.facing,
+        previewVariantId
+      );
+  const previewCell = hoveredTile ? state.grid[hoveredTile.row]?.[hoveredTile.col] : null;
+  const previewSeatTarget = previewObjectType === 'chair' && hoveredTile
+    ? getAdjacentTile(hoveredTile.row, hoveredTile.col, state.selectedTool.facing)
+    : null;
+  const previewPairedWithTable = Boolean(
+    previewSeatTarget &&
+    state.grid[previewSeatTarget.row]?.[previewSeatTarget.col]?.objectType === 'table'
+  );
+  const previewValid = Boolean(
+    previewCell &&
+    !previewCell.objectType &&
+    (previewObjectType !== 'chair' || previewPairedWithTable)
+  );
 
   return (
     <div
@@ -298,130 +658,200 @@ export default function CafeViewport() {
       onMouseMove={handlePointerMove}
       onMouseUp={handlePointerUp}
       onMouseLeave={handlePointerUp}
-      className={`relative flex h-full w-full items-center justify-center overflow-hidden bg-gradient-to-b from-[#FEF3C7] via-[#F3EAD8] to-[#FDE68A]/85 ${
+      className={`relative flex h-full w-full items-center justify-center overflow-hidden bg-gradient-to-b from-[#F4EFE1] via-[#EEE7D6] to-[#E5DCC7] ${
         isPanning ? 'cursor-grabbing' : isSpacePressed ? 'cursor-grab' : ''
       }`}
     >
-      {/* Top-Center Café Status Bar + Customize Helper Banner */}
-      <div className="pointer-events-none absolute left-1/2 top-4 z-30 flex -translate-x-1/2 flex-col items-center gap-1.5">
-        <div className="pointer-events-auto flex flex-wrap items-center justify-center gap-2">
-          {/* Active Seats Pill */}
-          <div className="flex items-center gap-2 rounded-full border-2 border-b-4 border-[#4A3525] bg-[#FFFBEB]/95 px-3.5 py-1.5 shadow-md backdrop-blur-sm">
-            <Users className="h-4 w-4 text-[#4F6D4E]" />
-            <span className="font-display text-xs font-bold text-[#4A3525] sm:text-sm">
-              Active Seats: {seating.activeSeats}
+      {state.customizeOpen ? (
+        <div className="pointer-events-none absolute left-4 right-[416px] top-[72px] z-30 flex flex-col items-center gap-2">
+          {/* Live Telemetry & Utility Controls */}
+          <div className="cozy-float pointer-events-auto flex flex-wrap items-center justify-center gap-1.5 rounded-full px-3.5 py-2">
+            <span
+              className={`rounded-full px-2.5 py-1 text-[11px] font-extrabold ${
+                seating.activeSeats >= 1
+                  ? 'bg-sage-soft text-sage-deep'
+                  : 'bg-honey-soft text-espresso'
+              }`}
+            >
+              Valid Seats: {seating.activeSeats}
             </span>
-            {seating.invalidSeats > 0 && (
-              <span className="rounded-full bg-[#F43F5E] px-2 py-0.5 text-[10px] font-extrabold text-white">
-                {seating.invalidSeats} Needs Table
+            <span className="cozy-chip">Facing: {liveFacingTarget}</span>
+            <span className="cozy-chip">
+              Storage: {storageUsed}/{storageCapacity}
+            </span>
+            <span
+              className={`rounded-full px-2.5 py-1 text-[11px] font-extrabold ${
+                spatialBonuses.entranceReady
+                  ? 'bg-sage-soft text-sage-deep'
+                  : 'bg-coral-soft text-coral'
+              }`}
+            >
+              Door: {spatialBonuses.entranceReady ? 'Ready' : 'Missing'}
+            </span>
+
+            <div className="mx-1 h-4 w-px bg-dotted-line" />
+
+            <button
+              type="button"
+              onClick={() => setAutoCutaway((enabled) => !enabled)}
+              aria-pressed={autoCutaway}
+              className={`cozy-pill px-3 py-1 text-[11px] ${
+                autoCutaway ? 'cozy-pill-sage' : 'cozy-pill-soft'
+              }`}
+            >
+              <GameIcon name="utility-visibility" className="h-3.5 w-3.5" />
+              Cutaway: {autoCutaway ? 'ON' : 'OFF'}
+            </button>
+            <button
+              type="button"
+              onClick={undoLastAction}
+              disabled={undoCount === 0}
+              title="Undo (Ctrl+Z)"
+              className="cozy-pill cozy-pill-soft px-2.5 py-1 text-[11px]"
+            >
+              <GameIcon name="utility-back" className="h-3.5 w-3.5" /> Undo
+            </button>
+            <button
+              type="button"
+              onClick={redoLastAction}
+              disabled={redoCount === 0}
+              title="Redo (Ctrl+Y)"
+              className="cozy-pill cozy-pill-soft px-2.5 py-1 text-[11px]"
+            >
+              <GameIcon name="topbar-arrow-right" className="h-3.5 w-3.5" /> Redo
+            </button>
+            <div className="flex items-center gap-1 rounded-full bg-slot px-2 py-0.5">
+              <button
+                type="button"
+                onClick={() => setUserZoom((z) => Math.max(0.6, +(z - 0.1).toFixed(2)))}
+                className="rounded-full p-1 text-ink-soft hover:bg-slot-ring"
+                aria-label="Zoom out"
+              >
+                <ZoomOut className="h-3.5 w-3.5" />
+              </button>
+              <span className="text-[11px] font-extrabold tabular-nums text-espresso">
+                {Math.round(userZoom * 100)}%
+              </span>
+              <button
+                type="button"
+                onClick={() => setUserZoom((z) => Math.min(1.65, +(z + 0.1).toFixed(2)))}
+                className="rounded-full p-1 text-ink-soft hover:bg-slot-ring"
+                aria-label="Zoom in"
+              >
+                <ZoomIn className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          </div>
+
+          {/* Spatial Aura & Action Hints */}
+          <div className="flex flex-wrap items-center justify-center gap-1.5">
+            {spatialBonuses.themeHarmony.active && (
+              <span className="rounded-full bg-cocoa px-3 py-1 text-[11px] font-extrabold text-honey">
+                <span className="inline-flex items-center gap-1">
+                  <GameIcon name="effect-sparkle" className="h-3.5 w-3.5" />
+                  {spatialBonuses.themeHarmony.themeName} Harmony: +15% Reputation Tips
+                </span>
+              </span>
+            )}
+            {spatialBonuses.oneWayFlow && (
+              <span className="rounded-full bg-sage-soft px-3 py-1 text-[11px] font-extrabold text-sage-deep">
+                One-Way Flow: +10% Service Speed
+              </span>
+            )}
+            {spatialBonuses.isBottleneck && (
+              <span className="rounded-full bg-honey-soft px-3 py-1 text-[11px] font-extrabold text-espresso">
+                1-Tile Door Bottleneck (-20% Speed)
+              </span>
+            )}
+            {spatialBonuses.hasWelcomeMat && (
+              <span className="rounded-full bg-sage-soft px-3 py-1 text-[11px] font-extrabold text-sage-deep">
+                Welcome Mat: -30% Floor Stains
+              </span>
+            )}
+            {moveSource && (
+              <span className="rounded-full bg-honey px-3.5 py-1 text-[11px] font-extrabold text-espresso">
+                Moving {moveSource.kind === 'entrance' ? 'Entrance Mat' : moveSource.kind === 'exit' ? 'Exit Mat' : 'item'} · click an open floor tile
               </span>
             )}
           </div>
-
-          {counterCount === 0 && (
-            <div className="rounded-full border-2 border-[#4A3525] bg-[#F43F5E] px-3 py-1.5 text-xs font-extrabold text-white shadow-md">
-              Missing Counter — Checkout Disabled!
+        </div>
+      ) : (
+        <div className="pointer-events-none absolute left-1/2 top-4 z-30 flex -translate-x-1/2 flex-col items-center gap-1.5 xl:top-14">
+          <div className="pointer-events-auto flex flex-wrap items-center justify-center gap-2">
+            <div className="cozy-float flex items-center gap-2 rounded-full px-3.5 py-1.5">
+              <Users className="h-4 w-4 text-sage-deep" />
+              <span className="font-display text-xs font-bold text-espresso sm:text-sm">
+                Active Seats: {seating.activeSeats}
+              </span>
+              {seating.invalidSeats > 0 && (
+                <span className="rounded-full bg-coral px-2 py-0.5 text-[10px] font-extrabold text-white">
+                  {seating.invalidSeats} Needs Table
+                </span>
+              )}
             </div>
-          )}
-
-          {/* Wall Cutaway Toggle */}
-          <button
-            type="button"
-            onClick={toggleWallCutaway}
-            className={`flex cursor-pointer items-center gap-1.5 rounded-full border-2 border-b-4 border-[#4A3525] px-3 py-1.5 text-xs font-extrabold shadow-md transition ${
-              state.wallCutaway
-                ? 'bg-[#7C3AED] text-white'
-                : 'bg-[#FFFBEB]/95 text-[#4A3525] hover:bg-[#FEF3C7]'
-            }`}
-          >
-            {state.wallCutaway ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
-            <span>Wall Cutaway</span>
-          </button>
-
-          {/* Rotate Pill & Stash Shortcut ONLY shown when Customize Mode is open */}
-          {state.customizeOpen && (
-            <>
-              <button
-                type="button"
-                onClick={handleRotateAction}
-                title="Rotate selected or hovered item (R)"
-                className="flex cursor-pointer items-center gap-1.5 rounded-full border-2 border-b-4 border-[#4A3525] bg-[#FDE68A] px-3 py-1.5 text-xs font-extrabold text-[#4A3525] shadow-md transition hover:bg-[#D99B52]"
-              >
-                <RotateCw className="h-3.5 w-3.5" />
-                <span>Rotate (R)</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() =>
-                  setSelectedTool({
-                    tab: 'stash',
-                    stashId: state.stash?.[0]?.stashId || null,
-                  })
-                }
-                className={`flex cursor-pointer items-center gap-1.5 rounded-full border-2 border-b-4 border-[#4A3525] px-3 py-1.5 text-xs font-extrabold shadow-md transition ${
-                  state.selectedTool.tab === 'stash'
-                    ? 'bg-[#8EA276] text-white'
-                    : 'bg-[#FFFBEB] text-[#4A3525] hover:bg-[#FEF3C7]'
-                }`}
-              >
-                <Archive className="h-3.5 w-3.5" />
-                <span>Stash ({state.stash?.length || 0})</span>
-              </button>
-            </>
-          )}
-
-          {/* Zoom + Reset Camera Controls */}
-          <div className="hidden items-center gap-1 rounded-full border-2 border-b-4 border-[#4A3525] bg-[#FFFBEB]/95 px-2 py-1 shadow-md sm:flex">
-            <button
-              type="button"
-              onClick={() => setUserZoom((z) => Math.max(0.6, +(z - 0.1).toFixed(2)))}
-              className="cursor-pointer rounded-full p-0.5 text-[#4A3525] hover:bg-[#FEF3C7]"
-              aria-label="Zoom out"
-            >
-              <ZoomOut className="h-3.5 w-3.5" />
-            </button>
-            <button
-              type="button"
-              onClick={() => setUserZoom((z) => Math.min(1.65, +(z + 0.1).toFixed(2)))}
-              className="cursor-pointer rounded-full p-0.5 text-[#4A3525] hover:bg-[#FEF3C7]"
-              aria-label="Zoom in"
-            >
-              <ZoomIn className="h-3.5 w-3.5" />
-            </button>
-            {(userZoom !== 1 || panOffset.x !== 0 || panOffset.y !== 0) && (
-              <button
-                type="button"
-                onClick={() => {
-                  setUserZoom(1);
-                  setPanOffset({ x: 0, y: 0 });
-                }}
-                title="Reset camera zoom & pan"
-                className="cursor-pointer rounded-full p-0.5 text-[#C86D51] hover:bg-[#FEF3C7]"
-                aria-label="Reset camera"
-              >
-                <RotateCcw className="h-3.5 w-3.5" />
-              </button>
+            {counterCount === 0 && (
+              <div className="rounded-full bg-coral px-3.5 py-1.5 text-xs font-extrabold text-white">
+                Missing Counter — Checkout Disabled!
+              </div>
             )}
+            {!spatialBonuses.entranceReady && (
+              <div className="rounded-full bg-honey px-3.5 py-1.5 text-xs font-extrabold text-espresso">
+                Missing Entrance / Exit — Customers Cannot Enter!
+              </div>
+            )}
+            {spatialBonuses.themeHarmony.active && (
+              <div className="rounded-full bg-cocoa px-3.5 py-1.5 text-xs font-extrabold text-honey">
+                <span className="inline-flex items-center gap-1">
+                  <GameIcon name="effect-sparkle" className="h-3.5 w-3.5" />
+                  {spatialBonuses.themeHarmony.themeName} Harmony (+15% Rep)
+                </span>
+              </div>
+            )}
+            <button
+              type="button"
+              onClick={toggleWallCutaway}
+              className={`cozy-pill px-3.5 py-2 text-xs ${
+                state.wallCutaway ? 'cozy-pill-dark' : 'cozy-float hover:bg-cream-light'
+              }`}
+            >
+              <GameIcon name="utility-visibility" className="h-3.5 w-3.5" />
+              <span>Wall Cutaway</span>
+            </button>
+            <div className="cozy-float hidden items-center gap-1 rounded-full px-2 py-1 sm:flex">
+              <button
+                type="button"
+                onClick={() => setUserZoom((z) => Math.max(0.6, +(z - 0.1).toFixed(2)))}
+                className="rounded-full p-1 text-ink-soft hover:bg-slot"
+                aria-label="Zoom out"
+              >
+                <ZoomOut className="h-3.5 w-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setUserZoom((z) => Math.min(1.65, +(z + 0.1).toFixed(2)))}
+                className="rounded-full p-1 text-ink-soft hover:bg-slot"
+                aria-label="Zoom in"
+              >
+                <ZoomIn className="h-3.5 w-3.5" />
+              </button>
+              {(userZoom !== 1 || panOffset.x !== 0 || panOffset.y !== 0) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setUserZoom(1);
+                    setPanOffset({ x: 0, y: 0 });
+                  }}
+                  title="Reset camera zoom & pan"
+                  className="rounded-full p-1 text-coral hover:bg-coral-soft"
+                  aria-label="Reset camera"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" />
+                </button>
+              )}
+            </div>
           </div>
         </div>
-
-        {/* Customize Helper Banner — ONLY shown in Customize Mode */}
-        {state.customizeOpen && (
-          <div className="pointer-events-none whitespace-nowrap rounded-full border-2 border-[#4F6D4E] bg-emerald-100/95 px-4 py-1 text-xs font-extrabold text-emerald-950 shadow-sm">
-            Customize Mode •{' '}
-            {state.selectedTool.tab === 'floors'
-              ? 'Click floor tiles to paint'
-              : state.selectedTool.tab === 'stash'
-                ? stashSelection
-                  ? `Placing Stashed ${PLACEABLE_CATALOG[stashSelection.objectType]?.name || 'Item'} (Facing ${state.selectedTool.facing})`
-                  : 'Select a stashed item in the drawer to place it'
-                : state.selectedTool.itemId === 'eraser'
-                  ? 'Click any item to move it to Stash'
-                  : `Placing ${PLACEABLE_CATALOG[state.selectedTool.itemId]?.name || 'Item'} (Facing ${state.selectedTool.facing}) • Press R to rotate`}
-          </div>
-        )}
-      </div>
+      )}
 
       {/* Isometric Café Stage */}
       <div
@@ -431,39 +861,74 @@ export default function CafeViewport() {
         style={{
           width: `${SCENE_W}px`,
           height: `${SCENE_H}px`,
-          transform: `translate(${panOffset.x}px, ${panOffset.y}px) scale(${effectiveScale})`,
+          transform: `translate(${panOffset.x + (state.customizeOpen ? -185 : 0)}px, ${panOffset.y + (state.customizeOpen ? 18 : 0)}px) scale(${effectiveScale})`,
         }}
       >
         {/* 1. 7x12 Back Walls */}
         <div
-          className={`pointer-events-none transition-opacity duration-200 ${
-            state.wallCutaway ? 'opacity-25' : 'opacity-100'
+          className={`transition-opacity duration-200 ${
+            (state.wallCutaway && !state.customizeOpen) ||
+            (state.customizeOpen && autoCutaway && selectedTab === 'floors')
+              ? 'opacity-20'
+              : 'opacity-100'
           }`}
         >
           {Array.from({ length: GRID_SIZE }).map((_, idx) => {
             const leftTilePos = getTileScreenPos(idx, 0);
             const rightTilePos = getTileScreenPos(0, idx);
+            const leftSwatch =
+              WALL_SWATCHES.find((swatch) => swatch.id === state.wallSegments?.[`left-${idx}`]) ||
+              wallSwatch;
+            const rightSwatch =
+              WALL_SWATCHES.find((swatch) => swatch.id === state.wallSegments?.[`right-${idx}`]) ||
+              wallSwatch;
+            const canPaintWalls = state.customizeOpen && state.selectedTool.tab === 'walls';
             return (
               <div key={`walls-${idx}`}>
                 <div
-                  className="absolute"
+                  onPointerDown={(event) => handleWallPointerDown(event, 'left', idx)}
+                  onPointerEnter={() => handleWallPointerEnter('left', idx)}
+                  className={`absolute ${canPaintWalls ? 'pointer-events-auto cursor-crosshair' : 'pointer-events-none'}`}
                   style={{
                     left: `${leftTilePos.x - TILE_W / 2}px`,
                     top: `${leftTilePos.y - WALL_TOTAL_H}px`,
                     zIndex: idx,
+                    filter: canPaintWalls ? 'drop-shadow(0 0 4px #8EA276)' : undefined,
                   }}
                 >
-                  <IsoWallSegment side="left" index={idx} swatch={wallSwatch} />
+                  {leftSwatch?.assetUrl ? (
+                    <img
+                      src={leftSwatch.assetUrl}
+                      alt=""
+                      draggable="false"
+                      className="pointer-events-none block h-[176px] w-[44px]"
+                    />
+                  ) : (
+                    <IsoWallSegment side="left" index={idx} swatch={leftSwatch} />
+                  )}
                 </div>
                 <div
-                  className="absolute"
+                  onPointerDown={(event) => handleWallPointerDown(event, 'right', idx)}
+                  onPointerEnter={() => handleWallPointerEnter('right', idx)}
+                  className={`absolute ${canPaintWalls ? 'pointer-events-auto cursor-crosshair' : 'pointer-events-none'}`}
                   style={{
                     left: `${rightTilePos.x}px`,
                     top: `${rightTilePos.y - WALL_TOTAL_H}px`,
                     zIndex: idx,
+                    filter: canPaintWalls ? 'drop-shadow(0 0 4px #8EA276)' : undefined,
                   }}
                 >
-                  <IsoWallSegment side="right" index={idx} swatch={wallSwatch} />
+                  {rightSwatch?.assetUrl ? (
+                    <img
+                      src={rightSwatch.assetUrl}
+                      alt=""
+                      draggable="false"
+                      className="pointer-events-none block h-[176px] w-[44px]"
+                      style={{ transform: 'scaleX(-1)' }}
+                    />
+                  ) : (
+                    <IsoWallSegment side="right" index={idx} swatch={rightSwatch} />
+                  )}
                 </div>
               </div>
             );
@@ -479,17 +944,33 @@ export default function CafeViewport() {
               state.customizeOpen && selectedTile?.row === row && selectedTile?.col === col;
             const isChair = cell.objectType === 'chair';
             const chairValid = isChair ? seating.chairStatus[`${row},${col}`] : false;
+            const showLeftBevel = row === GRID_SIZE - 1;
+            const showRightBevel = col === GRID_SIZE - 1;
+            const tileClipPath =
+              showLeftBevel && showRightBevel
+                ? 'polygon(50% 0%, 100% 42%, 100% 54%, 50% 96%, 0% 54%, 0% 42%)'
+                : showLeftBevel
+                  ? 'polygon(50% 0%, 100% 42%, 50% 84%, 50% 96%, 0% 54%, 0% 42%)'
+                  : showRightBevel
+                    ? 'polygon(50% 0%, 100% 42%, 100% 54%, 50% 96%, 50% 84%, 0% 42%)'
+                    : 'polygon(50% 0%, 100% 42%, 50% 84%, 0% 42%)';
 
             return (
               <div
                 key={`tile-${row}-${col}`}
-                onMouseEnter={() => setHoveredTile({ row, col })}
-                onMouseLeave={() =>
+                onPointerEnter={() => {
+                  setHoveredTile({ row, col });
+                  if (isPaintingRef.current && state.selectedTool.tab === 'floors') {
+                    handleTileClick(row, col);
+                  }
+                }}
+                onPointerLeave={() =>
                   setHoveredTile((prev) =>
                     prev?.row === row && prev?.col === col ? null : prev
                   )
                 }
-                onClick={() => handleTileClick(row, col)}
+                onPointerDown={(event) => handleTilePointerDown(event, row, col)}
+                onClick={() => !state.customizeOpen && handleTileClick(row, col)}
                 className="absolute cursor-pointer"
                 style={{
                   left: `${x - TILE_W / 2}px`,
@@ -497,28 +978,146 @@ export default function CafeViewport() {
                   width: `${TILE_W}px`,
                   height: `${TILE_H + 8}px`,
                   zIndex: 20 + row + col,
-                  clipPath: 'polygon(50% 0%, 100% 42%, 50% 84%, 0% 42%)',
+                  clipPath: tileClipPath,
                 }}
               >
                 <IsoFloorTile
                   swatch={floorSwatchMap[cell.floorSwatch]}
+                  assetKey={`${row}-${col}`}
                   isHovered={isHovered}
                   isSelected={isSelected}
                   validChair={isChair && chairValid}
                   invalidChair={isChair && !chairValid}
                   customizeMode={state.customizeOpen}
+                  showLeftBevel={showLeftBevel}
+                  showRightBevel={showRightBevel}
                 />
               </div>
             );
           })
         )}
 
-        {/* 3. Ghost Placement Preview in Customize Mode */}
-        {previewObjectType &&
-          hoveredTile &&
-          !state.grid[hoveredTile.row][hoveredTile.col].objectType && (
+        {/* 2b. Invisible Entrance & Exit Markers (Customize-Only Overlay) */}
+        {state.entrancePos && (() => {
+          const { x, y } = getTileScreenPos(state.entrancePos.row, state.entrancePos.col);
+          return (
             <div
-              className="pointer-events-none absolute opacity-65"
+              className={`pointer-events-none absolute -translate-x-1/2 transition-opacity duration-200 ${
+                state.customizeOpen ? 'opacity-100' : 'opacity-0'
+              }`}
+              style={{
+                left: `${x}px`,
+                top: `${y}px`,
+                width: `${TILE_W}px`,
+                height: `${TILE_H}px`,
+                zIndex: 75,
+              }}
+            >
+              <svg width={TILE_W} height={TILE_H} viewBox="0 0 84 42" className="overflow-visible">
+                <polygon
+                  points="42,2 80,21 42,40 4,21"
+                  fill="#8EA276"
+                  fillOpacity="0.65"
+                  stroke="#4F6D4E"
+                  strokeWidth="2.5"
+                />
+                <text x="42" y="20" textAnchor="middle" fontSize="8.5" fontWeight="900" fill="#FFFBEB">
+                  ENTRANCE
+                </text>
+                <text x="42" y="30" textAnchor="middle" fontSize="8" fontWeight="800" fill="#4A3525">
+                  {state.entrancePos.facing || 'N'} ↓
+                </text>
+              </svg>
+            </div>
+          );
+        })()}
+        {state.exitPos && (() => {
+          const { x, y } = getTileScreenPos(state.exitPos.row, state.exitPos.col);
+          return (
+            <div
+              className={`pointer-events-none absolute -translate-x-1/2 transition-opacity duration-200 ${
+                state.customizeOpen ? 'opacity-100' : 'opacity-0'
+              }`}
+              style={{
+                left: `${x}px`,
+                top: `${y}px`,
+                width: `${TILE_W}px`,
+                height: `${TILE_H}px`,
+                zIndex: 76,
+              }}
+            >
+              <svg width={TILE_W} height={TILE_H} viewBox="0 0 84 42" className="overflow-visible">
+                <polygon
+                  points="42,2 80,21 42,40 4,21"
+                  fill="#C86D51"
+                  fillOpacity="0.65"
+                  stroke="#9A3412"
+                  strokeWidth="2.5"
+                />
+                <text x="42" y="20" textAnchor="middle" fontSize="8.5" fontWeight="900" fill="#FFFBEB">
+                  EXIT
+                </text>
+                <text x="42" y="30" textAnchor="middle" fontSize="8" fontWeight="800" fill="#4A3525">
+                  {state.exitPos.facing || 'S'} ↑
+                </text>
+              </svg>
+            </div>
+          );
+        })()}
+
+        {/* 3. Ghost Placement Preview in Customize Mode */}
+        {state.customizeOpen &&
+          state.selectedTool.tab === 'markers' &&
+          hoveredTile &&
+          state.selectedTool.toolMode !== 'move' &&
+          state.selectedTool.toolMode !== 'stash' && (
+            <svg
+              className="pointer-events-none absolute opacity-75"
+              width={TILE_W}
+              height={TILE_H}
+              viewBox="0 0 84 42"
+              style={{
+                left: `${getTileScreenPos(hoveredTile.row, hoveredTile.col).x - TILE_W / 2}px`,
+                top: `${getTileScreenPos(hoveredTile.row, hoveredTile.col).y}px`,
+                zIndex: 499 + hoveredTile.row + hoveredTile.col,
+              }}
+            >
+              <polygon
+                points="42,2 80,21 42,40 4,21"
+                fill={state.selectedTool.itemId === 'entrance_tile' ? '#8EA276' : '#C86D51'}
+                fillOpacity="0.45"
+                stroke="#4A3525"
+                strokeWidth="2.5"
+                strokeDasharray="4 2"
+              />
+              <text x="42" y="24" textAnchor="middle" fontSize="8.5" fontWeight="900" fill="#FFFBEB">
+                {state.selectedTool.itemId === 'entrance_tile' ? 'ENTRANCE' : 'EXIT'}
+              </text>
+            </svg>
+          )}
+        {previewObjectType && hoveredTile && state.selectedTool.toolMode !== 'move' && state.selectedTool.toolMode !== 'stash' && (
+          <>
+            <svg
+              className="pointer-events-none absolute"
+              width={TILE_W}
+              height={TILE_H}
+              viewBox="0 0 84 42"
+              style={{
+                left: `${getTileScreenPos(hoveredTile.row, hoveredTile.col).x - TILE_W / 2}px`,
+                top: `${getTileScreenPos(hoveredTile.row, hoveredTile.col).y}px`,
+                zIndex: 499 + hoveredTile.row + hoveredTile.col,
+              }}
+            >
+              <polygon
+                points="42,1 83,21 42,41 1,21"
+                fill={previewValid ? '#8EA276' : '#C86D51'}
+                fillOpacity="0.35"
+                stroke={previewValid ? '#4F6D4E' : '#9A3412'}
+                strokeWidth="3"
+              />
+            </svg>
+            <div
+              className="pointer-events-none absolute opacity-60"
               style={{
                 left: `${getTileScreenPos(hoveredTile.row, hoveredTile.col).x}px`,
                 top: `${getTileScreenPos(hoveredTile.row, hoveredTile.col).y + TILE_H / 2}px`,
@@ -526,35 +1125,52 @@ export default function CafeViewport() {
                 zIndex: 500 + hoveredTile.row + hoveredTile.col,
               }}
             >
-              <IsoObjectSprite
-                type={previewObjectType}
-                facing={state.selectedTool.facing}
-              />
-              <div className="absolute left-1/2 top-[44px] -translate-x-1/2">
-                <FacingBadgeArrow facing={state.selectedTool.facing} />
+              <div style={{ filter: previewAssetUrl ? undefined : previewThemeFilter || undefined }}>
+                <IsoObjectSprite
+                  type={previewObjectType}
+                  facing={state.selectedTool.facing}
+                  assetUrl={previewAssetUrl}
+                />
               </div>
+              <div className="absolute left-1/2 top-[44px] -translate-x-1/2">
+                <FacingBadgeArrow facing={state.selectedTool.facing} type={previewObjectType} />
+              </div>
+              {previewPairedWithTable && (
+                <span className="absolute -top-3 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-sage-deep px-2.5 py-0.5 text-[10px] font-extrabold text-cream-light shadow-sm">
+                  <Check className="mr-0.5 inline h-3 w-3" /> Paired with Table!
+                </span>
+              )}
             </div>
-          )}
+          </>
+        )}
 
-        {/* 4. Cozy Floor Sparkles */}
+        {/* 4. RNG Floor Stain Textures (/public/cafe/stain/) */}
         {state.sparkles.map((sp) => {
           const { x, y } = getTileScreenPos(sp.row, sp.col);
+          const stainUrl = getStainAssetUrl(sp.stainVariant ?? 0);
           return (
             <button
               key={sp.id}
               type="button"
               onClick={() => cleanSparkle(sp.id)}
-              title="Tap to sweep sparkle (+Gold & Reputation)"
-              className={`animate-sparkle absolute flex h-8 w-8 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-[#4A3525]/40 bg-[#FFFBEB]/90 text-[#F59E0B] shadow-md ${
+              title="Tap to sweep floor stain (+10G & +3 Reputation)"
+              className={`absolute -translate-x-1/2 -translate-y-1/2 transition-transform ${
                 floorCutaway ? 'pointer-events-none opacity-20' : 'cursor-pointer hover:scale-110'
               }`}
               style={{
                 left: `${x}px`,
                 top: `${y + TILE_H / 2}px`,
-                zIndex: 100 + (sp.row + sp.col) * 10,
+                width: `${TILE_W}px`,
+                height: '46px',
+                zIndex: 85 + sp.row + sp.col,
               }}
             >
-              <Sparkles className="h-4 w-4" />
+              <img
+                src={stainUrl}
+                alt="Floor stain"
+                draggable="false"
+                className="pointer-events-none h-full w-full object-contain drop-shadow-sm"
+              />
             </button>
           );
         })}
@@ -565,12 +1181,29 @@ export default function CafeViewport() {
             if (!cell.objectType) return null;
             const { x, y } = getTileScreenPos(row, col);
             const isAppliance = APPLIANCE_TYPES.includes(cell.objectType);
+            const usesApplianceArt = isAppliance || cell.objectType === 'refrigerator';
             const isChair = cell.objectType === 'chair';
             const chairValid = isChair ? seating.chairStatus[`${row},${col}`] : true;
             const isSelected =
               state.customizeOpen && selectedTile?.row === row && selectedTile?.col === col;
             const isHovered =
               state.customizeOpen && hoveredTile?.row === row && hoveredTile?.col === col;
+            const cutAway = shouldCutObject(cell, row, col);
+            const objectThemeFilter =
+              CUSTOMIZATION_THEMES.find((theme) => theme.id === cell.theme_id)?.filter;
+            const objectAssetUrl = usesApplianceArt
+              ? getApplianceAssetUrl(
+                  cell.objectType,
+                  cell.theme_id || 'cozy_cartoon',
+                  cell.facing,
+                  cell.variant_id
+                )
+              : getFurnitureAssetUrl(
+                  cell.objectType,
+                  cell.theme_id || 'cozy_cartoon',
+                  cell.facing,
+                  cell.variant_id
+                );
 
             const slots = cell.applianceState?.slots || [];
             const readyCount = slots.filter(
@@ -587,10 +1220,9 @@ export default function CafeViewport() {
             return (
               <div
                 key={`obj-${row}-${col}`}
-                onClick={() => handleTileClick(row, col)}
-                className={`absolute transition-transform ${
-                  floorCutaway ? 'pointer-events-none opacity-20' : 'cursor-pointer'
-                } ${isSelected ? 'scale-105' : ''}`}
+                className={`pointer-events-none absolute transition-opacity duration-150 ${
+                  cutAway ? 'opacity-50' : 'opacity-100'
+                }`}
                 style={{
                   left: `${x}px`,
                   top: `${y + TILE_H / 2}px`,
@@ -598,35 +1230,52 @@ export default function CafeViewport() {
                   zIndex: 100 + (row + col) * 10 + 4,
                 }}
               >
-                <IsoObjectSprite
-                  type={cell.objectType}
-                  facing={cell.facing}
-                  isCooking={cookingSlots.length > 0}
-                  isReady={readyCount > 0}
-                />
+                <div
+                  className={`transition-transform ${isSelected ? 'scale-105' : ''}`}
+                  style={{ filter: objectAssetUrl ? undefined : objectThemeFilter || undefined }}
+                >
+                  <IsoObjectSprite
+                    type={cell.objectType}
+                    facing={cell.facing}
+                    isCooking={cookingSlots.length > 0}
+                    isReady={readyCount > 0}
+                    assetUrl={objectAssetUrl}
+                  />
+                </div>
+
+                {/* Compact non-overlapping base hitbox for Play Mode appliance interaction */}
+                {!state.customizeOpen && isAppliance && (
+                  <button
+                    type="button"
+                    aria-label={`Open ${cell.objectType} at row ${row + 1} col ${col + 1}`}
+                    onClick={() => handleTileClick(row, col)}
+                    className="pointer-events-auto absolute left-1/2 top-[34px] h-[44px] w-[62px] -translate-x-1/2 cursor-pointer bg-transparent"
+                    style={{ clipPath: 'polygon(50% 0%, 100% 50%, 50% 100%, 0% 50%)' }}
+                  />
+                )}
 
                 {/* Facing Arrow Hint ONLY in Customize Mode */}
                 {state.customizeOpen && (isSelected || isHovered) && (
                   <div className="pointer-events-none absolute left-1/2 top-[44px] -translate-x-1/2">
-                    <FacingBadgeArrow facing={cell.facing} />
+                    <FacingBadgeArrow facing={cell.facing} type={cell.objectType} />
                   </div>
                 )}
 
                 {/* Invalid Chair "Needs Table" Coral Badge */}
                 {isChair && !chairValid && (
-                  <div className="pointer-events-none absolute -top-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full border-2 border-[#4A3525] bg-[#F43F5E] px-2 py-0.5 text-[10px] font-extrabold text-white shadow-md">
+                  <div className="pointer-events-none absolute -top-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-coral px-2.5 py-0.5 text-[10px] font-extrabold text-white shadow-sm">
                     Needs Table
                   </div>
                 )}
 
                 {/* Appliance Live Status Pill */}
                 {isAppliance && readyCount > 0 && (
-                  <div className="pointer-events-none absolute -top-3 left-1/2 -translate-x-1/2 animate-bounce whitespace-nowrap rounded-full border-2 border-[#4A3525] bg-[#10B981] px-2 py-0.5 text-[10px] font-extrabold text-white shadow-md">
+                  <div className="pointer-events-none absolute -top-3 left-1/2 -translate-x-1/2 animate-bounce whitespace-nowrap rounded-full bg-honey px-2.5 py-0.5 text-[10px] font-extrabold text-espresso shadow-sm">
                     {bonuses.hasActiveWaiter ? `Auto-stock (${readyCount})` : `Collect Batch (${readyCount})!`}
                   </div>
                 )}
                 {isAppliance && readyCount === 0 && soonestMs !== null && (
-                  <div className="pointer-events-none absolute -top-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full border-2 border-[#4A3525] bg-[#FFFBEB] px-2 py-0.5 text-[10px] font-extrabold text-[#C86D51] shadow-sm">
+                  <div className="cozy-float pointer-events-none absolute -top-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full px-2.5 py-0.5 text-[10px] font-extrabold tabular-nums text-amber-ink">
                     {Math.ceil(soonestMs / 1000)}s
                   </div>
                 )}
@@ -636,7 +1285,7 @@ export default function CafeViewport() {
         )}
 
         {/* 6. Forest Critter Customers */}
-        {(state.customers || []).map((cust) => {
+        {!state.customizeOpen && (state.customers || []).map((cust) => {
           const pos = getTileScreenPos(cust.row, cust.col);
           const recipe = state.recipes.find(
             (entry) => entry.id === cust.purchase?.items?.[0]?.recipeId
@@ -656,31 +1305,65 @@ export default function CafeViewport() {
                 zIndex: 100 + (cust.row + cust.col) * 10 + 7,
               }}
             >
-              <CustomerCritterSprite
-                critterId={cust.critterId}
-                isSeated={cust.state === 'seated' || cust.state === 'eating'}
-              />
+              <button
+                type="button"
+                onClick={(event) => {
+                  event.stopPropagation();
+                  const critterNames = {
+                    bunny: 'Clover Bunny',
+                    fox: 'Cinnamon Fox',
+                    bear: 'Bramble Bear',
+                    cat: 'Mochi Cat',
+                    owl: 'Barnaby Owl',
+                  };
+                  const speaker = cust.name || critterNames[cust.critterId] || 'Woodland Guest';
+                  const dishLine = recipe
+                    ? `I heard your ${recipe.name} is fresh out of the kitchen today!`
+                    : 'Everything in here smells like toasted honey and warm butter!';
+                  openDialogue({
+                    speaker,
+                    portrait: recipe ? (
+                      <GameArtIcon type="recipe" id={recipe.id} className="h-5 w-5" />
+                    ) : (
+                      <GameIcon name="customize-pets" className="h-5 w-5" />
+                    ),
+                    lines: [
+                      cust.thought ? `${cust.thought} — what a lovely little corner café.` : dishLine,
+                      dishLine,
+                    ],
+                  });
+                }}
+                aria-label={`Chat with ${cust.name || 'customer'}`}
+                title="Click to chat"
+                className="block cursor-pointer border-0 bg-transparent p-0 transition hover:scale-105"
+              >
+                <CustomerCritterSprite
+                  critterId={cust.critterId}
+                  isSeated={cust.state === 'seated' || cust.state === 'eating'}
+                />
+              </button>
 
               {/* Browsing Bubble */}
               {cust.state === 'seated' && (
-                <div className="pointer-events-none absolute -top-7 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full border-2 border-[#4A3525] bg-[#FFFBEB] px-2 py-0.5 text-[10px] font-extrabold text-[#4A3525] shadow-md">
-                  {cust.thought || 'Browsing...'}
+                <div className="cozy-float pointer-events-none absolute -top-7 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full px-2.5 py-0.5 text-[10px] font-extrabold text-espresso">
+                  {cust.thought || 'Browsing…'}
                 </div>
               )}
 
               {/* Purchased Treat Bubble */}
               {cust.state === 'eating' && (
-                <div className="pointer-events-none absolute -top-6 left-1/2 -translate-x-1/2 animate-bounce whitespace-nowrap rounded-full border-2 border-[#4A3525] bg-emerald-100 px-2 py-0.5 text-[11px] font-extrabold text-emerald-900 shadow-sm">
-                  {cust.thought || `Yum! ${recipe?.emoji || '💚'}`}
+                <div className="pointer-events-none absolute -top-6 left-1/2 flex -translate-x-1/2 animate-bounce items-center gap-1 whitespace-nowrap rounded-full bg-sage-soft px-2.5 py-0.5 text-[11px] font-extrabold text-sage-deep">
+                  <GameIcon name="effect-heart" className="h-3 w-3" />
+                  {cust.thought || 'Yum! What a lovely little café!'}
                 </div>
               )}
 
               {cust.state === 'paying' && (
-                <div className="pointer-events-none absolute -top-7 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full border-2 border-[#4A3525] bg-[#FDE68A] px-2 py-0.5 text-[10px] font-extrabold text-[#4A3525] shadow-md">
+                <div className="pointer-events-none absolute -top-7 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-honey-soft px-2.5 py-0.5 text-[10px] font-extrabold text-espresso">
                   {counterCount === 0
                     ? 'No Counter! Place a Counter'
                     : bonuses.hasActiveCashier
-                      ? 'Checking out...'
+                      ? 'Checking out…'
                       : 'Ready to pay'}
                 </div>
               )}
@@ -691,12 +1374,12 @@ export default function CafeViewport() {
                   type="button"
                   onClick={() => counterCount > 0 && checkoutCustomer(cust.id)}
                   disabled={counterCount === 0}
-                  className={`absolute -top-7 left-1/2 flex -translate-x-1/2 animate-bounce items-center gap-1 whitespace-nowrap rounded-full border-2 border-[#4A3525] px-2.5 py-0.5 text-[10px] font-extrabold text-[#4A3525] shadow-md ${
-                    counterCount === 0 ? 'cursor-not-allowed bg-[#F43F5E] text-white' : 'cursor-pointer bg-[#F59E0B] hover:bg-amber-400'
+                  className={`absolute -top-7 left-1/2 flex -translate-x-1/2 animate-bounce items-center gap-1 whitespace-nowrap rounded-full px-3 py-1 text-[10px] font-extrabold shadow-md ${
+                    counterCount === 0 ? 'cursor-not-allowed bg-coral text-white' : 'bg-honey text-espresso hover:bg-honey-soft'
                   }`}
                 >
-                  <Coins className="h-3 w-3" />
-                  <span>{bonuses.hasActiveCashier ? 'Checking Out...' : 'Collect!'}</span>
+                  <GameIcon name="gold" className="h-3 w-3" />
+                  <span>{bonuses.hasActiveCashier ? 'Checking Out…' : 'Collect!'}</span>
                 </button>
               )}
             </div>
@@ -704,7 +1387,7 @@ export default function CafeViewport() {
         })}
 
         {/* 7. Active Pet */}
-        {equippedPet && petTile && (
+        {!state.customizeOpen && equippedPet && petTile && (
           <div
             className={`pointer-events-none absolute ${floorCutaway ? 'opacity-20' : 'opacity-100'}`}
             style={{
@@ -719,12 +1402,12 @@ export default function CafeViewport() {
         )}
 
         {/* 8. Active Assigned Staff Sprites */}
-        {activeShiftStaff.map((member) => {
+        {!state.customizeOpen && activeShiftStaff.map((member) => {
           const pos = getTileScreenPos(member.tile.row, member.tile.col);
           return (
             <div
               key={member.id}
-              className={`pointer-events-none absolute transition-all duration-700 ${floorCutaway ? 'opacity-20' : 'opacity-100'}`}
+              className={`absolute transition-all duration-700 ${floorCutaway ? 'pointer-events-none opacity-20' : 'opacity-100'}`}
               style={{
                 left: `${pos.x}px`,
                 top: `${pos.y + TILE_H / 2}px`,
@@ -732,23 +1415,43 @@ export default function CafeViewport() {
                 zIndex: 100 + (member.tile.row + member.tile.col) * 10 + 8,
               }}
             >
-              <StaffSprite role={member.role} fur={member.fur} />
-              <div className="-mt-1 whitespace-nowrap rounded-full border border-[#4A3525] bg-[#FFFBEB]/95 px-1.5 py-0.2 text-center text-[9px] font-extrabold text-[#4A3525] shadow-sm">
-                {member.role} • {member.status}
+              <button
+                type="button"
+                onClick={(event) => {
+                  event.stopPropagation();
+                  openDialogue({
+                    speaker: member.name || member.role,
+                    portrait: <GameIcon name="customize-staff" className="h-5 w-5" />,
+                    lines: [
+                      `On ${member.role} duty! My stamina is at ${Math.round(member.stamina)}/${member.maxStamina}.`,
+                      member.tipsEarned > 0
+                        ? `By the way, I tucked ${member.tipsEarned} Gold in tips into the Staff ledger for you!`
+                        : 'Keeping the pastry trays warm and the tables tidy for our guests!',
+                    ],
+                  });
+                }}
+                aria-label={`Chat with ${member.name || member.role}`}
+                title={`Chat with ${member.name || member.role}`}
+                className="block cursor-pointer border-0 bg-transparent p-0 transition hover:scale-105"
+              >
+                <StaffSprite role={member.role} fur={member.fur} />
+              </button>
+              <div className="cozy-float pointer-events-none -mt-1 whitespace-nowrap rounded-full px-2 py-0.5 text-center text-[9px] font-extrabold text-espresso">
+                {member.role} · {member.status}
               </div>
             </div>
           );
         })}
 
         {/* 9. Floating Incentive Popups (+Gold +Rep!) */}
-        {(state.floatingPopups || [])
+        {!state.customizeOpen && (state.floatingPopups || [])
           .filter((p) => p.expiresAt > now)
           .map((popup) => {
             const pos = getTileScreenPos(popup.row, popup.col);
             return (
               <div
                 key={popup.id}
-                className="pointer-events-none absolute -translate-x-1/2 -translate-y-14 animate-bounce whitespace-nowrap rounded-full border-2 border-[#4A3525] bg-[#FFFBEB] px-2.5 py-0.5 text-xs font-extrabold text-[#4F6D4E] shadow-lg"
+                className="cozy-float pointer-events-none absolute -translate-x-1/2 -translate-y-14 animate-bounce whitespace-nowrap rounded-full px-3 py-1 text-xs font-extrabold text-sage-deep"
                 style={{
                   left: `${pos.x}px`,
                   top: `${pos.y + TILE_H / 2}px`,
@@ -761,43 +1464,113 @@ export default function CafeViewport() {
           })}
       </div>
 
-      <aside
-        aria-label="Display Counter Stock"
-        className="pointer-events-none absolute right-4 top-20 z-30 w-[min(260px,calc(100vw-2rem))] rounded-2xl border-2 border-[#4A3525] bg-[#FFFBEB]/95 p-2.5 shadow-lg backdrop-blur-sm"
-      >
-        <h2 className="flex items-center gap-1.5 font-display text-xs font-extrabold text-[#4A3525]">
-          <ShoppingBasket className="h-4 w-4 text-[#4F6D4E]" />
-          Display Counter Stock
-        </h2>
-        <div className="cozy-scroll mt-1.5 max-h-32 space-y-1 overflow-y-auto">
-          {state.recipes.filter((recipe) => recipe.unlocked).length === 0 ? (
-            <p className="rounded-lg bg-[#F3EAD8] px-2 py-1.5 text-[10px] font-bold text-[#4A3525]">No café recipes unlocked yet.</p>
-          ) : state.recipes.filter((recipe) => recipe.unlocked).map((recipe) => {
-            const quantity = state.cafeStock?.[recipe.id] || 0;
-            return (
-              <div
-                key={recipe.id}
-                className="flex items-center justify-between gap-2 rounded-lg bg-[#F3EAD8]/80 px-2 py-1"
-              >
-                <span className="min-w-0 truncate text-[10px] font-bold text-[#4A3525]">
-                  {recipe.emoji} {recipe.name}
-                </span>
-                {quantity > 0 ? (
-                  <span className={`shrink-0 rounded-md px-1.5 py-0.5 text-[9px] font-extrabold ${
-                    quantity <= 2 ? 'bg-[#FDE68A] text-[#4A3525]' : 'bg-[#8EA276] text-white'
-                  }`}>
-                    ×{quantity} · {recipe.unitPrice}g
-                  </span>
-                ) : (
-                  <span className="shrink-0 rounded-md bg-rose-100 px-1.5 py-0.5 text-[9px] font-extrabold text-rose-800">
-                    Sold Out!
-                  </span>
-                )}
-              </div>
-            );
-          })}
+      {!state.customizeOpen && (
+        <aside
+          aria-label="Display Counter Stock"
+          className="cozy-float pointer-events-auto absolute right-4 top-20 z-30 w-[min(252px,calc(100vw-2rem))] rounded-[26px] p-3.5"
+        >
+          <h2 className="cozy-ruled flex items-center gap-1.5 pb-2 font-display text-xs font-bold text-espresso">
+            <ShoppingBasket className="h-4 w-4 text-sage-deep" />
+            <span>Display Counter</span>
+          </h2>
+          <div className="cozy-scroll mt-2 max-h-36 space-y-1.5 overflow-y-auto pr-0.5">
+            {state.recipes.filter((recipe) => recipe.unlocked).length === 0 ? (
+              <p className="rounded-2xl bg-slot px-3 py-2 text-[11px] font-bold text-taupe">
+                No café recipes unlocked yet.
+              </p>
+            ) : (
+              state.recipes
+                .filter((recipe) => recipe.unlocked)
+                .map((recipe) => {
+                  const quantity = state.cafeStock?.[recipe.id] || 0;
+                  return (
+                    <div
+                      key={recipe.id}
+                      className="flex items-center justify-between gap-2 rounded-full bg-cream px-2.5 py-1"
+                    >
+                      <span className="min-w-0 truncate text-[11px] font-bold text-espresso">
+                        <GameArtIcon type="recipe" id={recipe.id} className="inline h-4 w-4" /> {recipe.name}
+                      </span>
+                      {quantity > 0 ? (
+                        <span
+                          className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-extrabold tabular-nums ${
+                            quantity <= 2
+                              ? 'bg-honey text-espresso'
+                              : 'bg-sage-soft text-sage-deep'
+                          }`}
+                        >
+                          ×{quantity} · {recipe.unitPrice}g
+                        </span>
+                      ) : (
+                        <span className="shrink-0 rounded-full bg-coral-soft px-2 py-0.5 text-[10px] font-extrabold text-coral">
+                          Sold Out
+                        </span>
+                      )}
+                    </div>
+                  );
+                })
+            )}
+          </div>
+        </aside>
+      )}
+
+      {/* Bottom-Center 4-Tool Manipulation Bar during Customization (centered in left workspace) */}
+      {state.customizeOpen && (
+        <div className="cozy-float pointer-events-auto fixed bottom-4 left-[calc(50%-200px)] z-30 flex -translate-x-1/2 items-center gap-1.5 rounded-full p-1.5">
+          <button
+            type="button"
+            onClick={() => {
+              setMoveSource(null);
+              setSelectedTool({ toolMode: 'place' });
+            }}
+            className={`cozy-pill px-4 py-2.5 text-xs ${
+              (state.selectedTool.toolMode || 'place') === 'place'
+                ? 'cozy-pill-dark'
+                : 'cozy-pill-soft'
+            }`}
+          >
+            <MousePointer className="h-3.5 w-3.5" />
+            <span className="font-display">Select [Esc]</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setMoveSource(null);
+              setSelectedTool({ toolMode: 'move' });
+            }}
+            className={`cozy-pill px-4 py-2.5 text-xs ${
+              state.selectedTool.toolMode === 'move' ? 'cozy-pill-honey' : 'cozy-pill-soft'
+            }`}
+          >
+            <Move className="h-3.5 w-3.5" />
+            <span className="font-display">Move [M]</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setMoveSource(null);
+              setSelectedTool({ toolMode: 'stash' });
+            }}
+            className={`cozy-pill px-4 py-2.5 text-xs ${
+              state.selectedTool.toolMode === 'stash' ? 'cozy-pill-coral' : 'cozy-pill-soft'
+            }`}
+          >
+            <Trash2 className="h-3.5 w-3.5" />
+            <span className="font-display">Stash [X]</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleRotateAction}
+            className="cozy-pill cozy-pill-honey px-4 py-2.5 text-xs"
+          >
+            <RotateCw className="h-3.5 w-3.5" />
+            <span className="font-display">Rotate [R]</span>
+          </button>
         </div>
-      </aside>
+      )}
 
       {/* Appliance Cooking & Upgrade Modal */}
       {openAppliance && (

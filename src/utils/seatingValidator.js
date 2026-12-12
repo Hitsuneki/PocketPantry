@@ -1,15 +1,16 @@
 import { GRID_SIZE } from '../data/seedData';
 
 export const FACING_DELTAS = {
-  N: { dRow: -1, dCol: 0 },
-  S: { dRow: 1, dCol: 0 },
-  E: { dRow: 0, dCol: 1 },
-  W: { dRow: 0, dCol: -1 },
+  N: { dRow: 0, dCol: -1 },
+  W: { dRow: -1, dCol: 0 },
+  E: { dRow: 1, dCol: 0 },
+  S: { dRow: 0, dCol: 1 },
 };
 
 /**
  * Returns the adjacent tile coordinates in the given facing direction,
- * or null if out of 0..11 bounds.
+ * using the isometric mapping N: top-left, W: top-right, E: bottom-left,
+ * S: bottom-right; returns null if out of 0..11 bounds.
  */
 export function getAdjacentTile(row, col, facing) {
   const delta = FACING_DELTAS[facing];
@@ -30,7 +31,7 @@ export function getAdjacentTile(row, col, facing) {
 /**
  * Strict Chair-to-Table Seating Validation:
  * A chair is Valid / Active Seating only if:
- * 1. The orthogonally adjacent tile in its facing direction (N: row-1, S: row+1, E: col+1, W: col-1) is inside 0..11, AND
+ * 1. The orthogonally adjacent tile in its facing direction (N: col-1, W: row-1, E: row+1, S: col+1) is inside 0..11, AND
  * 2. That target tile contains a 'table'.
  */
 export function isChairValid(grid, row, col) {

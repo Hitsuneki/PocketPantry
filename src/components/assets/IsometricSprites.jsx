@@ -1,51 +1,89 @@
 import { WALL_HEIGHT } from '../../data/seedData';
+import { getStaffAssetUrl } from '../../data/cafeAssetManifest';
 
 export const TILE_W = 84;
 export const TILE_H = 42;
 export const WALL_UNIT_H = 21; // 7 units = 147px tall
 
-export function IsoFloorTile({ swatch, isHovered, isSelected, validChair, invalidChair, customizeMode }) {
+function getFloorBevelSvgPath(showLeftBevel, showRightBevel) {
+  if (showLeftBevel && showRightBevel) return 'M42 0 84 21 84 27 42 48 0 27 0 21Z';
+  if (showLeftBevel) return 'M42 0 84 21 42 42 42 48 0 27 0 21Z';
+  if (showRightBevel) return 'M42 0 84 21 84 27 42 48 42 42 0 21Z';
+  return 'M42 0 84 21 42 42 0 21Z';
+}
+
+export function IsoFloorTile({
+  swatch,
+  assetKey = 'default',
+  isHovered,
+  isSelected,
+  validChair,
+  invalidChair,
+  customizeMode,
+  showLeftBevel = false,
+  showRightBevel = false,
+}) {
   const light = swatch?.light || '#FDE68A';
   const mid = swatch?.mid || '#F59E0B';
   const dark = swatch?.dark || '#D97706';
   const grout = swatch?.grout || '#B45309';
+  const clipId = `floor-asset-${assetKey}`;
+  const clipPathD = getFloorBevelSvgPath(showLeftBevel, showRightBevel);
 
   return (
     <svg width={TILE_W} height={TILE_H + 8} viewBox="0 0 84 50" className="overflow-visible block">
-      {/* Tile Side Thickness */}
-      <polygon points="0,21 42,42 42,48 0,27" fill={dark} stroke="#78350F" strokeWidth="1" />
-      <polygon points="42,42 84,21 84,27 42,48" fill={grout} stroke="#78350F" strokeWidth="1" />
-
-      {/* Top 2:1 Diamond Face */}
-      <polygon
-        points="42,0 84,21 42,42 0,21"
-        fill={light}
-        stroke={isHovered ? '#F59E0B' : '#92400E'}
-        strokeWidth={isHovered ? '2' : '1'}
-      />
-
-      {/* Pattern Detail */}
-      {swatch?.pattern === 'plank' && (
-        <g stroke={mid} strokeWidth="1.2" opacity="0.65">
-          <line x1="21" y1="10.5" x2="63" y2="31.5" />
-          <line x1="10.5" y1="15.75" x2="52.5" y2="36.75" />
-          <line x1="31.5" y1="5.25" x2="73.5" y2="26.25" />
-        </g>
-      )}
-
-      {swatch?.pattern === 'checker' && (
-        <g>
-          <polygon points="42,0 63,10.5 42,21 21,10.5" fill={mid} opacity="0.85" />
-          <polygon points="42,21 63,31.5 42,42 21,31.5" fill={mid} opacity="0.85" />
-        </g>
-      )}
-
-      {swatch?.pattern === 'stone' && (
-        <g fill={mid} opacity="0.55" stroke={grout} strokeWidth="0.7">
-          <polygon points="42,4 58,12 42,20 26,12" />
-          <polygon points="22,15 38,23 22,31 6,23" />
-          <polygon points="62,15 76,22 62,29 48,22" />
-        </g>
+      {swatch?.assetUrl ? (
+        <>
+          <defs>
+            <clipPath id={clipId}>
+              <path d={clipPathD} />
+            </clipPath>
+          </defs>
+          <image
+            href={swatch.assetUrl}
+            x="-3.5"
+            y="-11"
+            width="91"
+            height="70"
+            preserveAspectRatio="none"
+            clipPath={`url(#${clipId})`}
+          />
+        </>
+      ) : (
+        <>
+          {showLeftBevel && (
+            <polygon points="0,21 42,42 42,48 0,27" fill={dark} stroke="#78350F" strokeWidth="1" />
+          )}
+          {showRightBevel && (
+            <polygon points="42,42 84,21 84,27 42,48" fill={grout} stroke="#78350F" strokeWidth="1" />
+          )}
+          <polygon
+            points="42,0 84,21 42,42 0,21"
+            fill={light}
+            stroke={isHovered ? '#F59E0B' : '#92400E'}
+            strokeWidth={isHovered ? '2' : '1'}
+          />
+          {swatch?.pattern === 'plank' && (
+            <g stroke={mid} strokeWidth="1.2" opacity="0.65">
+              <line x1="21" y1="10.5" x2="63" y2="31.5" />
+              <line x1="10.5" y1="15.75" x2="52.5" y2="36.75" />
+              <line x1="31.5" y1="5.25" x2="73.5" y2="26.25" />
+            </g>
+          )}
+          {swatch?.pattern === 'checker' && (
+            <g>
+              <polygon points="42,0 63,10.5 42,21 21,10.5" fill={mid} opacity="0.85" />
+              <polygon points="42,21 63,31.5 42,42 21,31.5" fill={mid} opacity="0.85" />
+            </g>
+          )}
+          {swatch?.pattern === 'stone' && (
+            <g fill={mid} opacity="0.55" stroke={grout} strokeWidth="0.7">
+              <polygon points="42,4 58,12 42,20 26,12" />
+              <polygon points="22,15 38,23 22,31 6,23" />
+              <polygon points="62,15 76,22 62,29 48,22" />
+            </g>
+          )}
+        </>
       )}
 
       {/* Valid / Invalid Chair Floor Ring */}
@@ -117,8 +155,10 @@ export function IsoWallSegment({ side, index, swatch }) {
       ? `0,${wainscotY + h} ${w},${wainscotY} ${w},${totalH} 0,${totalH + h}`
       : `0,${wainscotY} ${w},${wainscotY + h} ${w},${totalH + h} 0,${totalH}`;
 
-  const hasWindow = index === 3 || index === 8;
-  const hasGarland = index === 2 || index === 5 || index === 9;
+  const hasWindow = swatch?.variant_id === 'window' || (!swatch?.variant_id && (index === 3 || index === 8));
+  const hasDoor = swatch?.variant_id === 'door';
+  const hasPillar = swatch?.variant_id === 'pillar';
+  const hasGarland = !swatch?.variant_id && (index === 2 || index === 5 || index === 9);
 
   return (
     <svg width={w + 2} height={svgH} viewBox={`0 0 ${w} ${svgH}`} className="overflow-visible block">
@@ -180,6 +220,33 @@ export function IsoWallSegment({ side, index, swatch }) {
         </g>
       )}
 
+      {hasDoor && (
+        <g>
+          <polygon
+            points={side === 'left' ? '7,87 27,76 27,135 7,146' : '15,76 35,87 35,146 15,135'}
+            fill="#8B5E3C"
+            stroke={trimColor}
+            strokeWidth="2"
+          />
+          <circle cx={side === 'left' ? '23' : '19'} cy="116" r="2" fill={accentColor} />
+        </g>
+      )}
+
+      {hasPillar && (
+        <g>
+          <polygon
+            points={side === 'left' ? '4,0 13,5 13,151 4,156' : '29,5 38,0 38,156 29,151'}
+            fill={trimColor}
+            stroke={accentColor}
+            strokeWidth="1.2"
+          />
+          <polygon
+            points={side === 'left' ? '2,5 15,0 15,5 2,10' : '27,0 40,5 40,10 27,5'}
+            fill={accentColor}
+          />
+        </g>
+      )}
+
       {/* Hanging Bunting / Leaf Garland */}
       {hasGarland && (
         <g transform={side === 'left' ? 'skewY(-26.565) translate(4, 24)' : 'skewY(26.565) translate(4, 5)'}>
@@ -193,13 +260,20 @@ export function IsoWallSegment({ side, index, swatch }) {
   );
 }
 
-export function FacingBadgeArrow({ facing }) {
-  const vectors = {
+export function FacingBadgeArrow({ facing, type }) {
+  const defaultVectors = {
     N: { x2: 64, y2: 11 },
     E: { x2: 64, y2: 33 },
     S: { x2: 20, y2: 33 },
     W: { x2: 20, y2: 11 },
   };
+  const chairVectors = {
+    N: { x2: 20, y2: 11 },
+    W: { x2: 64, y2: 11 },
+    E: { x2: 20, y2: 33 },
+    S: { x2: 64, y2: 33 },
+  };
+  const vectors = type === 'chair' ? chairVectors : defaultVectors;
   const v = vectors[facing] || vectors.S;
   return (
     <svg width="84" height="44" viewBox="0 0 84 44" className="pointer-events-none">
@@ -220,29 +294,71 @@ export function FacingBadgeArrow({ facing }) {
 /**
  * Isometric Cartoon Objects (Chairs, Tables, Counters, Appliances, Pets, Staff)
  */
-export function IsoObjectSprite({ type, facing = 'S', isCooking = false, isReady = false }) {
-  switch (type) {
-    case 'table':
-      return <TableSprite />;
-    case 'chair':
-      return <ChairSprite facing={facing} />;
-    case 'counter':
-      return <CounterSprite facing={facing} />;
-    case 'refrigerator':
-      return <RefrigeratorSprite facing={facing} />;
-    case 'woven_basket':
-      return <WovenBasketSprite />;
-    case 'pantry_crate':
-      return <PantryCrateSprite facing={facing} />;
-    case 'oven':
-      return <OvenSprite facing={facing} isCooking={isCooking} isReady={isReady} />;
-    case 'coffee_machine':
-      return <CoffeeMachineSprite facing={facing} isCooking={isCooking} isReady={isReady} />;
-    case 'microwave':
-      return <MicrowaveSprite facing={facing} isCooking={isCooking} isReady={isReady} />;
-    default:
-      return null;
+export function IsoObjectSprite({
+  type,
+  facing = 'S',
+  isCooking = false,
+  isReady = false,
+  assetUrl,
+}) {
+  const smallerObject = ['oven', 'coffee_machine', 'microwave', 'refrigerator', 'table', 'chair'].includes(type);
+  const spriteScale = !assetUrl && smallerObject ? 0.8 : 1;
+  let sprite;
+  if (assetUrl) {
+    sprite = (
+      <img
+        src={assetUrl}
+        alt=""
+        draggable="false"
+        className="pointer-events-none block"
+      />
+    );
+  } else {
+    switch (type) {
+      case 'table':
+        sprite = <TableSprite />;
+        break;
+      case 'chair':
+        sprite = <ChairSprite facing={facing} />;
+        break;
+      case 'counter':
+        sprite = <CounterSprite facing={facing} />;
+        break;
+      case 'refrigerator':
+        sprite = <RefrigeratorSprite facing={facing} />;
+        break;
+      case 'woven_basket':
+        sprite = <WovenBasketSprite />;
+        break;
+      case 'pantry_crate':
+        sprite = <PantryCrateSprite facing={facing} />;
+        break;
+      case 'decor':
+        sprite = <DecorSprite />;
+        break;
+      case 'oven':
+        sprite = <OvenSprite facing={facing} isCooking={isCooking} isReady={isReady} />;
+        break;
+      case 'stove':
+        sprite = <StoveSprite facing={facing} isCooking={isCooking} isReady={isReady} />;
+        break;
+      case 'coffee_machine':
+        sprite = <CoffeeMachineSprite facing={facing} isCooking={isCooking} isReady={isReady} />;
+        break;
+      case 'microwave':
+        sprite = <MicrowaveSprite facing={facing} isCooking={isCooking} isReady={isReady} />;
+        break;
+      default:
+        sprite = null;
+    }
   }
+
+  if (spriteScale === 1) return sprite;
+  return (
+    <div style={{ transform: `scale(${spriteScale})`, transformOrigin: 'bottom center' }}>
+      {sprite}
+    </div>
+  );
 }
 
 function TableSprite() {
@@ -304,12 +420,8 @@ function ChairBackrest({ facing }) {
 }
 
 function ChairSprite({ facing }) {
-  // Backrest position based on facing direction:
-  // N (up-right) -> backrest at S (down-left)
-  // S (down-left) -> backrest at N (up-right)
-  // E (down-right) -> backrest at W (up-left)
-  // W (up-left) -> backrest at E (down-right)
-  const backrestInFront = facing === 'N' || facing === 'W';
+  const renderFacing = { N: 'W', W: 'N', E: 'S', S: 'E' }[facing] || 'E';
+  const backrestInFront = renderFacing === 'N' || renderFacing === 'W';
 
   return (
     <svg width="88" height="84" viewBox="0 0 88 84" className="overflow-visible pointer-events-none">
@@ -320,7 +432,7 @@ function ChairSprite({ facing }) {
       <line x1="59" y1="44" x2="59" y2="60" stroke="#451A03" strokeWidth="3.5" strokeLinecap="round" />
       <line x1="44" y1="51" x2="44" y2="66" stroke="#451A03" strokeWidth="3.5" strokeLinecap="round" />
 
-      {!backrestInFront && <ChairBackrest facing={facing} />}
+      {!backrestInFront && <ChairBackrest facing={renderFacing} />}
 
       {/* Wooden Seat Base + Cushion */}
       <polygon points="44,32 62,41 44,50 26,41" fill="#D97706" stroke="#451A03" strokeWidth="2" strokeLinejoin="round" />
@@ -328,7 +440,7 @@ function ChairSprite({ facing }) {
       {/* Cushion Stitch */}
       <ellipse cx="44" cy="41" rx="5" ry="2.5" fill="#FECDD3" opacity="0.8" />
 
-      {backrestInFront && <ChairBackrest facing={facing} />}
+      {backrestInFront && <ChairBackrest facing={renderFacing} />}
     </svg>
   );
 }
@@ -423,6 +535,19 @@ function PantryCrateSprite({ facing }) {
   );
 }
 
+function DecorSprite() {
+  return (
+    <svg width="88" height="84" viewBox="0 0 88 84" className="overflow-visible pointer-events-none">
+      <ellipse cx="44" cy="67" rx="20" ry="9" fill="#4A3525" fillOpacity="0.2" />
+      <path d="M31 49 L57 49 L53 67 Q44 73 35 67 Z" fill="#C86D51" stroke="#4A3525" strokeWidth="2" />
+      <ellipse cx="44" cy="49" rx="13" ry="5" fill="#D99B52" stroke="#4A3525" strokeWidth="1.8" />
+      <path d="M44 50 C42 35 34 31 30 28 C29 39 34 46 44 50Z" fill="#8EA276" stroke="#4F6D4E" strokeWidth="1.7" />
+      <path d="M44 50 C45 35 54 30 59 28 C60 39 54 47 44 50Z" fill="#A3B77E" stroke="#4F6D4E" strokeWidth="1.7" />
+      <path d="M44 50 C39 37 41 28 44 23 C50 33 49 43 44 50Z" fill="#4F6D4E" stroke="#36513B" strokeWidth="1.7" />
+    </svg>
+  );
+}
+
 function OvenSprite({ facing, isCooking, isReady }) {
   const faceRight = facing === 'E' || facing === 'N';
   return (
@@ -447,6 +572,47 @@ function OvenSprite({ facing, isCooking, isReady }) {
         <g className="animate-float-slow">
           <circle cx="41" cy="-2" r="4" fill="#FFFBEB" opacity="0.8" />
           <circle cx="48" cy="-8" r="5" fill="#FFFBEB" opacity="0.65" />
+        </g>
+      )}
+    </svg>
+  );
+}
+
+function StoveSprite({ facing, isCooking, isReady }) {
+  const faceRight = facing === 'E' || facing === 'N';
+  return (
+    <svg width="88" height="92" viewBox="0 0 88 92" className="overflow-visible pointer-events-none">
+      <ellipse cx="44" cy="70" rx="28" ry="14" fill="#78350F" fillOpacity="0.24" />
+      {/* Cast-Iron Stove Body */}
+      <polygon points="14,39 44,54 44,74 14,59" fill="#57534E" stroke="#292524" strokeWidth="2.2" strokeLinejoin="round" />
+      <polygon points="44,54 74,39 74,59 44,74" fill="#44403C" stroke="#292524" strokeWidth="2.2" strokeLinejoin="round" />
+      {/* Top Range Plate */}
+      <polygon points="44,24 74,39 44,54 14,39" fill="#78716C" stroke="#292524" strokeWidth="2.2" strokeLinejoin="round" />
+      {/* Control Knobs & Hearth Trim */}
+      {faceRight ? (
+        <g>
+          <polygon points="49,56 69,46 69,57 49,67" fill="#D97706" stroke="#292524" strokeWidth="1.6" />
+          <circle cx="54" cy="52" r="1.9" fill="#FDE68A" />
+          <circle cx="62" cy="48" r="1.9" fill="#FDE68A" />
+        </g>
+      ) : (
+        <g>
+          <polygon points="19,46 39,56 39,67 19,57" fill="#D97706" stroke="#292524" strokeWidth="1.6" />
+          <circle cx="26" cy="48" r="1.9" fill="#FDE68A" />
+          <circle cx="34" cy="52" r="1.9" fill="#FDE68A" />
+        </g>
+      )}
+      {/* Twin Iron Burners */}
+      <ellipse cx="35" cy="39" rx="7" ry="3.8" fill={isCooking ? '#FB923C' : '#292524'} stroke="#292524" strokeWidth="1.5" />
+      <ellipse cx="53" cy="39" rx="7" ry="3.8" fill={isCooking || isReady ? '#F59E0B' : '#292524'} stroke="#292524" strokeWidth="1.5" />
+      {/* Simmering Copper Skillet / Pot */}
+      <ellipse cx="53" cy="37" rx="7.5" ry="4" fill="#C86D51" stroke="#451A03" strokeWidth="1.6" />
+      <path d="M45.5 31 L45.5 37 A7.5 4 0 0 0 60.5 37 L60.5 31 Z" fill="#EA580C" stroke="#451A03" strokeWidth="1.6" />
+      <ellipse cx="53" cy="31" rx="7.5" ry="3.8" fill={isCooking || isReady ? '#FDE68A' : '#9A3412'} stroke="#451A03" strokeWidth="1.5" />
+      {(isCooking || isReady) && (
+        <g className="animate-float-slow">
+          <circle cx="50" cy="18" r="3.2" fill="#FFFBEB" opacity="0.85" />
+          <circle cx="56" cy="11" r="4" fill="#FDE68A" opacity="0.7" />
         </g>
       )}
     </svg>
@@ -555,6 +721,23 @@ export function PetSprite({ petId }) {
 }
 
 export function StaffSprite({ role, fur }) {
+  const staffAssetUrl = getStaffAssetUrl(role);
+  if (staffAssetUrl) {
+    return (
+      <div className="relative h-[74px] w-[64px] select-none animate-float-slow">
+        <div className="pointer-events-none absolute bottom-[3px] left-1/2 h-[12px] w-[28px] -translate-x-1/2 rounded-full bg-[#4A3525]/24" />
+        <img
+          src={staffAssetUrl}
+          alt={role}
+          width={64}
+          height={74}
+          draggable={false}
+          className="relative h-full w-full object-contain drop-shadow-sm"
+        />
+      </div>
+    );
+  }
+
   const isMaid = role === 'Maid';
   const isWaiter = role === 'Waiter';
   const isChef = role === 'Chef';
@@ -816,6 +999,69 @@ export function AlchemyAnvilCauldronSvg({ brewing = false }) {
         <circle cx="88" cy="40" r="5" fill="#C4B5FD" stroke="#4C1D95" strokeWidth="1.5" />
         <circle cx="118" cy="30" r="6.5" fill="#FDE68A" stroke="#78350F" strokeWidth="1.5" />
         <circle cx="104" cy="46" r="3.8" fill="#34D399" />
+      </g>
+    </svg>
+  );
+}
+
+export function BakeOvenStationSvg({ warm = false }) {
+  return (
+    <svg width="210" height="190" viewBox="0 0 210 190" className="overflow-visible">
+      <ellipse cx="105" cy="166" rx="74" ry="16" fill="#4A3525" fillOpacity="0.22" />
+      {/* Stone Chimney */}
+      <rect x="86" y="16" width="38" height="36" rx="6" fill="#C86D51" stroke="#4A3525" strokeWidth="3" />
+      <rect x="80" y="12" width="50" height="11" rx="5" fill="#9A3412" stroke="#4A3525" strokeWidth="2.8" />
+      {/* Dome Brick Oven Body */}
+      <path
+        d="M42 152 L42 98 C42 52, 168 52, 168 98 L168 152 Z"
+        fill="#EA580C"
+        stroke="#4A3525"
+        strokeWidth="3.2"
+        strokeLinejoin="round"
+      />
+      <rect x="34" y="144" width="142" height="18" rx="8" fill="#D99B52" stroke="#4A3525" strokeWidth="3" />
+      {/* Arched Hearth Door */}
+      <path
+        d="M72 144 L72 104 C72 80, 138 80, 138 104 L138 144 Z"
+        fill={warm ? '#FDE047' : '#78350F'}
+        stroke="#4A3525"
+        strokeWidth="3"
+      />
+      <ellipse cx="105" cy="128" rx="22" ry="8" fill="#F59E0B" opacity={warm ? '0.9' : '0.45'} />
+      {/* Golden Croissant Motif */}
+      <path d="M90 128 Q105 114 120 128 Q105 134 90 128 Z" fill="#FDBA74" stroke="#4A3525" strokeWidth="2" />
+      {/* Rising Steam & Sparkles */}
+      <g className="animate-float-slow">
+        <circle cx="96" cy="4" r="5" fill="#FFFBEB" opacity="0.8" />
+        <circle cx="114" cy="-5" r="6" fill="#FDE68A" opacity="0.7" />
+      </g>
+    </svg>
+  );
+}
+
+export function RuneAltarVesselSvg({ active = false }) {
+  return (
+    <svg width="210" height="190" viewBox="0 0 210 190" className="overflow-visible">
+      <ellipse cx="105" cy="166" rx="74" ry="16" fill="#4A3525" fillOpacity="0.22" />
+      <ellipse cx="105" cy="148" rx="56" ry="14" fill="#6366F1" fillOpacity={active ? '0.42' : '0.2'} />
+      {/* Carved Mossy Pedestal */}
+      <path d="M64 156 L74 112 L136 112 L146 156 Z" fill="#64748B" stroke="#4A3525" strokeWidth="3" strokeLinejoin="round" />
+      <ellipse cx="105" cy="112" rx="48" ry="13" fill="#94A3B8" stroke="#4A3525" strokeWidth="3" />
+      <ellipse cx="105" cy="112" rx="34" ry="8.5" fill="#312E81" />
+      {/* Engraved Rune Ring */}
+      <text x="82" y="138" fontSize="14" fontWeight="bold" fill="#C4B5FD">ᚠ  ᚱ  ᛟ</text>
+      {/* Levitating Crystal Focus */}
+      <g className="animate-float-slow">
+        <polygon
+          points="105,28 128,64 105,100 82,64"
+          fill={active ? '#A78BFA' : '#818CF8'}
+          stroke="#312E81"
+          strokeWidth="3"
+          strokeLinejoin="round"
+        />
+        <polygon points="105,28 128,64 105,64" fill="#DDD6FE" opacity="0.7" />
+        <circle cx="72" cy="52" r="4" fill="#FDE68A" />
+        <circle cx="138" cy="48" r="4.5" fill="#34D399" />
       </g>
     </svg>
   );

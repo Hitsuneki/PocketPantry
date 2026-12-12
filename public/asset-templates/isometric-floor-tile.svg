@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="84" height="50" viewBox="0 0 84 50">
+  <title>Pocket Pantry isometric floor tile template</title>
+  <desc>Editable 84 by 50 pixel floor tile. The top face is an 84 by 42 pixel, 2-to-1 isometric diamond; the sides add 6 pixels of depth.</desc>
+  <g id="tile-sides">
+    <polygon id="left-side" points="0,21 42,42 42,48 0,27" fill="#D97706" stroke="#78350F" stroke-width="1"/>
+    <polygon id="right-side" points="42,42 84,21 84,27 42,48" fill="#B45309" stroke="#78350F" stroke-width="1"/>
+  </g>
+  <g id="top-face">
+    <polygon id="surface" points="42,0 84,21 42,42 0,21" fill="#FDE68A" stroke="#92400E" stroke-width="1"/>
+  </g>
+  <g id="construction-guides" fill="none" stroke="#2563EB" stroke-width="0.6" stroke-dasharray="2 2" opacity="0.55">
+    <path d="M21 10.5 63 31.5M63 10.5 21 31.5"/>
+  </g>
+</svg>

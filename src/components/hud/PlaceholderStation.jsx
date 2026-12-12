@@ -6,22 +6,40 @@ const STATION_META = {
     title: 'Whispering Foraging Glade',
     subtitle: 'Harvest wild Honeyberries, Starlight Mint, and Clover Seeds.',
     icon: Leaf,
-    badgeColor: 'bg-[#10B981] text-white',
-    highlights: ['Interactive Herb & Berry Gathering Nodes', 'Seed Planting & Seasonal Weather Blooms', 'Critter Encounters & Satchel Drops'],
+    iconBg: 'bg-sage-soft text-sage-deep',
+    badgeClass: 'bg-sage-soft text-sage-deep',
+    dotClass: 'bg-sage',
+    highlights: [
+      'Interactive Herb & Berry Gathering Nodes',
+      'Seed Planting & Seasonal Weather Blooms',
+      'Critter Encounters & Satchel Drops',
+    ],
   },
   Cook: {
     title: 'Storybook Prep Hearth',
     subtitle: 'Hand-craft doughs, jams, and gourmet dishes before plating.',
     icon: Flame,
-    badgeColor: 'bg-[#EA580C] text-white',
-    highlights: ['Cozy Chopping & Whisking Minigames', 'Recipe Discovery & Flavor Combos', 'Batch Ingredient Prep for Café Rush'],
+    iconBg: 'bg-honey-soft text-amber-ink',
+    badgeClass: 'bg-honey-soft text-espresso',
+    dotClass: 'bg-honey-ring',
+    highlights: [
+      'Cozy Chopping & Whisking Minigames',
+      'Recipe Discovery & Flavor Combos',
+      'Batch Ingredient Prep for Café Rush',
+    ],
   },
   Apothecary: {
     title: 'Twilight Moonlit Apothecary',
     subtitle: 'Distill woodland runes into charms, elixirs, and café boosts.',
     icon: FlaskConical,
-    badgeColor: 'bg-[#7C3AED] text-white',
-    highlights: ['Cauldron Brewing with Runes & Dew', 'Speed & Reputation Enchantments', 'Gift Elixirs for Townspeople'],
+    iconBg: 'bg-lilac-soft text-espresso',
+    badgeClass: 'bg-lilac-soft text-espresso',
+    dotClass: 'bg-lilac',
+    highlights: [
+      'Cauldron Brewing with Runes & Dew',
+      'Speed & Reputation Enchantments',
+      'Gift Elixirs for Townspeople',
+    ],
   },
 };
 
@@ -31,26 +49,33 @@ export default function PlaceholderStation({ mode }) {
   const Icon = meta.icon;
 
   return (
-    <div className="flex h-full w-full items-center justify-center bg-gradient-to-b from-[#FEF3C7] via-[#FDE68A]/55 to-[#FEF3C7] p-6">
-      <div className="w-full max-w-lg rounded-3xl border-2 border-b-4 border-amber-900 bg-[#FFFBEB] p-7 text-center shadow-2xl">
-        <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-3xl border-2 border-b-4 border-amber-900 bg-[#FEF3C7]">
-          <Icon className="h-8 w-8 text-amber-900" />
+    <div className="bg-cozy-stars flex h-full w-full items-center justify-center p-6">
+      <div className="cozy-sheet w-full max-w-lg animate-pop-in p-8 text-center">
+        <div
+          className={`mx-auto flex h-16 w-16 items-center justify-center rounded-full ${meta.iconBg}`}
+        >
+          <Icon className="h-8 w-8" strokeWidth={2.25} />
         </div>
 
         <span
-          className={`mt-4 inline-flex items-center gap-1.5 rounded-full border-2 border-amber-950 px-3 py-1 text-xs font-extrabold ${meta.badgeColor}`}
+          className={`mt-4 inline-flex items-center gap-1.5 rounded-full px-3.5 py-1 text-xs font-extrabold ${meta.badgeClass}`}
         >
           <Sparkles className="h-3.5 w-3.5" />
           Milestone 2 Station Ready
         </span>
 
-        <h1 className="font-display mt-3 text-2xl font-bold text-amber-950">{meta.title}</h1>
-        <p className="mt-1.5 text-sm font-semibold text-amber-900/80">{meta.subtitle}</p>
+        <h1 className="mt-3 font-display text-2xl font-bold text-espresso">{meta.title}</h1>
+        <p className="mt-1.5 text-sm font-semibold text-taupe">{meta.subtitle}</p>
 
-        <div className="mt-5 space-y-2 rounded-2xl border-2 border-amber-900/30 bg-[#FEF3C7] p-4 text-left">
-          {meta.highlights.map((line) => (
-            <div key={line} className="flex items-center gap-2 text-xs font-bold text-amber-950">
-              <span className="h-2 w-2 rounded-full bg-[#10B981]" />
+        <div className="cozy-card mt-6 px-5 py-3 text-left">
+          {meta.highlights.map((line, idx) => (
+            <div
+              key={line}
+              className={`flex items-center gap-2.5 py-2.5 text-xs font-bold text-ink-soft ${
+                idx < meta.highlights.length - 1 ? 'cozy-ruled' : ''
+              }`}
+            >
+              <span className={`h-2 w-2 shrink-0 rounded-full ${meta.dotClass}`} />
               <span>{line}</span>
             </div>
           ))}
@@ -59,7 +84,7 @@ export default function PlaceholderStation({ mode }) {
         <button
           type="button"
           onClick={() => setActiveMode('Cafe')}
-          className="mt-5 inline-flex cursor-pointer items-center gap-2 rounded-2xl border-2 border-b-4 border-amber-900 bg-[#F59E0B] px-5 py-2.5 text-sm font-extrabold text-amber-950 transition hover:-translate-y-0.5 hover:bg-amber-400"
+          className="cozy-pill cozy-pill-dark mt-6 px-6 py-3 text-sm"
         >
           <ArrowLeft className="h-4 w-4" />
           <span>Return to Café</span>

@@ -1,7 +1,13 @@
 import { useState } from 'react';
-import { ArrowUpCircle, Clock, Flame, Plus, Sparkles, X } from 'lucide-react';
+import { ArrowUpCircle, CheckCircle2, Clock, Plus, Sparkles } from 'lucide-react';
 import { PLACEABLE_CATALOG, getApplianceUpgradeCost } from '../../data/seedData';
+import { CUSTOMIZATION_THEMES, THEMED_PLACEABLE_ITEMS } from '../../data/cafeCustomizationCatalog';
+import { getApplianceAssetUrl } from '../../data/cafeAssetManifest';
 import { useGame } from '../../context/useGame';
+import GameArtIcon from '../assets/GameArtIcon';
+import GameIcon from '../assets/GameIcon';
+import CozyModal from '../ui/CozyModal';
+import CozyGoldPill from '../ui/CozyGoldPill';
 
 function formatRemaining(ms) {
   const totalSec = Math.max(0, Math.ceil(ms / 1000));
@@ -27,9 +33,30 @@ export default function ApplianceModal({ target, onClose }) {
   if (!cell || !cell.applianceState) return null;
 
   const catalog = PLACEABLE_CATALOG[cell.objectType];
+  const themedVariant = THEMED_PLACEABLE_ITEMS.find(
+    (item) => item.variant_id === cell.variant_id
+  );
+  const themeName = CUSTOMIZATION_THEMES.find(
+    (theme) => theme.id === cell.theme_id
+  )?.name;
+  const applianceAssetUrl = getApplianceAssetUrl(
+    cell.objectType,
+    cell.theme_id || 'cozy_cartoon',
+    cell.facing,
+    cell.variant_id
+  );
+  const applianceIcon =
+    cell.objectType === 'oven'
+      ? 'oven'
+      : cell.objectType === 'stove'
+        ? 'cook'
+        : cell.objectType === 'coffee_machine'
+          ? 'coffee-brewer'
+          : 'appliance';
   const { level, slots } = cell.applianceState;
   const upgradeCost = getApplianceUpgradeCost(level);
   const canAffordUpgrade = state.player.gold >= upgradeCost && level < 6;
+  const goldShortfall = Math.max(0, upgradeCost - state.player.gold);
 
   const compatibleRecipes = state.recipes.filter(
     (r) => r.unlocked && r.appliance === cell.objectType
@@ -38,59 +65,68 @@ export default function ApplianceModal({ target, onClose }) {
   const activeSlot = pickingSlotIdx !== null ? slots[pickingSlotIdx] : null;
   const showRecipePicker = pickingSlotIdx !== null && activeSlot && !activeSlot.recipeId;
 
-  return (
-    <div className="pointer-events-auto fixed inset-0 z-50 flex items-center justify-center bg-amber-950/45 p-4 backdrop-blur-[2px]">
-      <div className="w-full max-w-lg rounded-3xl border-2 border-b-4 border-amber-900 bg-[#FFFBEB] p-5 shadow-2xl">
-        {/* Header */}
-        <div className="flex items-start justify-between border-b-2 border-amber-900/15 pb-3">
-          <div className="flex items-center gap-3">
-            <div className="flex h-12 w-12 items-center justify-center rounded-2xl border-2 border-amber-900 bg-[#EA580C] text-white shadow-sm">
-              <Flame className="h-6 w-6" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h2 className="font-display text-xl font-bold text-amber-950">
-                  {catalog?.name}
-                </h2>
-                <span className="rounded-full border border-amber-900 bg-[#FDE68A] px-2 py-0.5 text-xs font-extrabold text-amber-950">
-                  Lv.{level}
-                </span>
-              </div>
-              <p className="text-xs font-semibold text-amber-800">
-                {slots.length} Cooking Slots • Tile ({target.row + 1}, {target.col + 1})
-              </p>
-            </div>
-          </div>
+  const modalSubtitle = [
+    `${slots.length} Cooking Slots`,
+    `Tile (${target.row + 1}, ${target.col + 1})`,
+    themeName ? `${themeName} theme` : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
 
-          <button
-            type="button"
-            onClick={onClose}
-            className="cursor-pointer rounded-xl border-2 border-amber-900 bg-[#FEF3C7] p-1.5 text-amber-900 hover:bg-[#FDE68A]"
-          >
-            <X className="h-4 w-4" />
-          </button>
+  return (
+    <CozyModal
+      open
+      onClose={onClose}
+      size="md"
+      title={themedVariant?.name || catalog?.name}
+      subtitle={modalSubtitle}
+      icon={
+        applianceAssetUrl ? (
+          <img
+            src={applianceAssetUrl}
+            alt=""
+            draggable="false"
+            className="h-9 w-9 object-contain"
+          />
+        ) : (
+          <GameIcon name={applianceIcon} className="h-6 w-6" />
+        )
+      }
+      headerRight={
+        <div className="flex items-center gap-2">
+          <span className="cozy-chip bg-honey-soft text-espresso">Lv.{level}</span>
+          <CozyGoldPill amount={state.player.gold} />
+        </div>
+      }
+    >
+      {/* Capacity & Upgrade Banner */}
+      <div className="cozy-well flex flex-wrap items-center justify-between gap-3 p-3.5">
+        <div className="space-y-0.5">
+          <div className="text-xs font-extrabold text-espresso">
+            Current Capacity: {slots.length} Slots
+          </div>
+          {bonuses.speedBonusPct > 0 ? (
+            <div className="inline-flex items-center gap-1 rounded-full bg-sage-soft px-2 py-0.5 text-[11px] font-extrabold text-sage-deep">
+              Cashier Speed Boost: -{bonuses.speedBonusPct}% Cook Time
+            </div>
+          ) : (
+            <div className="text-[11px] font-bold text-taupe">
+              {level < 6
+                ? 'Upgrade to unlock another concurrent cooking slot'
+                : 'Fully upgraded appliance'}
+            </div>
+          )}
         </div>
 
-        {/* Gold Upgrade Banner */}
-        <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2 rounded-2xl border-2 border-amber-900/40 bg-[#FEF3C7] p-3">
-          <div className="text-xs font-bold text-amber-950">
-            <div>Current Capacity: {slots.length} Slots</div>
-            {bonuses.speedBonusPct > 0 && (
-              <div className="text-[11px] text-emerald-700">
-                Cashier Speed Boost: -{bonuses.speedBonusPct}% Cook Time
-              </div>
-            )}
-          </div>
-
-          {level < 6 ? (
+        {level < 6 ? (
+          <div className="flex flex-col items-end gap-1">
             <button
               type="button"
               disabled={!canAffordUpgrade}
+              title={!canAffordUpgrade ? `Need ${goldShortfall} more gold to upgrade` : undefined}
               onClick={() => upgradeAppliance(target.row, target.col)}
-              className={`flex items-center gap-1.5 rounded-2xl border-2 border-amber-900 px-3.5 py-2 text-xs font-extrabold transition ${
-                canAffordUpgrade
-                  ? 'cursor-pointer border-b-4 bg-[#F59E0B] text-amber-950 hover:bg-amber-400'
-                  : 'cursor-not-allowed bg-[#FFFBEB] text-amber-800/50'
+              className={`cozy-pill px-3.5 py-2 text-xs ${
+                canAffordUpgrade ? 'cozy-pill-honey' : 'cozy-pill-soft'
               }`}
             >
               <ArrowUpCircle className="h-4 w-4" />
@@ -98,117 +134,141 @@ export default function ApplianceModal({ target, onClose }) {
                 Upgrade to Lv.{level + 1} (+1 Slot) — {upgradeCost} Gold
               </span>
             </button>
-          ) : (
-            <span className="rounded-xl border border-emerald-700/40 bg-emerald-100 px-3 py-1 text-xs font-extrabold text-emerald-800">
-              Max Level Reached
-            </span>
-          )}
-        </div>
+            {!canAffordUpgrade && (
+              <span className="text-[10px] font-bold text-taupe">
+                Need {goldShortfall.toLocaleString()} more gold
+              </span>
+            )}
+          </div>
+        ) : (
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-sage-soft px-3 py-1.5 text-xs font-extrabold text-sage-deep">
+            <CheckCircle2 className="h-3.5 w-3.5" />
+            Max Level Reached
+          </span>
+        )}
+      </div>
 
-        {/* Cooking Slots Grid */}
-        <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
-          {slots.map((slot, idx) => {
-            const recipe = slot.recipeId
-              ? state.recipes.find((r) => r.id === slot.recipeId)
-              : null;
-            const remainingMs = slot.completesAt ? Math.max(0, slot.completesAt - now) : 0;
-            const isDone = Boolean(slot.recipeId && remainingMs === 0);
-            const totalMs =
-              slot.startedAt && slot.completesAt ? slot.completesAt - slot.startedAt : 1;
-            const pct = slot.recipeId
-              ? Math.min(100, Math.round(((totalMs - remainingMs) / totalMs) * 100))
-              : 0;
+      {/* Cooking Slots Grid */}
+      <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
+        {slots.map((slot, idx) => {
+          const recipe = slot.recipeId
+            ? state.recipes.find((r) => r.id === slot.recipeId)
+            : null;
+          const remainingMs = slot.completesAt ? Math.max(0, slot.completesAt - now) : 0;
+          const isDone = Boolean(slot.recipeId && remainingMs === 0);
+          const totalMs =
+            slot.startedAt && slot.completesAt ? slot.completesAt - slot.startedAt : 1;
+          const pct = slot.recipeId
+            ? Math.min(100, Math.round(((totalMs - remainingMs) / totalMs) * 100))
+            : 0;
 
-            if (!slot.recipeId) {
-              const selected = pickingSlotIdx === idx;
-              return (
-                <button
-                  key={idx}
-                  type="button"
-                  onClick={() => setPickingSlotIdx(selected ? null : idx)}
-                  className={`flex min-h-[118px] cursor-pointer flex-col items-center justify-center gap-1.5 rounded-2xl border-2 border-dashed p-3 text-center transition ${
-                    selected
-                      ? 'border-amber-900 bg-[#FDE68A]'
-                      : 'border-amber-900/45 bg-[#FEF3C7]/60 hover:bg-[#FEF3C7]'
-                  }`}
-                >
-                  <div className="flex h-9 w-9 items-center justify-center rounded-full border-2 border-amber-900 bg-[#FFFBEB] text-amber-900">
-                    <Plus className="h-4 w-4" />
-                  </div>
-                  <span className="font-display text-xs font-bold text-amber-950">
-                    Slot {idx + 1} Empty
-                  </span>
-                  <span className="text-[11px] font-bold text-[#EA580C]">Tap to Cook</span>
-                </button>
-              );
-            }
-
+          if (!slot.recipeId) {
+            const selected = pickingSlotIdx === idx;
             return (
-              <div
+              <button
                 key={idx}
-                className={`flex min-h-[118px] flex-col justify-between rounded-2xl border-2 p-3 ${
-                  isDone
-                    ? 'border-emerald-800 bg-emerald-50 shadow-md'
-                    : 'border-amber-900 bg-[#FEF3C7]'
+                type="button"
+                aria-pressed={selected}
+                onClick={() => setPickingSlotIdx(selected ? null : idx)}
+                className={`flex min-h-[124px] flex-col items-center justify-center gap-1.5 rounded-[22px] p-3.5 text-center transition ${
+                  selected
+                    ? 'cozy-ring bg-cream-light'
+                    : 'bg-slot/90 shadow-[inset_0_0_0_2px_var(--color-slot-ring)] hover:bg-cream-deep'
                 }`}
               >
-                <div className="flex items-center gap-2">
-                  <span className="text-2xl">{recipe?.emoji}</span>
-                  <div className="min-w-0">
-                    <div className="truncate font-display text-xs font-bold text-amber-950">
-                      {recipe?.name}
-                    </div>
-                    <div className="text-[10px] font-bold text-amber-800">Slot {idx + 1}</div>
+                <div
+                  className={`flex h-10 w-10 items-center justify-center rounded-full transition ${
+                    selected ? 'bg-honey text-espresso' : 'bg-cream-light text-ink-soft'
+                  }`}
+                >
+                  <Plus className="h-4 w-4" strokeWidth={2.5} />
+                </div>
+                <span className="font-display text-xs font-bold text-espresso">
+                  Slot {idx + 1} Empty
+                </span>
+                <span className="text-[11px] font-bold text-amber-ink">
+                  {selected ? 'Choosing Recipe…' : 'Tap to Cook'}
+                </span>
+              </button>
+            );
+          }
+
+          return (
+            <div
+              key={idx}
+              className={`flex min-h-[124px] flex-col justify-between rounded-[22px] bg-cream-light p-3.5 transition ${
+                isDone ? 'cozy-ring' : ''
+              }`}
+            >
+              <div className="flex items-center gap-2.5">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-slot/70">
+                  {recipe && <GameArtIcon type="recipe" id={recipe.id} className="h-7 w-7" />}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <div className="truncate font-display text-xs font-bold text-espresso">
+                    {recipe?.name}
+                  </div>
+                  <div className="mt-0.5 flex items-center gap-1.5">
+                    <span className="text-[10px] font-bold text-taupe">Slot {idx + 1}</span>
+                    {isDone && (
+                      <span className="rounded-full bg-sage-soft px-1.5 py-0.5 text-[10px] font-extrabold text-sage-deep">
+                        Ready
+                      </span>
+                    )}
                   </div>
                 </div>
-
-                {isDone ? (
-                  <button
-                    type="button"
-                    onClick={() => collectApplianceBatch(target, idx)}
-                    className="mt-2 w-full animate-bounce cursor-pointer rounded-xl border-2 border-b-4 border-amber-950 bg-[#10B981] px-2 py-1.5 text-xs font-extrabold text-white shadow-sm hover:bg-emerald-600"
-                  >
-                    Collect Batch
-                  </button>
-                ) : (
-                  <div className="mt-2">
-                    <div className="flex items-center justify-between text-xs font-extrabold text-[#EA580C]">
-                      <span className="flex items-center gap-1">
-                        <Clock className="h-3.5 w-3.5" />
-                        {formatRemaining(remainingMs)}
-                      </span>
-                      <span>{pct}%</span>
-                    </div>
-                    <div className="mt-1 h-2 w-full overflow-hidden rounded-full border border-amber-900/40 bg-[#FFFBEB]">
-                      <div
-                        className="h-full rounded-full bg-[#EA580C] transition-all duration-500"
-                        style={{ width: `${pct}%` }}
-                      />
-                    </div>
-                  </div>
-                )}
               </div>
-            );
-          })}
-        </div>
 
-        {/* Compatible Unlocked Recipe Picker */}
-        {showRecipePicker && (
-          <div className="mt-4 rounded-2xl border-2 border-amber-900 bg-[#FEF3C7] p-3.5">
-            <div className="flex items-center justify-between">
-              <h3 className="font-display text-sm font-bold text-amber-950">
-                Choose Recipe for Slot {pickingSlotIdx + 1}
-              </h3>
-              <button
-                type="button"
-                onClick={() => setPickingSlotIdx(null)}
-                className="cursor-pointer text-xs font-extrabold text-amber-800 hover:underline"
-              >
-                Cancel
-              </button>
+              {isDone ? (
+                <button
+                  type="button"
+                  onClick={() => collectApplianceBatch(target, idx)}
+                  className="cozy-pill cozy-pill-honey mt-3 w-full py-2 text-xs"
+                >
+                  <Sparkles className="h-3.5 w-3.5" />
+                  <span>Collect Batch</span>
+                </button>
+              ) : (
+                <div className="mt-3">
+                  <div className="flex items-center justify-between text-xs font-extrabold tabular-nums text-amber-ink">
+                    <span className="flex items-center gap-1">
+                      <Clock className="h-3.5 w-3.5" />
+                      {formatRemaining(remainingMs)}
+                    </span>
+                    <span className="text-taupe">{pct}%</span>
+                  </div>
+                  <div className="cozy-track mt-1.5">
+                    <span style={{ width: `${pct}%` }} />
+                  </div>
+                </div>
+              )}
             </div>
+          );
+        })}
+      </div>
 
-            <div className="cozy-scroll mt-2.5 max-h-[200px] space-y-2 overflow-y-auto pr-1">
+      {/* Compatible Unlocked Recipe Picker */}
+      {showRecipePicker && (
+        <div className="cozy-well mt-4 animate-rise-in p-3.5">
+          <div className="cozy-ruled flex items-center justify-between pb-2.5">
+            <h3 className="font-display text-sm font-bold text-espresso">
+              Choose Recipe for Slot {pickingSlotIdx + 1}
+            </h3>
+            <button
+              type="button"
+              onClick={() => setPickingSlotIdx(null)}
+              className="cozy-pill cozy-pill-soft px-3 py-1.5 text-xs"
+            >
+              Cancel
+            </button>
+          </div>
+
+          {compatibleRecipes.length === 0 ? (
+            <p className="py-6 text-center text-xs font-bold text-taupe">
+              No unlocked recipes for this appliance yet.
+            </p>
+          ) : (
+            <div className="cozy-scroll mt-3 max-h-[220px] space-y-2.5 overflow-y-auto pr-1">
               {compatibleRecipes.map((recipe) => {
                 const ingEntries = Object.entries(recipe.ingredients);
                 const hasAllIngredients = ingEntries.every(([ingId, qty]) => {
@@ -219,64 +279,73 @@ export default function ApplianceModal({ target, onClose }) {
                 return (
                   <div
                     key={recipe.id}
-                    className="flex flex-col justify-between gap-2 rounded-2xl border-2 border-amber-900/35 bg-[#FFFBEB] p-2.5 sm:flex-row sm:items-center"
+                    className="flex flex-col justify-between gap-2.5 rounded-[20px] bg-card p-3 sm:flex-row sm:items-center"
                   >
                     <div className="flex items-start gap-2.5">
-                      <span className="text-2xl">{recipe.emoji}</span>
-                      <div>
-                        <div className="font-display text-sm font-bold text-amber-950">
+                      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-cream-light text-2xl">
+                        <GameArtIcon type="recipe" id={recipe.id} className="h-8 w-8" />
+                      </span>
+                      <div className="min-w-0">
+                        <div className="font-display text-sm font-bold text-espresso">
                           {recipe.name}
                         </div>
-                        <div className="mt-0.5 flex flex-wrap gap-1.5">
+                        <div className="mt-1 flex flex-wrap gap-1.5">
                           {ingEntries.map(([ingId, qty]) => {
-                            const invItem = state.inventory.ingredients.find((i) => i.id === ingId);
+                            const invItem = state.inventory.ingredients.find(
+                              (i) => i.id === ingId
+                            );
                             const ok = (invItem?.qty ?? 0) >= qty;
                             return (
                               <span
                                 key={ingId}
-                                className={`rounded-lg border px-1.5 py-0.5 text-[10px] font-extrabold ${
+                                className={`rounded-full px-2 py-0.5 text-[10px] font-extrabold ${
                                   ok
-                                    ? 'border-emerald-700/30 bg-emerald-50 text-emerald-800'
-                                    : 'border-rose-700/30 bg-rose-50 text-rose-700'
+                                    ? 'bg-sage-soft text-sage-deep'
+                                    : 'bg-coral-soft text-coral'
                                 }`}
                               >
-                                {invItem?.icon} {invItem?.name} {invItem?.qty ?? 0}/{qty}
+                                <GameArtIcon type="ingredient" id={ingId} className="inline h-4 w-4" /> {invItem?.name} {invItem?.qty ?? 0}/{qty}
                               </span>
                             );
                           })}
                         </div>
-                        <div className="mt-1 text-[10px] font-extrabold text-[#4A3525]">
-                          Yield: ×{recipe.batchYield} • Sell: {recipe.unitPrice}g ea
-                          {' • '}{recipe.xpPerUnit} XP / {recipe.repPerUnit} Rep per unit
+                        <div className="mt-1 text-[11px] font-bold text-taupe">
+                          Yield: ×{recipe.batchYield} · Sell:{' '}
+                          <span className="text-amber-ink">{recipe.unitPrice}g ea</span> ·{' '}
+                          {recipe.xpPerUnit} XP / {recipe.repPerUnit} Rep per unit
                         </div>
                       </div>
                     </div>
 
-                    <button
-                      type="button"
-                      disabled={!hasAllIngredients}
-                      onClick={() => {
-                        startApplianceJob(target.row, target.col, pickingSlotIdx, recipe.id);
-                        setPickingSlotIdx(null);
-                      }}
-                      className={`shrink-0 rounded-xl border-2 px-3 py-1.5 text-xs font-extrabold transition ${
-                        hasAllIngredients
-                          ? 'cursor-pointer border-b-4 border-amber-900 bg-[#EA580C] text-white hover:bg-orange-600'
-                          : 'cursor-not-allowed border-amber-900/20 bg-amber-100 text-amber-800/50'
-                      }`}
-                    >
-                      <span className="flex items-center gap-1">
+                    <div className="flex shrink-0 flex-col items-end gap-1">
+                      <button
+                        type="button"
+                        disabled={!hasAllIngredients}
+                        title={!hasAllIngredients ? 'Missing required ingredients' : undefined}
+                        onClick={() => {
+                          startApplianceJob(target.row, target.col, pickingSlotIdx, recipe.id);
+                          setPickingSlotIdx(null);
+                        }}
+                        className={`cozy-pill px-3.5 py-2 text-xs ${
+                          hasAllIngredients ? 'cozy-pill-dark' : 'cozy-pill-soft'
+                        }`}
+                      >
                         <Sparkles className="h-3.5 w-3.5" />
-                        Cook ({recipe.durationSec}s)
-                      </span>
-                    </button>
+                        <span>Cook ({recipe.durationSec}s)</span>
+                      </button>
+                      {!hasAllIngredients && (
+                        <span className="text-[10px] font-bold text-coral">
+                          Missing ingredients
+                        </span>
+                      )}
+                    </div>
                   </div>
                 );
               })}
             </div>
-          </div>
-        )}
-      </div>
-    </div>
+          )}
+        </div>
+      )}
+    </CozyModal>
   );
 }
