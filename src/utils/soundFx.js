@@ -17,6 +17,8 @@ const FILE_SFX = {
   'failed-discovery': 'failed discovery.wav',
   'return-item': "'X'.wav",
   'appliance-process': 'appliance process.wav',
+  collection: 'collection.wav',
+  'hud-back': 'general hud back sfx.wav',
 };
 
 let audioCtx = null;

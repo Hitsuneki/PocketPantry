@@ -2413,6 +2413,7 @@ export function GameProvider({ children, initialState, isAdmin = false, hasDevAc
               counterCell?.counterCol === payingGuestSpot.counterCol
           );
           if (payingGuest && cashierAtPayingCounter) {
+            playSfx('collection', prev.settings);
             const purchase = getCustomerPurchaseDetails(payingGuest, prev.recipes);
             const varietyRep = getMenuVarietyRep(
               payingGuest.purchase || {
@@ -3383,7 +3384,7 @@ export function GameProvider({ children, initialState, isAdmin = false, hasDevAc
         const member = (prev.staffRoster || []).find((m) => m.id === staffId);
         if (!member || member.tipsEarned <= 0) return prev;
         const amount = member.tipsEarned;
-        playSfx('collect', prev.settings);
+        playSfx('collection', prev.settings);
         pushToast(`Collected ${amount} Gold in tips from ${member.name}!`, 'amber');
         return {
           ...prev,
@@ -3499,7 +3500,7 @@ export function GameProvider({ children, initialState, isAdmin = false, hasDevAc
         const earnedRep = Math.round(purchase.rep * varietyRep.multiplier * petRepMult * harmonyMult) + whimTrack.trioBonusRep + ecoStatus.farmFreshRepBonus;
         const earnedXp = Math.round(purchase.xp * (1 + petXpPct / 100));
 
-        playSfx('collect', prev.settings);
+        playSfx('collection', prev.settings);
         pushToast(
           purchase.isCombo
             ? `Food + Brew Combo (+20% Tip)! +${earnedGold}G from ${guest.name}`
