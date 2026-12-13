@@ -8,6 +8,7 @@ import {
   ShoppingBasket,
   Trash2,
   Users,
+  X,
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
@@ -52,7 +53,7 @@ function getTileScreenPos(row, col) {
   };
 }
 
-export default function CafeViewport() {
+export default function CafeViewport({ selectedTile, setSelectedTile }) {
   const {
     state,
     now,
@@ -88,7 +89,6 @@ export default function CafeViewport() {
   const panStartRef = useRef(null);
 
   const [hoveredTile, setHoveredTile] = useState(null);
-  const [selectedTile, setSelectedTile] = useState(null);
   const [openAppliance, setOpenAppliance] = useState(null);
   const [autoCutaway, setAutoCutaway] = useState(true);
   const [moveSource, setMoveSource] = useState(null);
@@ -275,7 +275,15 @@ export default function CafeViewport() {
       if (e.key === 'Escape') {
         setMoveSource(null);
         setSelectedTile(null);
-        setSelectedTool({ toolMode: 'place' });
+        setSelectedTool({
+          toolMode: 'select',
+          tab: null,
+          itemId: null,
+          baseType: null,
+          stashId: null,
+          theme_id: null,
+          variant_id: null,
+        });
       } else if (e.key.toLowerCase() === 'm') {
         setMoveSource(null);
         setSelectedTool({ toolMode: 'move' });
@@ -367,6 +375,14 @@ export default function CafeViewport() {
 
     if (state.customizeOpen) {
       const { tab, itemId, stashId, facing, toolMode = 'place' } = state.selectedTool;
+
+      if (toolMode === 'select') {
+        const hasMarker =
+          (state.entrancePos?.row === row && state.entrancePos?.col === col) ||
+          (state.exitPos?.row === row && state.exitPos?.col === col);
+        setSelectedTile(cell.objectType || hasMarker ? { row, col } : null);
+        return;
+      }
 
       if (toolMode === 'move') {
         const hasEntrance =
@@ -585,6 +601,19 @@ export default function CafeViewport() {
     }
     return stock;
   }, [state.grid]);
+  const workspaceAppliances = useMemo(
+    () =>
+      (state.grid || []).flatMap((cells, row) =>
+        (cells || [])
+          .map((cell, col) =>
+            APPLIANCE_TYPES.includes(cell.objectType) && cell.applianceState
+              ? { cell, row, col }
+              : null
+          )
+          .filter(Boolean)
+      ),
+    [state.grid]
+  );
   const storageUsed = storageInfo?.usage?.totalUsed || 0;
   const storageCapacity = storageInfo?.capacities?.total || 0;
   const selectedTab = state.selectedTool?.tab;
@@ -674,6 +703,58 @@ export default function CafeViewport() {
         isPanning ? 'cursor-grabbing' : isSpacePressed ? 'cursor-grab' : ''
       }`}
     >
+      {!state.customizeOpen && workspaceAppliances.length > 0 && (
+        <section
+          aria-label="Cafe workspaces"
+          className="pointer-events-auto fixed bottom-[76px] left-1/2 z-[35] flex max-w-[94vw] -translate-x-1/2 items-center gap-1 overflow-x-auto rounded-full border border-[#D9C8A8] bg-[#FFF9EC]/95 px-2 py-1 shadow-lg backdrop-blur-sm"
+        >
+          <span className="shrink-0 px-2 text-[10px] font-extrabold tracking-wide text-[#70543C]">
+            Workspaces
+          </span>
+          <span aria-hidden="true" className="h-4 w-px shrink-0 bg-[#D9C8A8]" />
+          {workspaceAppliances.map(({ cell, row, col }) => {
+            const slots = cell.applianceState.slots || [];
+            const readyCount = slots.filter(
+              (slot) => slot.recipeId && slot.completesAt && now >= slot.completesAt
+            ).length;
+            const cookingCount = slots.filter(
+              (slot) => slot.recipeId && slot.completesAt && now < slot.completesAt
+            ).length;
+            const label = cell.objectType === 'coffee_machine'
+              ? 'Brewer'
+              : cell.objectType.charAt(0).toUpperCase() + cell.objectType.slice(1);
+            const status = readyCount > 0
+              ? String(readyCount) + ' ready'
+              : cookingCount > 0
+                ? 'Cooking'
+                : 'Ready to use';
+            return (
+              <button
+                key={String(row) + '-' + String(col)}
+                type="button"
+                onClick={() => setOpenAppliance({ row, col })}
+                aria-label={'Open ' + label + ', ' + status}
+                title={label + ' · ' + status}
+                className="flex h-7 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-[11px] font-bold text-[#563D2D] transition hover:bg-[#F3E7CE] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9C7047]"
+              >
+                <span
+                  aria-hidden="true"
+                  className={'h-1.5 w-1.5 rounded-full ' + (readyCount ? 'bg-emerald-600' : cookingCount ? 'bg-amber-500' : 'bg-[#B9A58B]')}
+                />
+                <span>{label}</span>
+                {readyCount > 0 && (
+                  <span className="rounded-full bg-emerald-100 px-1.5 text-[9px] leading-4 text-emerald-800">
+                    {readyCount}
+                  </span>
+                )}
+                {cookingCount > 0 && readyCount === 0 && (
+                  <span className="sr-only">Cooking</span>
+                )}
+              </button>
+            );
+          })}
+        </section>
+      )}
       {state.customizeOpen ? (
         <div className="pointer-events-none absolute left-4 right-[416px] top-[72px] z-30 flex flex-col items-center gap-2">
           {/* Live Telemetry & Utility Controls */}
@@ -1395,12 +1476,12 @@ export default function CafeViewport() {
                   {counterCount === 0
                     ? 'No Counter! Place a Counter'
                     : bonuses.hasActiveCashier
-                      ? 'Checking out…'
+                      ? 'Waiting for cashier…'
                       : 'Ready to pay'}
                 </div>
               )}
 
-              {/* Manual Counter Checkout Fallback when no Cashier is on shift */}
+              {/* Manual checkout stays available while the cashier is away or off shift. */}
               {isPaying && (
                 <button
                   type="button"
@@ -1411,7 +1492,7 @@ export default function CafeViewport() {
                   }`}
                 >
                   <GameIcon name="gold" className="h-3 w-3" />
-                  <span>{bonuses.hasActiveCashier ? 'Checking Out…' : 'Collect!'}</span>
+                  <span>Collect!</span>
                 </button>
               )}
             </div>
@@ -1573,16 +1654,47 @@ export default function CafeViewport() {
             type="button"
             onClick={() => {
               setMoveSource(null);
-              setSelectedTool({ toolMode: 'place' });
+              setSelectedTool({
+                toolMode: 'select',
+                tab: null,
+                itemId: null,
+                baseType: null,
+                stashId: null,
+                theme_id: null,
+                variant_id: null,
+              });
             }}
             className={`cozy-pill px-4 py-2.5 text-xs ${
-              (state.selectedTool.toolMode || 'place') === 'place'
+              state.selectedTool.toolMode === 'select'
                 ? 'cozy-pill-dark'
                 : 'cozy-pill-soft'
             }`}
           >
             <MousePointer className="h-3.5 w-3.5" />
             <span className="font-display">Select [Esc]</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setSelectedTile(null);
+              setMoveSource(null);
+              setSelectedTool({
+                toolMode: 'select',
+                tab: null,
+                itemId: null,
+                baseType: null,
+                stashId: null,
+                theme_id: null,
+                variant_id: null,
+              });
+            }}
+            aria-label="Deselect current item and return to selection mode"
+            title="Deselect current item"
+            className="cozy-pill cozy-pill-soft px-3 py-2.5 text-xs"
+          >
+            <X className="h-3.5 w-3.5" />
+            <span className="font-display">Deselect</span>
           </button>
 
           <button

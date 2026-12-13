@@ -981,10 +981,8 @@ export function createInitialGameState() {
     market: createInitialMarketState(),
     customers: [],
     lastApothecaryResult: null,
-    sparkles: [
-      { id: 'sp_1', row: 6, col: 5, stainVariant: 0 },
-      { id: 'sp_2', row: 8, col: 7, stainVariant: 2 },
-    ],
+    sparkles: [],
+    recentCafeSales: [],
     tasks: structuredClone(INITIAL_TASKS),
     mail: structuredClone(INITIAL_MAIL),
     stats: {

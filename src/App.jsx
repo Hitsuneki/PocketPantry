@@ -86,6 +86,7 @@ function MasterGameShell({ onLogout, isAdmin = false }) {
   } = useGame();
   const { notifyAction } = useTutorial();
   const [utilityModal, setUtilityModal] = useState(null); // 'market' | 'staff' | null
+  const [selectedCafeTile, setSelectedCafeTile] = useState(null);
 
   const isCafeMode = state.activeMode === 'Cafe';
   const isCustomizing = isCafeMode && state.customizeOpen;
@@ -133,7 +134,9 @@ function MasterGameShell({ onLogout, isAdmin = false }) {
     <div className="relative h-screen w-screen overflow-hidden bg-cream text-espresso">
       {/* Main Viewport Layer */}
       <main className="h-full w-full overflow-hidden">
-        {state.activeMode === 'Cafe' && <CafeViewport />}
+        {state.activeMode === 'Cafe' && (
+          <CafeViewport selectedTile={selectedCafeTile} setSelectedTile={setSelectedCafeTile} />
+        )}
         {state.activeMode === 'Garden' && <ForageView />}
         {state.activeMode === 'Bake' &&
           (state.kitchenSubView === 'cook' ? <CookView /> : <BakeView />)}
@@ -202,7 +205,9 @@ function MasterGameShell({ onLogout, isAdmin = false }) {
         )}
 
         {/* Right-Hand Scalloped Customize Drawer */}
-        {isCustomizing && <CustomizeDrawer />}
+        {isCustomizing && (
+          <CustomizeDrawer onItemSelected={() => setSelectedCafeTile(null)} />
+        )}
 
         {/* Market & Staff Modals */}
         {!isCustomizing && utilityModal === 'market' && (
@@ -277,14 +282,14 @@ export default function App() {
       if (response.game?.stateSnapshot) {
         const migrated = migrateSavedState(response.game.stateSnapshot);
         const serverGarden = mergeServerGardenData(response.game.garden);
-        const serverStains = Array.isArray(response.game.stains) && response.game.stains.length > 0
+        const serverStains = (Array.isArray(response.game.stains) && response.game.stains.length > 0
           ? response.game.stains.map((s) => ({
               id: s.stain_key,
               row: Number(s.row_idx),
               col: Number(s.col_idx),
               stainVariant: Number(s.stain_variant ?? 0),
             }))
-          : migrated.sparkles;
+          : migrated.sparkles).filter((stain) => !['sp_1', 'sp_2'].includes(stain.id));
         setInitialGameState({
           ...migrated,
           ...(serverGarden
