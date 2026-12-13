@@ -29,6 +29,11 @@ try {
     } catch (Throwable) {
         // Role column may not be migrated yet; run backend/migrations/005_user_roles.sql.
     }
+    try {
+        $pdo->prepare('UPDATE users SET is_dev = 1, dev_unlocks_active = 1 WHERE id = :uid')->execute(['uid' => $uid]);
+    } catch (Throwable) {
+        // Dev flag columns may not be migrated yet; run backend/migrations/008_progression_and_themes.sql.
+    }
 
     $profile = $pdo->prepare('INSERT INTO player_profiles (user_id, cafe_name, level, xp, gold, reputation) VALUES (:uid, :name, 1, 20, 320, 15) ON DUPLICATE KEY UPDATE cafe_name = VALUES(cafe_name)');
     $profile->execute(['uid' => $uid, 'name' => 'Pippin Hearth Café']);

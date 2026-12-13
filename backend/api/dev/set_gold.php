@@ -5,6 +5,7 @@ require_once __DIR__ . '/../../middleware/auth_guard.php';
 require_once __DIR__ . '/../../config/database.php';
 require_once __DIR__ . '/../../helpers/response.php';
 require_once __DIR__ . '/../../helpers/validator.php';
+require_once __DIR__ . '/../../helpers/auth_helper.php';
 
 if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') jsonError('Method not allowed.', 405);
 
@@ -25,8 +26,9 @@ try {
     $pdo = db();
     $uid = (int)$_SESSION['user_id'];
 
-    $devCheck=$pdo->prepare('SELECT is_dev FROM users WHERE id=:uid'); $devCheck->execute(['uid'=>$uid]);
-    if ((int)$devCheck->fetchColumn() !== 1) jsonError('Forbidden: developer access required.', 403);
+    if (!hasDevAccess($pdo, $uid)) {
+        jsonError('Forbidden: admin or developer access required.', 403);
+    }
 
     $pdo->beginTransaction();
 

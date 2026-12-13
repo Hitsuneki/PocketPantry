@@ -1,8 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Flame, LayoutGrid, Package, Sparkles, Sprout } from 'lucide-react';
 import { CAULDRON_FORMULAS, RUNE_ALTAR_FORMULAS } from '../data/apothecary';
+import { INGREDIENT_CATALOG } from '../data/catalog';
 import { COOK_RECIPES, sortItemIds } from '../data/recipes';
-import { getStationTheme } from '../data/stationThemes';
+import {
+  DEFAULT_STATION_BACKGROUNDS,
+  WORKSTATION_BACKGROUNDS,
+  getStationTheme,
+  getWorkstationBackground,
+} from '../data/stationThemes';
 import { useGame } from '../context/useGame';
 import { useTutorial } from '../context/useTutorial';
 import { playSfx } from '../utils/soundFx';
@@ -56,6 +62,7 @@ export function useWorkstation(stationId) {
     clearApothecaryResult,
     setKitchenSubView,
     setAlchemySubView,
+    updateSettings,
     pushToast,
   } = useGame();
 
@@ -68,24 +75,29 @@ export function useWorkstation(stationId) {
 
   const [trackedStationId, setTrackedStationId] = useState(theme.id);
   const [slots, setSlots] = useState(() => Array(theme.slotCount).fill(null));
+  const [batchCount, setBatchCount] = useState(1);
   const [lastPoppedSlot, setLastPoppedSlot] = useState(null);
   const [activeCategory, setActiveCategory] = useState('all');
   const [search, setSearch] = useState('');
   const [crafting, setCrafting] = useState(false);
+  const [revealing, setRevealing] = useState(false);
   const [craftProgress, setCraftProgress] = useState(0);
   const [messageIndex, setMessageIndex] = useState(0);
 
   const rafRef = useRef(null);
   const msgTimerRef = useRef(null);
+  const revealTimerRef = useRef(null);
 
   // Reset local state during render if the hook is reused across station IDs
   if (trackedStationId !== theme.id) {
     setTrackedStationId(theme.id);
     setSlots(Array(theme.slotCount).fill(null));
+    setBatchCount(1);
     setLastPoppedSlot(null);
     setActiveCategory('all');
     setSearch('');
     setCrafting(false);
+    setRevealing(false);
     setCraftProgress(0);
     setMessageIndex(0);
   }
@@ -95,8 +107,11 @@ export function useWorkstation(stationId) {
     return () => {
       if (rafRef.current) cancelAnimationFrame(rafRef.current);
       if (msgTimerRef.current) clearInterval(msgTimerRef.current);
+      if (revealTimerRef.current) clearTimeout(revealTimerRef.current);
     };
   }, [theme.id]);
+
+  const isBusy = crafting || revealing;
 
   // Inventory materials available for this workstation
   const materials = useMemo(() => {
@@ -156,7 +171,7 @@ export function useWorkstation(stationId) {
 
   const addMaterial = useCallback(
     (itemId) => {
-      if (crafting) return;
+      if (isBusy) return;
       const item = materials.find((entry) => entry.id === itemId);
       if (!item || (slottedCounts[itemId] || 0) >= item.qty) return;
       const openIndex = slots.findIndex((slot) => slot === null);
@@ -166,26 +181,30 @@ export function useWorkstation(stationId) {
       setSlots((current) =>
         current.map((slot, index) => (index === openIndex ? itemId : slot))
       );
+      setBatchCount(1);
       setLastPoppedSlot({ index: openIndex, stamp: Date.now() });
     },
-    [crafting, materials, slottedCounts, slots, state.settings]
+    [isBusy, materials, slottedCounts, slots, state.settings]
   );
 
   const removeSlot = useCallback(
     (index) => {
-      if (crafting) return;
+      if (isBusy) return;
+      if (slots[index]) playSfx('return-item', state.settings);
       setSlots((current) =>
         current.map((slot, slotIndex) => (slotIndex === index ? null : slot))
       );
+      setBatchCount(1);
     },
-    [crafting]
+    [isBusy, slots, state.settings]
   );
 
   const clearSlots = useCallback(() => {
-    if (crafting) return;
+    if (isBusy) return;
     setSlots(Array(theme.slotCount).fill(null));
+    setBatchCount(1);
     setLastPoppedSlot(null);
-  }, [crafting, theme.slotCount]);
+  }, [isBusy, theme.slotCount]);
 
   // Live Recipe / Formula / Rune matching
   const outcomePreview = useMemo(() => {
@@ -334,7 +353,174 @@ export function useWorkstation(stationId) {
   const isStationLocked =
     state.player.level < theme.unlockLevel && !state.devUnlocksActive;
   const neededCount = Math.max(0, theme.minRequired - slottedIds.length);
-  const canCraft = !crafting && !isStationLocked && slottedIds.length >= theme.minRequired;
+  const canCraft = !isBusy && !isStationLocked && slottedIds.length >= theme.minRequired;
+
+  // Lookup map of owned quantities & display names across ingredients and runes
+  const inventoryLookup = useMemo(() => {
+    const map = new Map();
+    for (const item of state.inventory?.ingredients || []) {
+      map.set(item.id, { name: item.name, qty: Number(item.qty) || 0 });
+    }
+    for (const item of state.inventory?.runes || []) {
+      map.set(item.id, { name: item.name, qty: Number(item.qty) || 0 });
+    }
+    return map;
+  }, [state.inventory?.ingredients, state.inventory?.runes]);
+
+  // Compute maximum craftable batches for an arbitrary input ID list
+  const computeMaxBatches = useCallback(
+    (inputIds) => {
+      if (!Array.isArray(inputIds) || inputIds.length === 0) return 0;
+      const req = inputIds.reduce((acc, id) => {
+        acc[id] = (acc[id] || 0) + 1;
+        return acc;
+      }, {});
+      let limit = 99;
+      for (const [id, needed] of Object.entries(req)) {
+        const owned = inventoryLookup.get(id)?.qty || 0;
+        limit = Math.min(limit, Math.floor(owned / needed));
+      }
+      return Math.max(0, limit);
+    },
+    [inventoryLookup]
+  );
+
+  // Max batch count for the currently slotted combination (only enabled for already-discovered items)
+  const maxBatchCount = useMemo(() => {
+    if (!outcomePreview?.known || slottedIds.length < theme.minRequired) return 1;
+    return Math.max(1, computeMaxBatches(slottedIds));
+  }, [computeMaxBatches, outcomePreview?.known, slottedIds, theme.minRequired]);
+
+  const effectiveBatchCount = outcomePreview?.known
+    ? Math.max(1, Math.min(maxBatchCount, batchCount))
+    : 1;
+
+  // All already-discovered recipes / formulas for this workstation (for one-click Batch Craft modal)
+  const discoveredFormulas = useMemo(() => {
+    const discoveries = state.firstDiscoveries || {};
+    const combos = state.discoveredCombinations || [];
+    const buildInputs = (inputs) => {
+      const grouped = inputs.reduce((acc, id) => {
+        acc[id] = (acc[id] || 0) + 1;
+        return acc;
+      }, {});
+      return Object.entries(grouped).map(([id, needed]) => {
+        const ownedEntry = inventoryLookup.get(id);
+        const fallbackName =
+          ownedEntry?.name ||
+          INGREDIENT_CATALOG[id]?.name ||
+          RUNE_ALTAR_FORMULAS.find((f) => f.output?.id === id)?.output?.name ||
+          id.replaceAll('_', ' ');
+        return {
+          id,
+          name: fallbackName,
+          needed,
+          owned: ownedEntry?.qty || 0,
+        };
+      });
+    };
+
+    const items = [];
+
+    if (isKitchen) {
+      for (const recipe of COOK_RECIPES) {
+        if (recipe.stationWing !== theme.id) continue;
+        if (!discoveries[recipe.id]) continue;
+        items.push({
+          id: recipe.id,
+          name: recipe.name,
+          subtitle: recipe.fantasyCategory || `${theme.subtitle} Dish`,
+          artType: 'recipe',
+          artId: recipe.id,
+          inputs: recipe.ingredients,
+          yieldPerBatch: recipe.batchYield || 1,
+          maxBatches: computeMaxBatches(recipe.ingredients),
+          inputDetails: buildInputs(recipe.ingredients),
+        });
+      }
+    } else if (theme.id === 'cauldron') {
+      for (const brew of COOK_RECIPES) {
+        if (brew.fantasyType !== 'cauldron_brews') continue;
+        if (!discoveries[brew.id]) continue;
+        items.push({
+          id: brew.id,
+          name: brew.name,
+          subtitle: 'Cauldron Brew · Café Stock',
+          artType: 'recipe',
+          artId: brew.id,
+          inputs: brew.ingredients,
+          yieldPerBatch: brew.batchYield || 3,
+          maxBatches: computeMaxBatches(brew.ingredients),
+          inputDetails: buildInputs(brew.ingredients),
+        });
+      }
+      for (const formula of CAULDRON_FORMULAS) {
+        const isKnown =
+          Boolean(discoveries[formula.id]) ||
+          Boolean(discoveries[formula.output?.id]) ||
+          combos.some((c) => c.formulaId === formula.id);
+        if (!isKnown) continue;
+        items.push({
+          id: formula.id,
+          name: formula.output.name,
+          subtitle: formula.output.type === 'seed' ? 'Evolved Flora Seed' : 'Synthesized Pantry Good',
+          artType: formula.output.type === 'rune' ? 'rune' : formula.output.type,
+          artId: formula.output.id,
+          inputs: formula.inputs,
+          yieldPerBatch: 1,
+          maxBatches: computeMaxBatches(formula.inputs),
+          inputDetails: buildInputs(formula.inputs),
+        });
+      }
+    } else {
+      for (const formula of RUNE_ALTAR_FORMULAS) {
+        const isKnown =
+          Boolean(discoveries[formula.id]) ||
+          Boolean(discoveries[formula.output?.id]) ||
+          combos.some((c) => c.formulaId === formula.id);
+        if (!isKnown) continue;
+        items.push({
+          id: formula.id,
+          name: formula.output.name,
+          subtitle: formula.fantasyCategory || 'Arcane Rune',
+          artType: 'rune',
+          artId: formula.output.id,
+          inputs: formula.inputs,
+          yieldPerBatch: 1,
+          maxBatches: computeMaxBatches(formula.inputs),
+          inputDetails: buildInputs(formula.inputs),
+        });
+      }
+    }
+
+    return items.sort((a, b) => {
+      if ((b.maxBatches > 0) !== (a.maxBatches > 0)) return b.maxBatches > 0 ? 1 : -1;
+      return a.name.localeCompare(b.name);
+    });
+  }, [
+    computeMaxBatches,
+    inventoryLookup,
+    isKitchen,
+    state.discoveredCombinations,
+    state.firstDiscoveries,
+    theme.id,
+    theme.subtitle,
+  ]);
+
+  const loadDiscoveredFormula = useCallback(
+    (formula, desiredBatch = 1) => {
+      if (isBusy || !formula?.inputs?.length) return;
+      const padded = Array.from(
+        { length: theme.slotCount },
+        (_, idx) => formula.inputs[idx] || null
+      );
+      playSfx('pop', state.settings);
+      setSlots(padded);
+      setBatchCount(Math.max(1, Math.min(formula.maxBatches || 1, desiredBatch)));
+      setLastPoppedSlot({ index: Math.max(0, formula.inputs.length - 1), stamp: Date.now() });
+    },
+    [isBusy, state.settings, theme.slotCount]
+  );
 
   // Normalize crafting result from GameContext
   const rawResult = isKitchen ? state.lastCookResult : state.lastApothecaryResult;
@@ -348,6 +534,8 @@ export function useWorkstation(stationId) {
         : null;
       const isNoDiscovery = rawResult.type === 'no_discovery';
       const isDiscovery = rawResult.type === 'discovery';
+      const yieldQty = rawResult.yieldQty || recipe?.batchYield || 1;
+      const isMultiBatch = (rawResult.batchCount || 1) > 1;
 
       return {
         id: rawResult.id,
@@ -356,9 +544,15 @@ export function useWorkstation(stationId) {
           ? 'First Discovery Bonus!'
           : isNoDiscovery
             ? 'No Match'
-            : 'Fresh Batch Ready!',
+            : isMultiBatch
+              ? `Batch Ready (×${rawResult.batchCount})!`
+              : 'Fresh Batch Ready!',
         categoryBadge: recipe?.fantasyCategory || null,
-        name: recipe?.name || 'No Discovery',
+        name: recipe
+          ? isMultiBatch
+            ? `${recipe.name} ×${yieldQty}`
+            : recipe.name
+          : 'No Discovery',
         message: rawResult.message,
         stars: isNoDiscovery ? 0 : isDiscovery ? 5 : 4,
         artType: recipe ? 'recipe' : 'none',
@@ -371,6 +565,7 @@ export function useWorkstation(stationId) {
 
     const isNoDiscovery = rawResult.type === 'no_discovery';
     const isDiscovery = Boolean(rawResult.isNewDiscovery);
+    const isMultiBatch = (rawResult.batchCount || 1) > 1;
     return {
       id: rawResult.id,
       status: isDiscovery ? 'discovery' : isNoDiscovery ? 'no_discovery' : 'success',
@@ -378,7 +573,9 @@ export function useWorkstation(stationId) {
         ? 'First Discovery Bonus!'
         : isNoDiscovery
           ? 'No Match'
-          : 'Craft Complete!',
+          : isMultiBatch
+            ? `Batch Complete (×${rawResult.batchCount})!`
+            : 'Craft Complete!',
       categoryBadge: !isNoDiscovery ? rawResult.badge : null,
       name: rawResult.name,
       message: rawResult.message,
@@ -391,68 +588,113 @@ export function useWorkstation(stationId) {
     };
   }, [rawResult, isKitchen, theme.leftPetId, theme.rightCritterId]);
 
-  const phase = crafting ? 'crafting' : result ? 'result' : 'idle';
+  const phase = crafting ? 'crafting' : revealing ? 'revealing' : result ? 'result' : 'idle';
 
-  const startCraft = useCallback(() => {
-    if (!canCraft) return;
-    const pendingItems = [...slottedIds];
-    if (pendingItems.length < theme.minRequired) return;
+  const startCraft = useCallback(
+    (overrideInputs = null, overrideBatch = null) => {
+      if (isBusy || isStationLocked) return;
+      const pendingItems = Array.isArray(overrideInputs) ? [...overrideInputs] : [...slottedIds];
+      if (pendingItems.length < theme.minRequired) return;
 
-    setCrafting(true);
-    setCraftProgress(0);
-    setMessageIndex(0);
-    playSfx('workstation-click', state.settings);
+      const maxAllowed = Math.max(1, computeMaxBatches(pendingItems));
+      const requestedBatch =
+        overrideBatch !== null
+          ? Math.max(1, Math.min(maxAllowed, Math.floor(Number(overrideBatch) || 1)))
+          : effectiveBatchCount;
 
-    const durationMs = prefersReducedMotion() ? 220 : 1450;
-    const startedAt = performance.now();
-
-    if (msgTimerRef.current) clearInterval(msgTimerRef.current);
-    msgTimerRef.current = setInterval(() => {
-      setMessageIndex((prev) => (prev + 1) % theme.loadingMessages.length);
-    }, 520);
-
-    const step = (now) => {
-      const elapsed = now - startedAt;
-      const pct = Math.min(100, Math.round((elapsed / durationMs) * 100));
-      setCraftProgress(pct);
-
-      if (elapsed < durationMs) {
-        rafRef.current = requestAnimationFrame(step);
-        return;
+      if (revealTimerRef.current) {
+        clearTimeout(revealTimerRef.current);
+        revealTimerRef.current = null;
       }
 
-      if (msgTimerRef.current) {
-        clearInterval(msgTimerRef.current);
-        msgTimerRef.current = null;
+      if (Array.isArray(overrideInputs)) {
+        setSlots(
+          Array.from({ length: theme.slotCount }, (_, idx) => pendingItems[idx] || null)
+        );
       }
 
-      if (theme.id === 'bake' || theme.id === 'cook') {
-        experimentCook(pendingItems, theme.id);
-      } else if (theme.id === 'cauldron') {
-        synthesizeApothecary(pendingItems);
-      } else {
-        inscribeRune(pendingItems);
-      }
+      setRevealing(false);
+      setCrafting(true);
+      setCraftProgress(0);
+      setMessageIndex(0);
+      playSfx('workstation-click', state.settings);
 
-      setSlots(Array(theme.slotCount).fill(null));
-      setLastPoppedSlot(null);
-      setCrafting(false);
-      setCraftProgress(100);
-    };
+      const reducedMotion = prefersReducedMotion();
+      const durationMs = reducedMotion ? 260 : 2400;
+      const startedAt = performance.now();
 
-    rafRef.current = requestAnimationFrame(step);
-  }, [
-    canCraft,
-    experimentCook,
-    inscribeRune,
-    slottedIds,
-    state.settings,
-    synthesizeApothecary,
-    theme.id,
-    theme.loadingMessages.length,
-    theme.minRequired,
-    theme.slotCount,
-  ]);
+      if (msgTimerRef.current) clearInterval(msgTimerRef.current);
+      msgTimerRef.current = setInterval(() => {
+        setMessageIndex((prev) => (prev + 1) % theme.loadingMessages.length);
+      }, 600);
+
+      const finishCraft = () => {
+        if (theme.id === 'bake' || theme.id === 'cook') {
+          experimentCook(pendingItems, theme.id, requestedBatch);
+        } else if (theme.id === 'cauldron') {
+          synthesizeApothecary(pendingItems, requestedBatch);
+        } else {
+          inscribeRune(pendingItems, requestedBatch);
+        }
+
+        setSlots(Array(theme.slotCount).fill(null));
+        setBatchCount(1);
+        setLastPoppedSlot(null);
+        setCrafting(false);
+        setRevealing(false);
+        setCraftProgress(100);
+      };
+
+      const step = (now) => {
+        const elapsed = now - startedAt;
+        const pct = Math.min(100, Math.round((elapsed / durationMs) * 100));
+        setCraftProgress(pct);
+
+        if (elapsed < durationMs) {
+          rafRef.current = requestAnimationFrame(step);
+          return;
+        }
+
+        if (msgTimerRef.current) {
+          clearInterval(msgTimerRef.current);
+          msgTimerRef.current = null;
+        }
+
+        setCraftProgress(100);
+
+        // For Cook, reopen the pot lid with a steam burst right before showing the reveal card
+        if (theme.id === 'cook') {
+          setCrafting(false);
+          setRevealing(true);
+          const lidOpenDelayMs = reducedMotion ? 120 : 520;
+          revealTimerRef.current = setTimeout(() => {
+            revealTimerRef.current = null;
+            finishCraft();
+          }, lidOpenDelayMs);
+          return;
+        }
+
+        finishCraft();
+      };
+
+      rafRef.current = requestAnimationFrame(step);
+    },
+    [
+      computeMaxBatches,
+      effectiveBatchCount,
+      experimentCook,
+      inscribeRune,
+      isBusy,
+      isStationLocked,
+      slottedIds,
+      state.settings,
+      synthesizeApothecary,
+      theme.id,
+      theme.loadingMessages.length,
+      theme.minRequired,
+      theme.slotCount,
+    ]
+  );
 
   const dismissResult = useCallback(() => {
     const succeeded = Boolean(result && result.status !== 'no_discovery');
@@ -471,7 +713,7 @@ export function useWorkstation(stationId) {
     state.player.level < (theme.edgeArrow.unlockLevel || 1) && !state.devUnlocksActive;
 
   const handleEdgeNavigate = useCallback(() => {
-    if (crafting) return;
+    if (isBusy) return;
     const { wing, targetSubView, lockedMessage } = theme.edgeArrow;
     if (wing === 'kitchen') {
       if (isEdgeTargetLocked && lockedMessage) {
@@ -483,7 +725,7 @@ export function useWorkstation(stationId) {
       setAlchemySubView(targetSubView);
     }
   }, [
-    crafting,
+    isBusy,
     isEdgeTargetLocked,
     pushToast,
     setAlchemySubView,
@@ -492,13 +734,41 @@ export function useWorkstation(stationId) {
   ]);
 
   const loadingMessage =
-    theme.loadingMessages[messageIndex % theme.loadingMessages.length] ||
-    theme.loadingMessages[0];
+    revealing && theme.id === 'cook'
+      ? 'Lifting the lid…'
+      : theme.loadingMessages[messageIndex % theme.loadingMessages.length] ||
+        theme.loadingMessages[0];
+
+  // Per-workstation selectable floor backdrop (stored independently per station)
+  const savedWorkstationBgs = state.settings?.workstationBgs;
+  const selectedBackgroundId =
+    savedWorkstationBgs?.[theme.id] ||
+    DEFAULT_STATION_BACKGROUNDS[theme.id] ||
+    'default';
+  const selectedBackground = useMemo(
+    () => getWorkstationBackground(selectedBackgroundId, theme.id),
+    [selectedBackgroundId, theme.id]
+  );
+
+  const setStationBackground = useCallback(
+    (bgId) => {
+      playSfx('pop', state.settings);
+      updateSettings({
+        workstationBgs: {
+          ...(state.settings?.workstationBgs || {}),
+          [theme.id]: bgId,
+        },
+      });
+    },
+    [state.settings, theme.id, updateSettings]
+  );
 
   return {
     theme,
     phase,
     isCrafting: crafting,
+    isRevealing: revealing,
+    isBusy,
     craftProgress,
     loadingMessage,
     slots,
@@ -525,5 +795,14 @@ export function useWorkstation(stationId) {
     dismissResult,
     isEdgeTargetLocked,
     handleEdgeNavigate,
+    backgroundOptions: WORKSTATION_BACKGROUNDS,
+    selectedBackgroundId,
+    selectedBackground,
+    setStationBackground,
+    batchCount: effectiveBatchCount,
+    maxBatchCount,
+    setBatchCount,
+    discoveredFormulas,
+    loadDiscoveredFormula,
   };
 }

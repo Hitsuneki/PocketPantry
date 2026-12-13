@@ -39,14 +39,10 @@ try {
     $tile = $find->fetch();
 
     if (in_array($action, ['place', 'move'], true)) {
-        if ($tile && $tile['object_type'] !== null) {
-            $pdo->rollBack();
-            jsonError('That tile is already occupied.', 409);
-        }
         if ($tile) {
             $tileId = (int)$tile['id'];
             $pdo->prepare('UPDATE cafe_tiles SET object_type = :object, facing = :facing WHERE id = :id AND user_id = :uid')
-                ->execute(['object' => $object, 'facing' => $facing, 'id' => (int)$tile['id'], 'uid' => $uid]);
+                ->execute(['object' => $object, 'facing' => $facing, 'id' => $tileId, 'uid' => $uid]);
         } else {
             $pdo->prepare('INSERT INTO cafe_tiles (user_id, grid_type, row_idx, col_idx, swatch_id, object_type, facing) VALUES (:uid, :grid_type, :row, :col, :swatch, :object, :facing)')
                 ->execute([

@@ -6,6 +6,7 @@ require_once __DIR__ . '/../../config/database.php';
 require_once __DIR__ . '/../../config/game_catalog.php';
 require_once __DIR__ . '/../../helpers/response.php';
 require_once __DIR__ . '/../../helpers/validator.php';
+require_once __DIR__ . '/../../helpers/auth_helper.php';
 
 if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') jsonError('Method not allowed.', 405);
 $body = json_decode((string)file_get_contents('php://input'), true);
@@ -40,8 +41,8 @@ try {
     $pdo = db();
     $pdo->beginTransaction();
     $uid = (int)$_SESSION['user_id'];
-    $gate=$pdo->prepare('SELECT p.level,u.is_dev,u.dev_unlocks_active FROM player_profiles p JOIN users u ON u.id=p.user_id WHERE p.user_id=:uid'); $gate->execute(['uid'=>$uid]); $gateRow=$gate->fetch();
-    if ((int)($gateRow['level']??0)<5 && !((int)($gateRow['is_dev']??0)===1 && (int)($gateRow['dev_unlocks_active']??0)===1)) { $pdo->rollBack(); jsonError('Cook station unlocks at level 5.',403); }
+    $gate=$pdo->prepare('SELECT p.level FROM player_profiles p WHERE p.user_id=:uid'); $gate->execute(['uid'=>$uid]); $gateRow=$gate->fetch();
+    if ((int)($gateRow['level']??0)<5 && !hasDevUnlocksActive($pdo,$uid)) { $pdo->rollBack(); jsonError('Cook station unlocks at level 5.',403); }
 
     if (!$matchedRecipe) {
         $xp = 3 + count($inputs);

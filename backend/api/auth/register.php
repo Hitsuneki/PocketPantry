@@ -141,6 +141,7 @@ try {
             'role' => 'user',
             'isAdmin' => false,
             'is_dev' => 0,
+            'dev_unlocks_active' => 0,
             'tutorial_completed' => false,
             'tutorial_skipped' => false,
             'tutorial_step' => 'welcome_macro',

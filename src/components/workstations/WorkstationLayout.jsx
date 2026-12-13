@@ -6,6 +6,7 @@ import {
   Croissant,
   Flame,
   FlaskConical,
+  Layers,
   Lock,
   Play,
   RotateCcw,
@@ -27,21 +28,31 @@ import StationSlot from './ui/StationSlot';
 import StationButton from './ui/StationButton';
 import CraftingLoader from './ui/CraftingLoader';
 import ResultRevealCard from './ui/ResultRevealCard';
+import BackgroundPicker from './ui/BackgroundPicker';
+import BatchCraftControl from './ui/BatchCraftControl';
+import DiscoveredBatchModal from './ui/DiscoveredBatchModal';
 
 const ARC_4 = [
-  { x: -188, y: -74 },
-  { x: -188, y: 74 },
-  { x: 188, y: -74 },
-  { x: 188, y: 74 },
+  { x: -214, y: -80 },
+  { x: -214, y: 80 },
+  { x: 214, y: -80 },
+  { x: 214, y: 80 },
+];
+
+const ARC_4_COOK = [
+  { x: -278, y: -92 },
+  { x: -278, y: 92 },
+  { x: 278, y: -92 },
+  { x: 278, y: 92 },
 ];
 
 const ARC_6 = [
-  { x: -180, y: -104 },
-  { x: -216, y: 0 },
-  { x: -180, y: 104 },
-  { x: 180, y: -104 },
-  { x: 216, y: 0 },
-  { x: 180, y: 104 },
+  { x: -190, y: -106 },
+  { x: -226, y: 0 },
+  { x: -190, y: 106 },
+  { x: 190, y: -106 },
+  { x: 226, y: 0 },
+  { x: 190, y: 106 },
 ];
 
 const STAGE_COMPONENTS = {
@@ -77,6 +88,8 @@ export default function WorkstationLayout({ stationId }) {
   const {
     theme,
     isCrafting,
+    isRevealing,
+    isBusy,
     craftProgress,
     loadingMessage,
     slots,
@@ -101,28 +114,59 @@ export default function WorkstationLayout({ stationId }) {
     dismissResult,
     isEdgeTargetLocked,
     handleEdgeNavigate,
+    backgroundOptions,
+    selectedBackgroundId,
+    selectedBackground,
+    setStationBackground,
+    batchCount,
+    maxBatchCount,
+    setBatchCount,
+    discoveredFormulas,
+    loadDiscoveredFormula,
   } = useWorkstation(stationId);
 
   const [searchOpen, setSearchOpen] = useState(false);
   const [hoveredItem, setHoveredItem] = useState(null);
   const [indexOpen, setIndexOpen] = useState(false);
+  const [batchModalOpen, setBatchModalOpen] = useState(false);
 
   const StageComponent = STAGE_COMPONENTS[theme.id] || BakeStage;
   const BadgeIcon = STATION_BADGE_ICONS[theme.id] || Croissant;
-  const arcCoords = theme.slotCount === 6 ? ARC_6 : ARC_4;
+  const arcCoords =
+    theme.slotCount === 6
+      ? ARC_6
+      : theme.id === 'cook'
+        ? ARC_4_COOK
+        : ARC_4;
   const { accent, edgeArrow } = theme;
   const allSlotsFull = slots.every(Boolean);
+  const hasCustomFloor = Boolean(selectedBackground?.imageUrl);
 
   return (
     <section
-      className={`relative h-screen w-screen overflow-hidden bg-[#F2EDE0] text-[#3E3126] ${theme.backdropClass}`}
+      className={`relative h-screen w-screen overflow-hidden bg-[#F2EDE0] text-[#3E3126] ${
+        hasCustomFloor ? '' : theme.backdropClass
+      }`}
+      style={
+        hasCustomFloor
+          ? {
+              backgroundColor: selectedBackground.swatch,
+              backgroundImage: `url('${selectedBackground.imageUrl}')`,
+              backgroundPosition: 'center center',
+              backgroundSize: 'max(230vw, 420vh) auto',
+              backgroundRepeat: 'no-repeat',
+            }
+          : undefined
+      }
     >
-      {/* Subtle Station Atmospheric Glow */}
-      <div
-        aria-hidden
-        className="pointer-events-none absolute inset-0"
-        style={{ background: accent.stageGlow }}
-      />
+      {/* Subtle Station Atmospheric Glow (only over default cream canvas) */}
+      {!hasCustomFloor && (
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-0"
+          style={{ background: accent.stageGlow }}
+        />
+      )}
 
       {/* Middle-Edge Station Switch Arrow (COOK > / < BAKE / RUNES > / < CAULDRON) */}
       <div
@@ -135,7 +179,7 @@ export default function WorkstationLayout({ stationId }) {
         <button
           type="button"
           data-tutorial={edgeArrow.tutorialTarget}
-          disabled={isCrafting}
+          disabled={isBusy}
           onClick={handleEdgeNavigate}
           aria-label={edgeArrow.ariaLabel}
           title={edgeArrow.ariaLabel}
@@ -159,29 +203,39 @@ export default function WorkstationLayout({ stationId }) {
       </div>
 
       {/* ── Zone A: Left / Center Atmospheric Stage ── */}
-      <div className="relative flex h-full w-full flex-col items-center justify-between px-4 pb-20 pt-16 sm:pt-18 lg:pr-[388px]">
-        {/* Station Title Pill + Live Recipe / Rune Preview */}
+      <div className="relative flex h-full w-full flex-col items-center justify-between px-4 pb-20 pt-16 sm:pt-18 lg:pr-[388px] xl:pl-[148px]">
+        {/* Station Title Pill + Per-Station Backdrop Picker + Live Preview */}
         <header className="flex flex-col items-center gap-2.5 text-center">
-          <div className="inline-flex items-center gap-2.5 rounded-full bg-[#FAF6EC]/95 px-4 py-2 shadow-[0_10px_24px_-14px_rgb(62_49_38/0.35)] backdrop-blur-sm">
-            <span
-              className="flex h-7 w-7 items-center justify-center rounded-full"
-              style={{
-                backgroundColor: accent.primarySoft,
-                color: accent.primary,
-              }}
-            >
-              <BadgeIcon className="h-4 w-4" />
-            </span>
-            <span className="font-display text-sm font-bold text-[#3E3126]">{theme.title}</span>
-            <span
-              className="rounded-full px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider"
-              style={{
-                backgroundColor: accent.chipBg,
-                color: accent.chipText,
-              }}
-            >
-              {theme.subtitle}
-            </span>
+          <div className="flex flex-wrap items-center justify-center gap-2">
+            <div className="inline-flex items-center gap-2.5 rounded-full bg-[#FAF6EC]/95 px-4 py-2 shadow-[0_10px_24px_-14px_rgb(62_49_38/0.35)] backdrop-blur-sm">
+              <span
+                className="flex h-7 w-7 items-center justify-center rounded-full"
+                style={{
+                  backgroundColor: accent.primarySoft,
+                  color: accent.primary,
+                }}
+              >
+                <BadgeIcon className="h-4 w-4" />
+              </span>
+              <span className="font-display text-sm font-bold text-[#3E3126]">{theme.title}</span>
+              <span
+                className="rounded-full px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider"
+                style={{
+                  backgroundColor: accent.chipBg,
+                  color: accent.chipText,
+                }}
+              >
+                {theme.subtitle}
+              </span>
+            </div>
+
+            <BackgroundPicker
+              backgrounds={backgroundOptions}
+              selectedId={selectedBackgroundId}
+              stationTitle={theme.subtitle}
+              accent={accent}
+              onSelect={setStationBackground}
+            />
           </div>
 
           <RecipePreviewCard preview={outcomePreview} accent={accent} />
@@ -189,15 +243,23 @@ export default function WorkstationLayout({ stationId }) {
 
         {/* Centerpiece Stage + Orbital Slots */}
         <div className="relative flex flex-1 items-center justify-center">
-          <div className="relative flex h-[310px] w-[476px] max-w-[94vw] items-center justify-center sm:h-[344px] sm:w-[530px]">
-            <StageComponent isActive={canCraft} isCrafting={isCrafting} accent={accent} />
+          <div className="relative flex h-[340px] w-[520px] max-w-[94vw] items-center justify-center sm:h-[380px] sm:w-[660px]">
+            <StageComponent
+              isActive={canCraft}
+              isCrafting={isCrafting}
+              isRevealing={isRevealing}
+              accent={accent}
+            />
 
             {arcCoords.map((pos, idx) => (
               <div
                 key={idx}
                 className="absolute left-1/2 top-1/2 z-20 -translate-x-1/2 -translate-y-1/2"
                 style={{
-                  marginLeft: `${pos.x}px`,
+                  marginLeft:
+                    pos.x < 0
+                      ? `clamp(${pos.x}px, -34vw, ${Math.round(pos.x * 0.72)}px)`
+                      : `clamp(${Math.round(pos.x * 0.72)}px, 34vw, ${pos.x}px)`,
                   marginTop: `${pos.y}px`,
                 }}
               >
@@ -207,7 +269,7 @@ export default function WorkstationLayout({ stationId }) {
                   label={theme.slotLabels[idx]}
                   accent={accent}
                   justPopped={lastPoppedSlot?.index === idx}
-                  disabled={isCrafting}
+                  disabled={isBusy}
                   onRemove={removeSlot}
                 />
               </div>
@@ -217,7 +279,7 @@ export default function WorkstationLayout({ stationId }) {
 
         {/* Bottom Action Cluster OR Animated Crafting Loader */}
         <div className="flex min-h-[88px] w-full flex-col items-center justify-end gap-2">
-          {isCrafting ? (
+          {isBusy ? (
             <CraftingLoader
               title={theme.craftingTitle}
               message={loadingMessage}
@@ -227,8 +289,22 @@ export default function WorkstationLayout({ stationId }) {
           ) : (
             <>
               <div className="flex flex-wrap items-center justify-center gap-2.5">
+                {outcomePreview?.known && maxBatchCount > 1 && (
+                  <BatchCraftControl
+                    value={batchCount}
+                    max={maxBatchCount}
+                    accent={accent}
+                    disabled={isBusy}
+                    onChange={setBatchCount}
+                  />
+                )}
+
                 <StationButton
-                  label={theme.actionLabel}
+                  label={
+                    outcomePreview?.known && batchCount > 1
+                      ? `${theme.actionLabel} ×${batchCount}`
+                      : theme.actionLabel
+                  }
                   icon={<Play className="h-4 w-4 fill-current" />}
                   variant="primary"
                   accent={accent}
@@ -239,7 +315,7 @@ export default function WorkstationLayout({ stationId }) {
                       ? `Add ${neededCount} more item${neededCount === 1 ? '' : 's'} to ${theme.actionLabel.toLowerCase()}`
                       : undefined
                   }
-                  onClick={startCraft}
+                  onClick={() => startCraft()}
                 />
 
                 <StationButton
@@ -251,6 +327,14 @@ export default function WorkstationLayout({ stationId }) {
                 />
 
                 <StationButton
+                  label={`Batch (${discoveredFormulas.length})`}
+                  icon={<Layers className="h-3.5 w-3.5" style={{ color: accent.primary }} />}
+                  variant="secondary"
+                  title="Batch craft already-discovered items"
+                  onClick={() => setBatchModalOpen(true)}
+                />
+
+                <StationButton
                   label="Recipe Book"
                   icon={<BookOpen className="h-3.5 w-3.5" style={{ color: accent.primary }} />}
                   variant="secondary"
@@ -258,7 +342,13 @@ export default function WorkstationLayout({ stationId }) {
                 />
               </div>
 
-              <p className="min-h-[16px] text-xs font-bold text-[#8C7D6B]">
+              <p
+                className={`min-h-[16px] text-xs font-bold ${
+                  hasCustomFloor
+                    ? 'rounded-full bg-[#FAF6EC]/92 px-3.5 py-1 text-[#8C7D6B] shadow-[0_6px_14px_-10px_rgb(62_49_38/0.35)]'
+                    : 'text-[#8C7D6B]'
+                }`}
+              >
                 {canCraft
                   ? `Click ${theme.actionLabel} to test your ${slottedIds.length}-item combination`
                   : `Pick ${neededCount} more item${neededCount === 1 ? '' : 's'} from the drawer`}
@@ -275,7 +365,7 @@ export default function WorkstationLayout({ stationId }) {
         className="pointer-events-auto fixed bottom-0 right-0 top-[72px] z-30 hidden w-[380px] animate-drawer-in lg:flex"
       >
         {/* Hover Spotlight Tooltip Bubble */}
-        {hoveredItem && !isCrafting && (
+        {hoveredItem && !isBusy && (
           <div className="pointer-events-none absolute right-[calc(100%+10px)] top-1/2 w-56 -translate-y-1/2 animate-fade-in rounded-3xl bg-[#FAF6EC] p-3.5 shadow-[0_14px_30px_-14px_rgb(62_49_38/0.35)]">
             <div className="flex items-center gap-2.5">
               <span
@@ -372,7 +462,7 @@ export default function WorkstationLayout({ stationId }) {
                   {filteredMaterials.map((item) => {
                     const usedCount = slottedCounts[item.id] || 0;
                     const remaining = item.qty - usedCount;
-                    const disabled = isCrafting || remaining <= 0 || allSlotsFull;
+                    const disabled = isBusy || remaining <= 0 || allSlotsFull;
 
                     return (
                       <IngredientCard
@@ -461,6 +551,18 @@ export default function WorkstationLayout({ stationId }) {
 
       {/* Quick-Peek Recipe Book Modal */}
       <IndexModal open={indexOpen} onClose={() => setIndexOpen(false)} />
+
+      {/* Batch Craft Modal for Already-Discovered Items */}
+      <DiscoveredBatchModal
+        open={batchModalOpen}
+        onClose={() => setBatchModalOpen(false)}
+        stationTitle={theme.title}
+        actionLabel={theme.actionLabel}
+        accent={accent}
+        formulas={discoveredFormulas}
+        onLoadFormula={loadDiscoveredFormula}
+        onBatchCraft={(inputs, count) => startCraft(inputs, count)}
+      />
     </section>
   );
 }

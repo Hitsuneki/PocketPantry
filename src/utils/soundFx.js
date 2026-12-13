@@ -15,6 +15,10 @@ const FILE_SFX = {
   'item-click': 'item click.wav',
   'workstation-click': 'workstation click.wav',
   'failed-discovery': 'failed discovery.wav',
+  'return-item': "'X'.wav",
+  'appliance-process': 'appliance process.wav',
+  collection: 'collection.wav',
+  'hud-back': 'general hud back sfx.wav',
 };
 
 let audioCtx = null;

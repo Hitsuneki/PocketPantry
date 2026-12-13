@@ -30,7 +30,7 @@ export default function StationSlot({
         className={`group relative flex h-[72px] w-[72px] items-center justify-center rounded-full transition duration-200 sm:h-[82px] sm:w-[82px] ${
           item
             ? 'bg-[#FAF6EC] hover:-translate-y-0.5 active:scale-95'
-            : 'bg-[#F2EDE0]/92'
+            : 'bg-[#FAF6EC]/96'
         } ${justPopped ? 'animate-slot-pop' : ''}`}
         style={
           item
@@ -38,7 +38,8 @@ export default function StationSlot({
                 boxShadow: `0 0 0 2.5px ${accent?.secondary || '#F5C754'}, 0 12px 24px -14px ${accent?.shadowTint || 'rgba(62,49,38,0.35)'}`,
               }
             : {
-                boxShadow: 'inset 0 0 0 2px rgba(140, 125, 107, 0.28)',
+                boxShadow:
+                  'inset 0 0 0 2px rgba(140, 125, 107, 0.24), 0 8px 18px -10px rgba(62, 49, 38, 0.34)',
               }
         }
       >

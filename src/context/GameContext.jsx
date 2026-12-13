@@ -480,6 +480,7 @@ export function migrateSavedState(parsed) {
       levelUpNotice: parsed.player?.levelUpNotice || null,
     },
     unlockedThemes: Array.isArray(parsed.unlockedThemes) ? parsed.unlockedThemes : ['cozy_cartoon'],
+    devUnlocksActive: Boolean(parsed.devUnlocksActive),
     ignoreInventoryLimit: false,
     activeMode: normalizeActiveMode(parsed.activeMode || initial.activeMode),
     kitchenSubView:
@@ -623,29 +624,38 @@ function itemCollection(inventory, itemId) {
   return null;
 }
 
-function hasInventoryItems(inventory, itemIds) {
+function hasInventoryItems(inventory, itemIds, multiplier = 1) {
+  const safeMult = Math.max(1, Math.floor(Number(multiplier) || 1));
   const required = itemIds.reduce((counts, id) => {
-    counts[id] = (counts[id] || 0) + 1;
+    counts[id] = (counts[id] || 0) + safeMult;
     return counts;
   }, {});
   return Object.entries(required).every(([id, quantity]) => {
     const collection = itemCollection(inventory, id);
     const item = collection && inventory[collection].find((entry) => entry.id === id);
-    return item && item.qty >= quantity;
+    return item && (Number(item.qty) || 0) >= quantity;
   });
 }
 
-function consumeInventoryItems(inventory, itemIds) {
+function consumeInventoryItems(inventory, itemIds, multiplier = 1) {
+  const safeMult = Math.max(1, Math.floor(Number(multiplier) || 1));
   const required = itemIds.reduce((counts, id) => {
-    counts[id] = (counts[id] || 0) + 1;
+    counts[id] = (counts[id] || 0) + safeMult;
     return counts;
   }, {});
-  const next = { ...inventory };
+  const next = {
+    ...inventory,
+    ingredients: [...(inventory.ingredients || [])],
+    seeds: [...(inventory.seeds || [])],
+    runes: [...(inventory.runes || [])],
+  };
   Object.entries(required).forEach(([id, quantity]) => {
-    const collection = itemCollection(inventory, id);
+    const collection = itemCollection(next, id);
     if (collection) {
-      next[collection] = inventory[collection].map((item) =>
-        item.id === id ? { ...item, qty: item.qty - quantity } : item
+      next[collection] = next[collection].map((item) =>
+        item.id === id
+          ? { ...item, qty: Math.max(0, (Number(item.qty) || 0) - quantity) }
+          : item
       );
     }
   });
@@ -683,12 +693,14 @@ function addInventoryItems(inventory, rewards = [], grid = null) {
   const nowTs = Date.now();
   const next = {
     ...inventory,
-    ingredients: [...inventory.ingredients],
+    ingredients: [...(inventory.ingredients || [])],
     spoiled: [...(inventory.spoiled || [])],
-    seeds: [...inventory.seeds],
-    runes: [...inventory.runes],
+    seeds: [...(inventory.seeds || [])],
+    runes: [...(inventory.runes || [])],
   };
   rewards.forEach((reward) => {
+    const addQty = Math.max(0, Math.floor(Number(reward?.qty) || 0));
+    if (addQty <= 0) return;
     const collection = reward.type === 'ingredient' ? 'ingredients' : `${reward.type}s`;
     if (!next[collection]) return;
     const cat = reward.type === 'ingredient' ? INGREDIENT_CATALOG[reward.id] : null;
@@ -697,8 +709,8 @@ function addInventoryItems(inventory, rewards = [], grid = null) {
 
     if (existing) {
       let nextStorage = existing.storage;
-      if (reward.type === 'ingredient' && (existing.qty || 0) === 0 && grid) {
-        nextStorage = pickStorageForNewItem(next, grid, requiresCold, reward.qty);
+      if (reward.type === 'ingredient' && (Number(existing.qty) || 0) === 0 && grid) {
+        nextStorage = pickStorageForNewItem(next, grid, requiresCold, addQty);
       }
       const nextExpiresAt =
         reward.type === 'ingredient' && requiresCold && nextStorage !== 'fridge'
@@ -710,10 +722,10 @@ function addInventoryItems(inventory, rewards = [], grid = null) {
         item.id === reward.id
           ? {
               ...item,
-              name: cat?.name || item.name,
-              icon: cat?.icon || item.icon,
+              name: cat?.name || item.name || reward.name,
+              icon: cat?.icon || item.icon || reward.icon,
               requiresCold,
-              qty: item.qty + reward.qty,
+              qty: (Number(item.qty) || 0) + addQty,
               storage: nextStorage,
               freshness: nextStorage === 'fridge' ? 100 : item.freshness ?? 100,
               expiresAt: nextExpiresAt,
@@ -721,24 +733,25 @@ function addInventoryItems(inventory, rewards = [], grid = null) {
           : item
       );
     } else {
-      const { type: itemType, qty, ...item } = reward;
+      const { type: itemType, qty: _ignoredQty, ...item } = reward;
+      void _ignoredQty;
       if (!['ingredient', 'seed', 'rune'].includes(itemType)) return;
       if (itemType === 'ingredient') {
-        const storage = pickStorageForNewItem(next, grid, requiresCold, qty);
+        const storage = pickStorageForNewItem(next, grid, requiresCold, addQty);
         next[collection] = [
           ...next[collection],
           {
             ...(cat || {}),
             ...item,
             requiresCold,
-            qty,
+            qty: addQty,
             storage,
             freshness: 100,
             expiresAt: requiresCold && storage !== 'fridge' ? nowTs + SPOIL_DURATION_MS : null,
           },
         ];
       } else {
-        next[collection] = [...next[collection], { ...item, qty }];
+        next[collection] = [...next[collection], { ...item, qty: addQty }];
       }
     }
   });
@@ -1419,6 +1432,7 @@ function applyDemoUnlocks(gameState) {
 
   return {
     ...gameState,
+    devUnlocksActive: true,
     recipes: unlockedRecipes,
     firstDiscoveries: nextDiscoveries,
     stats: {
@@ -1428,12 +1442,14 @@ function applyDemoUnlocks(gameState) {
   };
 }
 
-export function GameProvider({ children, initialState, isAdmin = false }) {
+export function GameProvider({ children, initialState, isAdmin = false, hasDevAccess = false }) {
+  const canUseDevTools = Boolean(isAdmin || hasDevAccess);
   const [state, setState] = useState(() => {
     const base = initialState ? migrateSavedState(initialState) : loadSavedState();
     if (isAdmin) return applyDemoUnlocks(base);
     return {
       ...base,
+      devUnlocksActive: Boolean(canUseDevTools && base.devUnlocksActive),
       recipes: (base.recipes || []).map((recipe) => ({
         ...recipe,
         unlocked: Boolean(base.firstDiscoveries?.[recipe.id]),
@@ -2397,6 +2413,7 @@ export function GameProvider({ children, initialState, isAdmin = false }) {
               counterCell?.counterCol === payingGuestSpot.counterCol
           );
           if (payingGuest && cashierAtPayingCounter) {
+            playSfx('collection', prev.settings);
             const purchase = getCustomerPurchaseDetails(payingGuest, prev.recipes);
             const varietyRep = getMenuVarietyRep(
               payingGuest.purchase || {
@@ -2628,6 +2645,7 @@ export function GameProvider({ children, initialState, isAdmin = false }) {
           stash: [stashedEntry, ...(prev.stash || [])],
         };
       });
+      api.post('/cafe/save_tile.php', { action: 'remove', row, col }).catch(() => {});
     },
     [pushToast]
   );
@@ -2680,6 +2698,14 @@ export function GameProvider({ children, initialState, isAdmin = false }) {
         const nextStackItem = nextStash.find(matchesStack);
         const selectedStackConsumed =
           prev.selectedTool?.tab === 'stash' && prev.selectedTool.stashId === stashId;
+
+        api.post('/cafe/save_tile.php', {
+          action: 'place',
+          row,
+          col,
+          objectType: entry.objectType,
+          facing: facing || entry.facing || 'S',
+        }).catch(() => {});
 
         return {
           ...prev,
@@ -2744,6 +2770,15 @@ export function GameProvider({ children, initialState, isAdmin = false }) {
           return cell;
         })
       );
+      api.post('/cafe/save_tile.php', { action: 'remove', row: fromRow, col: fromCol }).catch(() => {});
+      api.post('/cafe/save_tile.php', {
+        action: 'move',
+        row: toRow,
+        col: toCol,
+        objectType: source.objectType,
+        facing: source.facing || 'S',
+      }).catch(() => {});
+
       return { ...prev, grid: nextGrid };
     });
   }, []);
@@ -3043,7 +3078,7 @@ export function GameProvider({ children, initialState, isAdmin = false }) {
             : r
         );
 
-        playSfx('cook', prev.settings);
+        playSfx('appliance-process', prev.settings);
 
         const nextRoster = chef
           ? (prev.staffRoster || []).map((m) =>
@@ -3349,7 +3384,7 @@ export function GameProvider({ children, initialState, isAdmin = false }) {
         const member = (prev.staffRoster || []).find((m) => m.id === staffId);
         if (!member || member.tipsEarned <= 0) return prev;
         const amount = member.tipsEarned;
-        playSfx('collect', prev.settings);
+        playSfx('collection', prev.settings);
         pushToast(`Collected ${amount} Gold in tips from ${member.name}!`, 'amber');
         return {
           ...prev,
@@ -3465,7 +3500,7 @@ export function GameProvider({ children, initialState, isAdmin = false }) {
         const earnedRep = Math.round(purchase.rep * varietyRep.multiplier * petRepMult * harmonyMult) + whimTrack.trioBonusRep + ecoStatus.farmFreshRepBonus;
         const earnedXp = Math.round(purchase.xp * (1 + petXpPct / 100));
 
-        playSfx('collect', prev.settings);
+        playSfx('collection', prev.settings);
         pushToast(
           purchase.isCombo
             ? `Food + Brew Combo (+20% Tip)! +${earnedGold}G from ${guest.name}`
@@ -3908,17 +3943,17 @@ export function GameProvider({ children, initialState, isAdmin = false }) {
   }, [pushToast]);
 
   const experimentCook = useCallback(
-    (ingredientIds, stationWing = null) => {
+    (ingredientIds, stationWing = null, batchCount = 1) => {
       setState((prev) => {
         if (stationWing === 'cook' && prev.player.level < 5 && !prev.devUnlocksActive) {
           pushToast('Cook station unlocks at level 5.', 'amber');
           return prev;
         }
+        const requestedBatch = Math.max(1, Math.min(99, Math.floor(Number(batchCount) || 1)));
         if (
           !Array.isArray(ingredientIds) ||
           ingredientIds.length < 2 ||
-          ingredientIds.length > 4 ||
-          !hasInventoryItems({ ingredients: prev.inventory.ingredients }, ingredientIds)
+          ingredientIds.length > 4
         ) {
           pushToast('Choose 2–4 ingredients you have in your pantry.', 'rose');
           return prev;
@@ -3932,7 +3967,19 @@ export function GameProvider({ children, initialState, isAdmin = false }) {
         );
 
         const isFirstDiscovery = Boolean(catalogRecipe && !prev.firstDiscoveries?.[catalogRecipe.id]);
-        const nextInventory = consumeInventoryItems(prev.inventory, ingredientIds);
+        const safeBatch = catalogRecipe && !isFirstDiscovery ? requestedBatch : 1;
+
+        if (!hasInventoryItems({ ingredients: prev.inventory.ingredients }, ingredientIds, safeBatch)) {
+          pushToast(
+            safeBatch > 1
+              ? `Not enough ingredients in your pantry for ×${safeBatch} batches.`
+              : 'Choose 2–4 ingredients you have in your pantry.',
+            'rose'
+          );
+          return prev;
+        }
+
+        const nextInventory = consumeInventoryItems(prev.inventory, ingredientIds, safeBatch);
         let nextPlayer = prev.player;
         let nextFirstDiscoveries = prev.firstDiscoveries || {};
         let nextRecipes = prev.recipes;
@@ -3972,13 +4019,16 @@ export function GameProvider({ children, initialState, isAdmin = false }) {
             id: Date.now(),
             type: 'discovery',
             recipeId: catalogRecipe.id,
-            message: `First ${catalogRecipe.stationWing === 'cook' ? 'Cook' : 'Bake'} Discovery! +${batchQty} stocked to Café, +${bonusGold} Gold & +${bonusRep} Rep. Unlocked for your ${catalogRecipe.applianceType.replace('_', ' ')}!`,
+            batchCount: 1,
+            yieldQty: batchQty,
+            message: `First ${catalogRecipe.stationWing === 'cook' ? 'Cook' : 'Bake'} Discovery! +${batchQty} stocked to Café & Recipe Pantry, +${bonusGold} Gold & +${bonusRep} Rep. Unlocked for your ${catalogRecipe.applianceType.replace('_', ' ')}!`,
           };
           pushToast(`Discovered ${catalogRecipe.name}! (+${bonusGold}G, +${bonusRep} Rep)`, 'violet');
         } else if (catalogRecipe) {
-          const batchQty = catalogRecipe.batchYield || 1;
-          const sampleXp = Math.max(2, Math.round((catalogRecipe.xpReward || 10) / 2));
-          nextPlayer = applyProgression(prev.player, 0, sampleXp, 1);
+          const batchQty = (catalogRecipe.batchYield || 1) * safeBatch;
+          const sampleXp = Math.max(2, Math.round((catalogRecipe.xpReward || 10) / 2)) * safeBatch;
+          const sampleRep = safeBatch;
+          nextPlayer = applyProgression(prev.player, 0, sampleXp, sampleRep);
           nextRecipes = prev.recipes.map((r) =>
             r.id === catalogRecipe.id ? { ...r, unlocked: true } : r
           );
@@ -3988,14 +4038,16 @@ export function GameProvider({ children, initialState, isAdmin = false }) {
           };
           stats = {
             ...stats,
-            dishesStocked: (prev.stats.dishesStocked || 0) + 1,
+            dishesStocked: (prev.stats.dishesStocked || 0) + safeBatch,
           };
           playSfx('cook-bake-reveal', prev.settings);
           result = {
             id: Date.now(),
             type: 'sample',
             recipeId: catalogRecipe.id,
-            message: `Prepared +${batchQty} ${catalogRecipe.name} onto your Café Display Counter! (+${sampleXp} XP, +1 Rep)`,
+            batchCount: safeBatch,
+            yieldQty: batchQty,
+            message: `Prepared +${batchQty} ${catalogRecipe.name}${safeBatch > 1 ? ` (×${safeBatch} batch)` : ''} onto your Café Display Counter & Recipe Pantry! (+${sampleXp} XP, +${sampleRep} Rep)`,
           };
           pushToast(`Prepared +${batchQty} ${catalogRecipe.name} for Café!`, 'emerald');
         } else {
@@ -4025,17 +4077,17 @@ export function GameProvider({ children, initialState, isAdmin = false }) {
   );
 
   const synthesizeApothecary = useCallback(
-    (inputIds) => {
+    (inputIds, batchCount = 1) => {
       setState((prev) => {
         if (prev.player.level < 3 && !prev.devUnlocksActive) {
           pushToast('Cauldron unlocks at level 3.', 'amber');
           return prev;
         }
+        const requestedBatch = Math.max(1, Math.min(99, Math.floor(Number(batchCount) || 1)));
         if (
           !Array.isArray(inputIds) ||
           inputIds.length < 2 ||
-          inputIds.length > 6 ||
-          !hasInventoryItems(prev.inventory, inputIds)
+          inputIds.length > 6
         ) {
           pushToast('Choose 2–6 plants, reagents, or coffee beans from your satchel.', 'rose');
           return prev;
@@ -4043,27 +4095,38 @@ export function GameProvider({ children, initialState, isAdmin = false }) {
 
         const sortedInput = sortItemIds(inputIds);
 
-        // 1) Check Cauldron Brews (Coffee & Elixirs -> stocks straight onto Café Counter!)
+        // 1) Check Cauldron Brews (Coffee & Elixirs -> stocks straight onto Café Counter & Recipe Pantry!)
         const brewRecipe = COOK_RECIPES.find(
           (entry) =>
             entry.fantasyType === 'cauldron_brews' && sortItemIds(entry.ingredients) === sortedInput
         );
         if (brewRecipe) {
-          const consumed = consumeInventoryItems(prev.inventory, inputIds);
           const isFirstDiscovery = !prev.firstDiscoveries?.[brewRecipe.id];
+          const safeBatch = isFirstDiscovery ? 1 : requestedBatch;
+          if (!hasInventoryItems(prev.inventory, inputIds, safeBatch)) {
+            pushToast(
+              safeBatch > 1
+                ? `Not enough reagents in your pantry for ×${safeBatch} brews.`
+                : 'Choose 2–6 plants, reagents, or coffee beans from your satchel.',
+              'rose'
+            );
+            return prev;
+          }
+          const consumed = consumeInventoryItems(prev.inventory, inputIds, safeBatch);
           const bonusGold = isFirstDiscovery ? brewRecipe.firstDiscoveryGold || 35 : 0;
-          const bonusRep = isFirstDiscovery ? brewRecipe.firstDiscoveryRep || 8 : 3;
-          const batchQty = brewRecipe.batchYield || 3;
+          const bonusRep = isFirstDiscovery ? brewRecipe.firstDiscoveryRep || 8 : 3 * safeBatch;
+          const batchQty = (brewRecipe.batchYield || 3) * safeBatch;
+          const xpGain = (brewRecipe.xpReward || 14) * safeBatch;
           playSfx('brew-reveal', prev.settings);
           pushToast(
             isFirstDiscovery
               ? `First Brew Discovery! +${batchQty} ${brewRecipe.name} stocked to Café (+${bonusGold}G, +${bonusRep} Rep)`
-              : `Brewed +${batchQty} ${brewRecipe.name} onto Café Display Counter!`,
+              : `Brewed +${batchQty} ${brewRecipe.name}${safeBatch > 1 ? ` (×${safeBatch} batch)` : ''} onto Café Display Counter!`,
             isFirstDiscovery ? 'violet' : 'emerald'
           );
           return {
             ...prev,
-            player: applyDiscoveryProgression(prev.player, bonusGold, brewRecipe.xpReward || 14, bonusRep, isFirstDiscovery),
+            player: applyDiscoveryProgression(prev.player, bonusGold, xpGain, bonusRep, isFirstDiscovery),
             inventory: consumed,
             recipes: prev.recipes.map((r) =>
               r.id === brewRecipe.id ? { ...r, unlocked: true } : r
@@ -4084,16 +4147,18 @@ export function GameProvider({ children, initialState, isAdmin = false }) {
               artType: 'recipe',
               artId: brewRecipe.id,
               isNewDiscovery: isFirstDiscovery,
+              batchCount: safeBatch,
+              yieldQty: batchQty,
               stars: isFirstDiscovery ? 5 : 4,
-              name: brewRecipe.name,
+              name: safeBatch > 1 ? `${brewRecipe.name} ×${batchQty}` : brewRecipe.name,
               icon: brewRecipe.emoji,
               badge: 'Cauldron Brew · Café Stock',
-              message: `+${batchQty} stocked onto Café Counter! Pair with food for +20% Gold Combo Tips.`,
+              message: `+${batchQty} stocked onto Café Counter & Recipe Pantry! Pair with food for +20% Gold Combo Tips.`,
             },
             stats: {
               ...prev.stats,
-              syntheses: (prev.stats.syntheses || 0) + 1,
-              dishesStocked: (prev.stats.dishesStocked || 0) + 1,
+              syntheses: (prev.stats.syntheses || 0) + safeBatch,
+              dishesStocked: (prev.stats.dishesStocked || 0) + safeBatch,
               recipesDiscovered: isFirstDiscovery
                 ? (prev.stats.recipesDiscovered || 0) + 1
                 : prev.stats.recipesDiscovered || 0,
@@ -4104,7 +4169,11 @@ export function GameProvider({ children, initialState, isAdmin = false }) {
         // 2) Check Cauldron Flora Evolution & Pantry Synthesis formulas
         const formula = CAULDRON_FORMULAS.find((entry) => sortItemIds(entry.inputs) === sortedInput);
         if (!formula) {
-          const consumed = consumeInventoryItems(prev.inventory, inputIds);
+          if (!hasInventoryItems(prev.inventory, inputIds, 1)) {
+            pushToast('Choose 2–6 plants, reagents, or coffee beans from your satchel.', 'rose');
+            return prev;
+          }
+          const consumed = consumeInventoryItems(prev.inventory, inputIds, 1);
           playSfx('failed-discovery', prev.settings);
           pushToast('No discovery — try a different combination of reagents.', 'amber');
           return {
@@ -4126,37 +4195,52 @@ export function GameProvider({ children, initialState, isAdmin = false }) {
 
         const alreadyDiscovered =
           Boolean(prev.firstDiscoveries?.[formula.id]) ||
+          Boolean(prev.firstDiscoveries?.[formula.output?.id]) ||
           (prev.discoveredCombinations || []).some((c) => c.formulaId === formula.id);
-        const consumed = consumeInventoryItems(prev.inventory, inputIds);
-        const output = { ...formula.output, type: formula.output.type, qty: 1 };
-        if (
-          output.type === 'ingredient' &&
-          !hasStorageSpaceForRewards(consumed, prev.grid, [output], prev.ignoreInventoryLimit)
-        ) {
-          const cap = getStorageCapacity(prev.grid);
-          const usage = countStorageUsage(consumed);
-          playSfx('error', prev.settings);
+        const safeBatch = alreadyDiscovered ? requestedBatch : 1;
+
+        if (!hasInventoryItems(prev.inventory, inputIds, safeBatch)) {
           pushToast(
-            `Storage full (${usage.totalUsed}/${cap.total})! Place storage or compost spoiled food.`,
+            safeBatch > 1
+              ? `Not enough reagents in your pantry for ×${safeBatch} syntheses.`
+              : 'Choose 2–6 plants, reagents, or coffee beans from your satchel.',
             'rose'
           );
           return prev;
         }
+
+        const consumed = consumeInventoryItems(prev.inventory, inputIds, safeBatch);
+        const output = { ...formula.output, type: formula.output.type, qty: safeBatch };
         const nextInventory = addInventoryItems(consumed, [output], prev.grid);
         const outputLabel = formula.output.name;
-        playSfx('upgrade', prev.settings);
-        pushToast(`Cauldron synthesis complete: ${outputLabel}!`, 'violet');
+        const destinationLabel =
+          formula.output.type === 'seed'
+            ? 'Seed Pouches'
+            : formula.output.type === 'rune'
+              ? 'Arcane Runes'
+              : 'Pantry Inventory';
+        playSfx('brew-reveal', prev.settings);
+        pushToast(`Synthesized +${safeBatch} ${outputLabel} into ${destinationLabel}!`, 'violet');
         const outputId = formula.output.ingredientId || formula.output.id;
         return {
           ...prev,
-          player: applyDiscoveryProgression(prev.player, 0, alreadyDiscovered ? 8 : 18, alreadyDiscovered ? 2 : 6, !alreadyDiscovered),
+          player: applyDiscoveryProgression(
+            prev.player,
+            0,
+            alreadyDiscovered ? 8 * safeBatch : 18,
+            alreadyDiscovered ? 2 * safeBatch : 6,
+            !alreadyDiscovered
+          ),
           inventory: nextInventory,
           firstDiscoveries: alreadyDiscovered
             ? prev.firstDiscoveries
             : {
                 ...(prev.firstDiscoveries || {}),
                 [formula.id]: { discoveredAt: Date.now(), bonusGold: 0, bonusRep: 6 },
-                ...(outputId ? { [outputId]: { discoveredAt: Date.now(), linkedOutput: true } } : {}),
+                [formula.output.id]: { discoveredAt: Date.now(), linkedOutput: true },
+                ...(outputId && outputId !== formula.output.id
+                  ? { [outputId]: { discoveredAt: Date.now(), linkedOutput: true } }
+                  : {}),
               },
           discoveredCombinations: [
             ...prev.discoveredCombinations,
@@ -4164,7 +4248,7 @@ export function GameProvider({ children, initialState, isAdmin = false }) {
               id: `${formula.id}_${Date.now()}`,
               formulaId: formula.id,
               inputs: [...inputIds],
-              output: { type: formula.output.type, id: formula.output.id, name: outputLabel },
+              output: { type: formula.output.type, id: formula.output.id, name: outputLabel, qty: safeBatch },
               createdAt: Date.now(),
             },
           ],
@@ -4174,13 +4258,15 @@ export function GameProvider({ children, initialState, isAdmin = false }) {
             artType: formula.output.type,
             artId: formula.output.id,
             isNewDiscovery: !alreadyDiscovered,
+            batchCount: safeBatch,
+            yieldQty: safeBatch,
             stars: 4,
-            name: outputLabel,
+            name: safeBatch > 1 ? `${outputLabel} ×${safeBatch}` : outputLabel,
             icon: formula.output.icon,
             badge: formula.output.type === 'seed' ? 'Evolved Flora Seed' : 'Rare Pantry Good',
-            message: formula.output.note || `Synthesized ${outputLabel} in the Enchanted Cauldron!`,
+            message: `+${safeBatch} added to ${destinationLabel}! ${formula.output.note || ''}`.trim(),
           },
-          stats: { ...prev.stats, syntheses: (prev.stats.syntheses || 0) + 1 },
+          stats: { ...prev.stats, syntheses: (prev.stats.syntheses || 0) + safeBatch },
         };
       });
     },
@@ -4188,17 +4274,14 @@ export function GameProvider({ children, initialState, isAdmin = false }) {
   );
 
   const inscribeRune = useCallback(
-    (inputIds) => {
+    (inputIds, batchCount = 1) => {
       setState((prev) => {
         if (prev.player.level < 7 && !prev.devUnlocksActive) {
           pushToast('Rune Altar unlocks at level 7.', 'amber');
           return prev;
         }
-        if (
-          !Array.isArray(inputIds) ||
-          inputIds.length !== 4 ||
-          !hasInventoryItems(prev.inventory, inputIds)
-        ) {
+        const requestedBatch = Math.max(1, Math.min(99, Math.floor(Number(batchCount) || 1)));
+        if (!Array.isArray(inputIds) || inputIds.length !== 4) {
           pushToast('Fill all 4 Rune Altar slots with materials from your satchel.', 'rose');
           return prev;
         }
@@ -4207,9 +4290,13 @@ export function GameProvider({ children, initialState, isAdmin = false }) {
         const formula = RUNE_ALTAR_FORMULAS.find(
           (entry) => sortItemIds(entry.inputs) === sortedInput
         );
-        const consumed = consumeInventoryItems(prev.inventory, inputIds);
 
         if (!formula) {
+          if (!hasInventoryItems(prev.inventory, inputIds, 1)) {
+            pushToast('Fill all 4 Rune Altar slots with materials from your satchel.', 'rose');
+            return prev;
+          }
+          const consumed = consumeInventoryItems(prev.inventory, inputIds, 1);
           playSfx('failed-discovery', prev.settings);
           pushToast('No discovery — those 4 reagents did not form a rune.', 'amber');
           return {
@@ -4232,26 +4319,41 @@ export function GameProvider({ children, initialState, isAdmin = false }) {
         const runeOut = formula.output;
         const alreadyDiscovered =
           Boolean(prev.firstDiscoveries?.[runeOut.id]) ||
+          Boolean(prev.firstDiscoveries?.[formula.id]) ||
           (prev.discoveredCombinations || []).some((c) => c.formulaId === formula.id);
+        const safeBatch = alreadyDiscovered ? requestedBatch : 1;
+
+        if (!hasInventoryItems(prev.inventory, inputIds, safeBatch)) {
+          pushToast(
+            safeBatch > 1
+              ? `Not enough reagents in your satchel for ×${safeBatch} runes.`
+              : 'Fill all 4 Rune Altar slots with materials from your satchel.',
+            'rose'
+          );
+          return prev;
+        }
+
+        const consumed = consumeInventoryItems(prev.inventory, inputIds, safeBatch);
         const bonusGold = alreadyDiscovered ? 0 : formula.firstDiscoveryGold || 45;
-        const bonusRep = alreadyDiscovered ? 4 : formula.firstDiscoveryRep || 12;
+        const bonusRep = alreadyDiscovered ? 4 * safeBatch : formula.firstDiscoveryRep || 12;
+        const xpGain = alreadyDiscovered ? 12 * safeBatch : 24;
 
         const nextInventory = addInventoryItems(
           consumed,
-          [{ ...runeOut, type: 'rune', qty: 1 }],
+          [{ ...runeOut, type: 'rune', qty: safeBatch }],
           prev.grid
         );
         playSfx('rune-reveal', prev.settings);
         pushToast(
           alreadyDiscovered
-            ? `Inscribed ${runeOut.name}!`
+            ? `Inscribed +${safeBatch} ${runeOut.name} into Arcane Runes!`
             : `First Rune Inscription! ${runeOut.name} (+${bonusGold}G, +${bonusRep} Rep)`,
           'violet'
         );
 
         return {
           ...prev,
-          player: applyDiscoveryProgression(prev.player, bonusGold, alreadyDiscovered ? 12 : 24, bonusRep, !alreadyDiscovered),
+          player: applyDiscoveryProgression(prev.player, bonusGold, xpGain, bonusRep, !alreadyDiscovered),
           inventory: nextInventory,
           firstDiscoveries: alreadyDiscovered
             ? prev.firstDiscoveries
@@ -4265,7 +4367,7 @@ export function GameProvider({ children, initialState, isAdmin = false }) {
               id: `${formula.id}_${Date.now()}`,
               formulaId: formula.id,
               inputs: [...inputIds],
-              output: { type: 'rune', id: runeOut.id, name: runeOut.name },
+              output: { type: 'rune', id: runeOut.id, name: runeOut.name, qty: safeBatch },
               createdAt: Date.now(),
             },
           ],
@@ -4275,13 +4377,15 @@ export function GameProvider({ children, initialState, isAdmin = false }) {
             artType: 'rune',
             artId: runeOut.id,
             isNewDiscovery: !alreadyDiscovered,
+            batchCount: safeBatch,
+            yieldQty: safeBatch,
             stars: 5,
-            name: runeOut.name,
+            name: safeBatch > 1 ? `${runeOut.name} ×${safeBatch}` : runeOut.name,
             icon: runeOut.icon,
             badge: formula.fantasyCategory,
-            message: `${formula.effect} (${alreadyDiscovered ? '+12 XP, +4 Rep' : `+${bonusGold}G, +${bonusRep} Rep`})`,
+            message: `+${safeBatch} added to Arcane Runes! ${formula.effect} (${alreadyDiscovered ? `+${xpGain} XP, +${bonusRep} Rep` : `+${bonusGold}G, +${bonusRep} Rep`})`,
           },
-          stats: { ...prev.stats, syntheses: (prev.stats.syntheses || 0) + 1 },
+          stats: { ...prev.stats, syntheses: (prev.stats.syntheses || 0) + safeBatch },
         };
       });
     },
@@ -5064,7 +5168,7 @@ export function GameProvider({ children, initialState, isAdmin = false }) {
         pushToast('Cook station unlocks at level 5.', 'amber');
         return prev;
       }
-      playSfx(prev.activeMode === 'Bake' ? 'pop' : 'game-mode-switch', prev.settings);
+      playSfx('game-mode-switch', prev.settings);
       return {
         ...prev,
         activeMode: 'Bake',
@@ -5083,7 +5187,7 @@ export function GameProvider({ children, initialState, isAdmin = false }) {
         pushToast('Cauldron unlocks at level 3.', 'amber');
         return prev;
       }
-      playSfx(prev.activeMode === 'Cauldron' ? 'pop' : 'game-mode-switch', prev.settings);
+      playSfx('game-mode-switch', prev.settings);
       return {
         ...prev,
         activeMode: 'Cauldron',
@@ -5152,7 +5256,7 @@ export function GameProvider({ children, initialState, isAdmin = false }) {
   }, []);
 
   const setDevLevel = useCallback(async (targetLevel) => {
-    if (!isAdmin) throw new Error('Developer cheats require an admin account.');
+    if (!canUseDevTools) throw new Error('Developer cheats require an admin or developer account.');
     if (!Number.isInteger(targetLevel) || targetLevel < state.player.level || targetLevel > 100) {
       throw new Error('Choose a whole level between your current level and 100.');
     }
@@ -5173,21 +5277,21 @@ export function GameProvider({ children, initialState, isAdmin = false }) {
       pushToast(`Developer level set to ${targetLevel}.`, 'violet');
       return { ...prev, player };
     });
-  }, [isAdmin, pushToast, state.player.level]);
+  }, [canUseDevTools, pushToast, state.player.level]);
 
   const setDevIgnoreInventoryLimit = useCallback((enabled) => {
-    if (!isAdmin) throw new Error('Developer cheats require an admin account.');
+    if (!canUseDevTools) throw new Error('Developer cheats require an admin or developer account.');
     const ignoreInventoryLimit = Boolean(enabled);
     setState((prev) => ({ ...prev, ignoreInventoryLimit }));
     pushToast(
       `Inventory limit ${ignoreInventoryLimit ? 'ignored' : 'restored'}.`,
       ignoreInventoryLimit ? 'violet' : 'amber'
     );
-  }, [isAdmin, pushToast]);
+  }, [canUseDevTools, pushToast]);
 
   const setDevGold = useCallback(async (gold) => {
-    if (!isAdmin) {
-      throw new Error('Developer cheats require an admin account.');
+    if (!canUseDevTools) {
+      throw new Error('Developer cheats require an admin or developer account.');
     }
     if (!Number.isSafeInteger(gold) || gold < 0 || gold > 1_000_000_000) {
       throw new Error('Gold must be a whole number between 0 and 1,000,000,000.');
@@ -5208,10 +5312,10 @@ export function GameProvider({ children, initialState, isAdmin = false }) {
       pushToast(error.message || 'Could not update gold.', 'rose');
       throw error;
     }
-  }, [isAdmin, pushToast, state]);
+  }, [canUseDevTools, pushToast, state]);
 
   const runDevCheat = useCallback(async (action, amount = 1) => {
-    if (!isAdmin) throw new Error('Developer cheats require an authorized developer account.');
+    if (!canUseDevTools) throw new Error('Developer cheats require an admin or developer account.');
     const result = await api.post('/dev/cheats.php', { action, amount });
     setState((prev) => ({
       ...prev,
@@ -5222,11 +5326,13 @@ export function GameProvider({ children, initialState, isAdmin = false }) {
         ...(result.platinum_coins !== undefined ? { platinumCoins: Number(result.platinum_coins) } : {}),
       },
       ...(result.unlocked_themes ? { unlockedThemes: result.unlocked_themes } : {}),
-      ...(result.dev_unlocks_active !== undefined ? { devUnlocksActive: Number(result.dev_unlocks_active) === 1 } : {}),
+      ...(result.dev_unlocks_active !== undefined
+        ? { devUnlocksActive: isAdmin || Number(result.dev_unlocks_active) === 1 }
+        : {}),
     }));
     pushToast(`Developer action applied: ${action.replaceAll('_', ' ')}.`, 'violet');
     return result;
-  }, [isAdmin, pushToast]);
+  }, [canUseDevTools, isAdmin, pushToast]);
 
   const resetDemoState = useCallback(() => {
     const fresh = createInitialGameState();
@@ -5442,9 +5548,10 @@ export function GameProvider({ children, initialState, isAdmin = false }) {
     rotateBrushFacing,
     updateSettings,
     isAdmin,
-    ...(isAdmin ? { setDevGold } : {}),
-    ...(isAdmin ? { runDevCheat } : {}),
-    ...(isAdmin ? { setDevLevel, setDevIgnoreInventoryLimit } : {}),
+    hasDevAccess: canUseDevTools,
+    ...(canUseDevTools ? { setDevGold } : {}),
+    ...(canUseDevTools ? { runDevCheat } : {}),
+    ...(canUseDevTools ? { setDevLevel, setDevIgnoreInventoryLimit } : {}),
     clearLevelUpNotice,
     resetDemoState,
     getTaskProgress,

@@ -4,6 +4,7 @@ require_once __DIR__ . '/../../middleware/cors.php';
 require_once __DIR__ . '/../../middleware/auth_guard.php';
 require_once __DIR__ . '/../../config/database.php';
 require_once __DIR__ . '/../../helpers/response.php';
+require_once __DIR__ . '/../../helpers/auth_helper.php';
 
 if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') jsonError('Method not allowed.', 405);
 $body = json_decode((string)file_get_contents('php://input'), true);
@@ -26,7 +27,7 @@ try {
     $owned = $pdo->prepare('SELECT 1 FROM user_unlocked_themes WHERE user_id=:uid AND theme_id=:theme');
     $owned->execute(['uid' => $uid, 'theme' => $themeId]);
     if ($owned->fetchColumn()) { $pdo->rollBack(); jsonError('You already own this theme.', 409); }
-    if ((int)$wallet['level'] < $item['level']) { $pdo->rollBack(); jsonError('Reach level '.$item['level'].' to unlock this theme.', 403); }
+    if ((int)$wallet['level'] < $item['level'] && !hasDevUnlocksActive($pdo, $uid)) { $pdo->rollBack(); jsonError('Reach level '.$item['level'].' to unlock this theme.', 403); }
     if ((int)$wallet['gold'] < $item['gold'] || (int)$wallet['platinum_coins'] < $item['platinum']) { $pdo->rollBack(); jsonError('You do not have enough coins for this theme.', 400); }
     $pdo->prepare('UPDATE player_profiles SET gold=gold-:gold WHERE user_id=:uid')->execute(['gold'=>$item['gold'],'uid'=>$uid]);
     $pdo->prepare('UPDATE users SET platinum_coins=platinum_coins-:platinum WHERE id=:uid')->execute(['platinum'=>$item['platinum'],'uid'=>$uid]);
