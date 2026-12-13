@@ -1210,7 +1210,7 @@ export default function CafeViewport({ selectedTile, setSelectedTile }) {
               />
             </svg>
             <div
-              className="pointer-events-none absolute opacity-60"
+              className="pointer-events-none absolute w-max opacity-60"
               style={{
                 left: `${getTileScreenPos(hoveredTile.row, hoveredTile.col).x}px`,
                 top: `${getTileScreenPos(hoveredTile.row, hoveredTile.col).y + TILE_H / 2}px`,
@@ -1313,7 +1313,7 @@ export default function CafeViewport({ selectedTile, setSelectedTile }) {
             return (
               <div
                 key={`obj-${row}-${col}`}
-                className={`pointer-events-none absolute transition-opacity duration-150 ${
+                className={`pointer-events-none absolute w-max transition-opacity duration-150 ${
                   cutAway ? 'opacity-50' : 'opacity-100'
                 }`}
                 style={{

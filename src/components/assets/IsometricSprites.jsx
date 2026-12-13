@@ -310,7 +310,7 @@ export function IsoObjectSprite({
         src={assetUrl}
         alt=""
         draggable="false"
-        className="pointer-events-none block"
+        className="pointer-events-none block max-w-none"
       />
     );
   } else {
