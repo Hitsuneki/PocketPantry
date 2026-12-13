@@ -8,7 +8,7 @@ require_once __DIR__ . '/../../helpers/auth_helper.php';
 try {
     $uid = (int)$_SESSION['user_id'];
     $pdo = db();
-    $stmt = $pdo->prepare('SELECT u.id, u.username, p.cafe_name FROM users u LEFT JOIN player_profiles p ON p.user_id = u.id WHERE u.id = :id');
+    $stmt = $pdo->prepare('SELECT u.id, u.username, u.is_dev, p.cafe_name FROM users u LEFT JOIN player_profiles p ON p.user_id = u.id WHERE u.id = :id');
     $stmt->execute(['id' => $uid]);
     $user = $stmt->fetch();
     if (!$user) jsonError('Authentication required.', 401);
@@ -23,6 +23,7 @@ try {
             'cafeName' => $user['cafe_name'],
             'role' => $role,
             'isAdmin' => $role === 'admin',
+            'is_dev' => (int)$user['is_dev'],
             'tutorial_completed' => $tutorial['tutorial_completed'],
             'tutorial_skipped' => $tutorial['tutorial_skipped'],
             'tutorial_step' => $tutorial['tutorial_step'],

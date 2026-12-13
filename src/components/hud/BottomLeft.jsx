@@ -11,6 +11,7 @@ import CozyScallopedDrawer, {
   CozySlot,
   CozySlotGrid,
 } from '../ui/CozyScallopedDrawer';
+import { playSfx } from '../../utils/soundFx';
 
 function formatSpoilCountdown(expiresAt, now) {
   if (!expiresAt) return '';
@@ -497,7 +498,10 @@ export default function BottomLeft() {
         <button
           type="button"
           data-tutorial="hud-index"
-          onClick={() => setModal('index')}
+          onClick={() => {
+            playSfx('hud-open', state.settings);
+            setModal('index');
+          }}
           className="cozy-hud-btn h-10 px-4 text-xs"
         >
           <GameIcon name="hud-index" className="h-4 w-4" />

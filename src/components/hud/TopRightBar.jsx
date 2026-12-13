@@ -16,6 +16,7 @@ import { useTutorial } from '../../context/useTutorial';
 import { api } from '../../services/api';
 import CozyModal from '../ui/CozyModal';
 import MailModal from '../modals/MailModal';
+import { playSfx } from '../../utils/soundFx';
 
 export default function TopRightBar({ onOpenMarket, onOpenStaff, onLogout, customizationMode = false }) {
   const {
@@ -79,6 +80,7 @@ export default function TopRightBar({ onOpenMarket, onOpenStaff, onLogout, custo
               type="button"
               onClick={() => {
                 setOpenPanel(null);
+                playSfx('hud-open', state.settings);
                 onOpenMarket?.();
               }}
               aria-label="Open Market"
@@ -125,7 +127,10 @@ export default function TopRightBar({ onOpenMarket, onOpenStaff, onLogout, custo
         {/* Mail Button */}
         <button
           type="button"
-          onClick={() => setOpenPanel((p) => (p === 'mail' ? null : 'mail'))}
+          onClick={() => {
+            if (openPanel !== 'mail') playSfx('hud-open', state.settings);
+            setOpenPanel((p) => (p === 'mail' ? null : 'mail'));
+          }}
           aria-label="Open PocketPost Box"
           title="PocketPost Box"
           className="cozy-hud-btn relative w-12 px-0"

@@ -86,6 +86,20 @@ try {
     $pdo->beginTransaction();
     $uid = (int)$_SESSION['user_id'];
 
+    // Award progression coins once per discovery, with the unique ledger as the idempotency guard.
+    $pdo->prepare('INSERT IGNORE INTO user_unlocked_themes(user_id,theme_id) VALUES(:uid,\'cozy_cartoon\')')->execute(['uid'=>$uid]);
+    $profileLock=$pdo->prepare('SELECT level FROM player_profiles WHERE user_id=:uid FOR UPDATE');
+    $profileLock->execute(['uid'=>$uid]); $oldLevel=(int)$profileLock->fetchColumn();
+    $newDiscoveries=[];
+    foreach (($state['firstDiscoveries'] ?? []) as $discoveryId=>$detail) {
+        if (!(is_array($detail) && (!empty($detail['starter']) || !empty($detail['linkedOutput']))) && is_string($discoveryId) && preg_match('/^[a-zA-Z0-9_-]{1,128}$/',$discoveryId)) $newDiscoveries[]=$discoveryId;
+    }
+    $coinReward=0;
+    $discoveryInsert=$pdo->prepare('INSERT IGNORE INTO user_progression_discoveries(user_id,discovery_id) VALUES(:uid,:discovery)');
+    foreach ($newDiscoveries as $discoveryId) { $discoveryInsert->execute(['uid'=>$uid,'discovery'=>$discoveryId]); if($discoveryInsert->rowCount()===1) $coinReward+=2; }
+    for($lv=max(1,$oldLevel)+1;$lv<=$level;$lv++) $coinReward += in_array($lv,[5,10,15,20],true) ? 10 : 5;
+    if($coinReward>0) $pdo->prepare('UPDATE users SET platinum_coins=platinum_coins+:coins WHERE id=:uid')->execute(['coins'=>$coinReward,'uid'=>$uid]);
+
     $save = $pdo->prepare('INSERT INTO player_game_saves (user_id, state_json) VALUES (:uid, :state) ON DUPLICATE KEY UPDATE state_json = VALUES(state_json)');
     $save->execute(['uid' => $uid, 'state' => $stateJson]);
 
@@ -107,7 +121,8 @@ try {
     $pdo->prepare($profileSql)->execute($profileParams);
     $pdo->commit();
 
-    jsonSuccess(['saved' => true]);
+    $coins=$pdo->prepare('SELECT platinum_coins FROM users WHERE id=:uid'); $coins->execute(['uid'=>$uid]);
+    jsonSuccess(['saved' => true, 'platinum_coins'=>(int)$coins->fetchColumn(), 'platinum_awarded'=>$coinReward]);
 } catch (Throwable $error) {
     if (isset($pdo) && $pdo->inTransaction()) $pdo->rollBack();
     error_log('Game state save failed: ' . $error->getMessage());

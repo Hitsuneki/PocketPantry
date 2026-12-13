@@ -1,4 +1,22 @@
-// Lightweight Web Audio API chimes for cozy cartoon feedback without external audio files
+// Short action-specific clips live in public/audio/sfx. Legacy actions without
+// a dedicated clip continue to use the lightweight Web Audio fallback below.
+const FILE_SFX = {
+  'clean-sweep': 'clean-sweep.wav',
+  'till-land': 'till-land.wav',
+  'water-fertilizer': 'water-fertilizer.wav',
+  'game-mode-switch': 'game-mode switch.wav',
+  claim: 'claim.wav',
+  'hud-open': 'hud open.wav',
+  'level-up': 'level up.wav',
+  'brew-reveal': 'brew reveal.wav',
+  'cook-bake-reveal': 'cook_bake reveal.wav',
+  'rune-reveal': 'rune reveal.wav',
+  'central-rune-totem': 'central rune totem placement.wav',
+  'item-click': 'item click.wav',
+  'workstation-click': 'workstation click.wav',
+  'failed-discovery': 'failed discovery.wav',
+};
+
 let audioCtx = null;
 
 function getAudioContext() {
@@ -17,12 +35,21 @@ function getAudioContext() {
 
 export function playSfx(type, settings) {
   if (!settings?.sfxEnabled || (settings?.sfxVolume ?? 0) <= 0) return;
+
+  const volume = Math.min(1, (settings.sfxVolume ?? 75) / 100);
+  const file = FILE_SFX[type];
+  if (file && typeof Audio !== 'undefined') {
+    const audio = new Audio(`/audio/sfx/${encodeURIComponent(file)}`);
+    audio.volume = volume;
+    audio.play().catch(() => {});
+    return;
+  }
+
   const ctx = getAudioContext();
   if (!ctx) return;
 
-  const vol = Math.min(0.18, ((settings.sfxVolume ?? 75) / 100) * 0.14);
+  const fallbackVolume = Math.min(0.18, volume * 0.14);
   const now = ctx.currentTime;
-
   const tones = {
     pop: [520, 680],
     rotate: [440, 587],
@@ -39,7 +66,7 @@ export function playSfx(type, settings) {
     osc.type = type === 'error' ? 'triangle' : 'sine';
     osc.frequency.setValueAtTime(freq, now + idx * 0.055);
     gain.gain.setValueAtTime(0.001, now + idx * 0.055);
-    gain.gain.exponentialRampToValueAtTime(vol, now + idx * 0.055 + 0.015);
+    gain.gain.exponentialRampToValueAtTime(fallbackVolume, now + idx * 0.055 + 0.015);
     gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.055 + 0.14);
     osc.connect(gain);
     gain.connect(ctx.destination);

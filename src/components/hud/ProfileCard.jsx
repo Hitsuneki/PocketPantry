@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import GameIcon from '../assets/GameIcon';
 import { useGame } from '../../context/useGame';
 import ProfileModal from '../modals/ProfileModal';
+import { playSfx } from '../../utils/soundFx';
 
 export function CritterAvatar({ size = 46 }) {
   return (
@@ -41,7 +42,10 @@ export default function ProfileCard() {
       <button
         type="button"
         data-tutorial="hud-profile"
-        onClick={() => setProfileOpen(true)}
+        onClick={() => {
+          playSfx('hud-open', state.settings);
+          setProfileOpen(true);
+        }}
         aria-label="Open Baker Passport & Stats"
         title="View Baker Passport & Stats"
         className="cozy-float pointer-events-auto flex items-center gap-3 rounded-full py-2 pl-2 pr-5 text-left transition hover:-translate-y-0.5 hover:bg-cream-light"
@@ -78,13 +82,17 @@ export default function ProfileCard() {
             </span>
           </div>
 
-          {/* Gold & Reputation */}
+          {/* Gold, Platinum & Reputation */}
           <div className="mt-1.5 flex items-center gap-1.5">
             <span className="inline-flex items-center gap-1 rounded-full bg-cocoa py-0.5 pl-1 pr-2.5 text-xs font-extrabold text-cream-light">
               <span className="flex h-4 w-4 items-center justify-center rounded-full bg-honey">
                 <GameIcon name="gold" className="h-3 w-3" />
               </span>
               <span className="tabular-nums">{Number(player.gold).toLocaleString()}</span>
+            </span>
+            <span className="inline-flex items-center gap-1 rounded-full bg-[#435244] py-0.5 pl-1.5 pr-2 text-xs font-extrabold text-cream-light" title="Platinum Coins">
+              <span className="flex h-4 w-4 items-center justify-center rounded-full bg-[#d8d4c2] text-[9px] font-black text-[#435244]">P</span>
+              <span className="tabular-nums">{Number(player.platinumCoins || 0).toLocaleString()}</span>
             </span>
             <span className="inline-flex items-center gap-1 rounded-full bg-slot py-0.5 pl-1.5 pr-2.5 text-xs font-extrabold text-ink-soft">
               <GameIcon name="reputation" className="h-3.5 w-3.5" />

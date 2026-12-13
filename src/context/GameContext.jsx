@@ -361,6 +361,7 @@ function migrateSelectedTool(savedTool, defaultTool) {
 
 const MAX_STAFF_LEVEL = 30;
 const STAFF_XP_PER_LEVEL = 100;
+const LEVEL_UP_MILESTONES = [5, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100];
 
 function getStorageCapacity(grid) {
   let fridge = 0;
@@ -470,6 +471,16 @@ export function migrateSavedState(parsed) {
   return {
     ...initial,
     ...parsed,
+    player: {
+      ...initial.player,
+      ...(parsed.player || {}),
+      levelMilestonesClaimed: Array.isArray(parsed.player?.levelMilestonesClaimed)
+        ? parsed.player.levelMilestonesClaimed.filter((level) => LEVEL_UP_MILESTONES.includes(level))
+        : [],
+      levelUpNotice: parsed.player?.levelUpNotice || null,
+    },
+    unlockedThemes: Array.isArray(parsed.unlockedThemes) ? parsed.unlockedThemes : ['cozy_cartoon'],
+    ignoreInventoryLimit: false,
     activeMode: normalizeActiveMode(parsed.activeMode || initial.activeMode),
     kitchenSubView:
       parsed.kitchenSubView === 'cook' || parsed.activeMode === 'Cook' ? 'cook' : 'bake',
@@ -657,7 +668,8 @@ function pickStorageForNewItem(inventory, grid, requiresCold, qty) {
   return 'satchel';
 }
 
-function hasStorageSpaceForRewards(inventory, grid, rewards = []) {
+function hasStorageSpaceForRewards(inventory, grid, rewards = [], ignoreLimit = false) {
+  if (ignoreLimit) return true;
   const incomingQty = rewards
     .filter((r) => r.type === 'ingredient')
     .reduce((sum, r) => sum + (r.qty || 0), 0);
@@ -936,6 +948,7 @@ function getMenuVarietyRep(purchase, recentCafeSales = []) {
 }
 
 function applyProgression(player, addedGold, addedXp, addedRep) {
+  const startingLevel = player.level;
   let nextLevel = player.level;
   let nextXp = player.xp + addedXp;
   let nextXpToNext = player.xpToNext;
@@ -946,14 +959,39 @@ function applyProgression(player, addedGold, addedXp, addedRep) {
     nextXpToNext = Math.round(nextXpToNext * 1.35);
   }
 
+  const claimedMilestones = new Set(player.levelMilestonesClaimed || []);
+  let platinumCoins = Number(player.platinumCoins || 0);
+  for (let lv = startingLevel + 1; lv <= nextLevel; lv += 1) platinumCoins += [5, 10, 15, 20].includes(lv) ? 10 : 5;
+  const newMilestones = LEVEL_UP_MILESTONES.filter(
+    (milestone) => milestone > startingLevel && milestone <= nextLevel && !claimedMilestones.has(milestone)
+  );
+  const milestoneRewardGold = newMilestones.reduce((sum, milestone) => sum + milestone * 100, 0);
+  const updatedClaimedMilestones = [...claimedMilestones, ...newMilestones].sort((a, b) => a - b);
+  const previousNotice = player.levelUpNotice;
+  const levelUpNotice = newMilestones.length > 0
+    ? {
+        id: Date.now() + Math.random(),
+        milestones: [...new Set([...(previousNotice?.milestones || []), ...newMilestones])],
+        rewardGold: (previousNotice?.rewardGold || 0) + milestoneRewardGold,
+      }
+    : previousNotice || null;
+
   return {
     ...player,
     level: nextLevel,
     xp: nextXp,
     xpToNext: nextXpToNext,
-    gold: Math.max(0, player.gold + addedGold),
+    gold: Math.max(0, player.gold + addedGold + milestoneRewardGold),
     reputation: Math.max(0, player.reputation + addedRep),
+    platinumCoins,
+    levelMilestonesClaimed: updatedClaimedMilestones,
+    levelUpNotice,
   };
+}
+
+function applyDiscoveryProgression(player, addedGold, addedXp, addedRep, isFirstDiscovery) {
+  const progressed = applyProgression(player, addedGold, addedXp, addedRep);
+  return { ...progressed, platinumCoins: Number(progressed.platinumCoins || 0) + (isFirstDiscovery ? 2 : 0) };
 }
 
 export function clearLegacyGameState() {
@@ -1456,7 +1494,13 @@ export function GameProvider({ children, initialState, isAdmin = false }) {
 
     const save = (keepalive = false) => {
       saveGameState(keepalive)
-        .then(() => {
+        .then((response) => {
+          if (Number.isFinite(Number(response.platinum_coins))) {
+            setState((current) => current.player.platinumCoins === Number(response.platinum_coins) ? current : {
+              ...current,
+              player: { ...current.player, platinumCoins: Number(response.platinum_coins) },
+            });
+          }
           lastPersistedStateRef.current = serializedState;
         })
         .catch((error) => {
@@ -1909,6 +1953,7 @@ export function GameProvider({ children, initialState, isAdmin = false }) {
                 return;
               }
               nextSparkles = nextSparkles.filter((stain) => stain.id !== activeSweep.id);
+              playSfx('clean-sweep', prev.settings);
               api.post('/cafe/save_tile.php', {
                 action: 'stain_clean',
                 row: activeSweep.row,
@@ -2832,6 +2877,17 @@ export function GameProvider({ children, initialState, isAdmin = false }) {
     }));
   }, []);
 
+  const buyTheme = useCallback(async (themeId) => {
+    const result = await api.post('/market/buy_theme.php', { theme_id: themeId });
+    setState((prev) => ({
+      ...prev,
+      player: { ...prev.player, gold: Number(result.gold), platinumCoins: Number(result.platinum_coins) },
+      unlockedThemes: result.unlocked_themes || [...(prev.unlockedThemes || []), themeId],
+    }));
+    pushToast('Theme added to your collection!', 'emerald');
+    return result;
+  }, [pushToast]);
+
   const setWallSwatch = useCallback((swatchId, segmentKey = null) => {
     setState((prev) => ({
       ...prev,
@@ -2854,6 +2910,11 @@ export function GameProvider({ children, initialState, isAdmin = false }) {
       setState((prev) => {
         const cell = prev.grid?.[row]?.[col];
         if (!cell?.applianceState) return prev;
+        const requiredLevel = cell.objectType === 'stove' ? 5 : cell.objectType === 'microwave' ? 10 : 0;
+        if (requiredLevel && prev.player.level < requiredLevel && !prev.devUnlocksActive) {
+          pushToast(`${cell.objectType === 'stove' ? 'Stove' : 'Microwave'} unlocks at level ${requiredLevel}.`, 'amber');
+          return prev;
+        }
         const currentLevel = cell.applianceState.level;
         if (currentLevel >= 6) {
           pushToast('Appliance is already at Max Level 6!', 'amber');
@@ -2914,6 +2975,11 @@ export function GameProvider({ children, initialState, isAdmin = false }) {
       setState((prev) => {
         const cell = prev.grid?.[row]?.[col];
         if (!cell?.applianceState) return prev;
+        const requiredLevel = cell.objectType === 'stove' ? 5 : cell.objectType === 'microwave' ? 10 : 0;
+        if (requiredLevel && prev.player.level < requiredLevel && !prev.devUnlocksActive) {
+          pushToast(`${cell.objectType === 'stove' ? 'Stove' : 'Microwave'} unlocks at level ${requiredLevel}.`, 'amber');
+          return prev;
+        }
         const slot = cell.applianceState.slots[slotIndex];
         if (!slot || slot.recipeId) return prev;
 
@@ -3053,7 +3119,7 @@ export function GameProvider({ children, initialState, isAdmin = false }) {
         const bonusGold = isFirstDiscovery ? recipe.firstDiscoveryGold || 25 : 0;
         const bonusRep = isFirstDiscovery ? recipe.firstDiscoveryRep || 6 : 0;
         const nextPlayer = isFirstDiscovery
-          ? applyProgression(prev.player, bonusGold, 0, bonusRep)
+          ? applyDiscoveryProgression(prev.player, bonusGold, 0, bonusRep, true)
           : prev.player;
 
         playSfx('collect', prev.settings);
@@ -3452,7 +3518,7 @@ export function GameProvider({ children, initialState, isAdmin = false }) {
         const gainedGold = 10;
         const gainedRep = Math.max(1, Math.round(3 * repMult));
 
-        playSfx('sparkle', prev.settings);
+        playSfx('clean-sweep', prev.settings);
         pushToast(`Cleaned floor stain! +${gainedGold}G +${gainedRep} Rep`, 'emerald');
         api.post('/cafe/save_tile.php', {
           action: 'stain_clean',
@@ -3513,7 +3579,7 @@ export function GameProvider({ children, initialState, isAdmin = false }) {
             qty: slot.bundleQty,
           },
         ];
-        if (!hasStorageSpaceForRewards(prev.inventory, prev.grid, rewards)) {
+        if (!hasStorageSpaceForRewards(prev.inventory, prev.grid, rewards, prev.ignoreInventoryLimit)) {
           const cap = getStorageCapacity(prev.grid);
           const usage = countStorageUsage(prev.inventory);
           playSfx('error', prev.settings);
@@ -3651,6 +3717,12 @@ export function GameProvider({ children, initialState, isAdmin = false }) {
         const plot = prev.gardenPlots.find((item) => item.id === plotId);
         const seed = prev.inventory.seeds.find((item) => item.id === seedId);
         if (!plot || plot.seedId || !seed || seed.qty < 1) return prev;
+        const plotNumber = Number(String(plotId).match(/(\d+)$/)?.[1] || 1);
+        const plotLevel = plotNumber === 2 ? 3 : plotNumber === 3 ? 7 : plotNumber === 4 ? 10 : 1;
+        if (prev.player.level < plotLevel && !prev.devUnlocksActive) {
+          pushToast(`Garden Plot ${plotNumber} unlocks at level ${plotLevel}.`, 'amber');
+          return prev;
+        }
 
         pushToast(`Planted ${seed.name}!`, 'emerald');
         return {
@@ -3721,7 +3793,7 @@ export function GameProvider({ children, initialState, isAdmin = false }) {
           qty: quantity,
           harvested: true,
         };
-        if (!hasStorageSpaceForRewards(prev.inventory, prev.grid, [harvest])) {
+        if (!hasStorageSpaceForRewards(prev.inventory, prev.grid, [harvest], prev.ignoreInventoryLimit)) {
           const cap = getStorageCapacity(prev.grid);
           const usage = countStorageUsage(prev.inventory);
           playSfx('error', prev.settings);
@@ -3799,7 +3871,12 @@ export function GameProvider({ children, initialState, isAdmin = false }) {
         qty: ingQty,
         harvested: true,
       };
-      const canStoreIng = hasStorageSpaceForRewards(prev.inventory, prev.grid, [ingReward]);
+      const canStoreIng = hasStorageSpaceForRewards(
+        prev.inventory,
+        prev.grid,
+        [ingReward],
+        prev.ignoreInventoryLimit
+      );
       const rewards = [{ type: 'seed', ...seed, qty: 1 }];
       if (canStoreIng) rewards.push(ingReward);
       let nextInventory = addInventoryItems(prev.inventory, rewards, prev.grid);
@@ -3833,6 +3910,10 @@ export function GameProvider({ children, initialState, isAdmin = false }) {
   const experimentCook = useCallback(
     (ingredientIds, stationWing = null) => {
       setState((prev) => {
+        if (stationWing === 'cook' && prev.player.level < 5 && !prev.devUnlocksActive) {
+          pushToast('Cook station unlocks at level 5.', 'amber');
+          return prev;
+        }
         if (
           !Array.isArray(ingredientIds) ||
           ingredientIds.length < 2 ||
@@ -3863,11 +3944,12 @@ export function GameProvider({ children, initialState, isAdmin = false }) {
           const bonusGold = catalogRecipe.firstDiscoveryGold || 30;
           const bonusRep = catalogRecipe.firstDiscoveryRep || 8;
           const batchQty = catalogRecipe.batchYield || 1;
-          nextPlayer = applyProgression(
+          nextPlayer = applyDiscoveryProgression(
             prev.player,
             bonusGold,
             catalogRecipe.xpReward || 12,
-            bonusRep
+            bonusRep,
+            true
           );
           nextFirstDiscoveries = {
             ...nextFirstDiscoveries,
@@ -3885,7 +3967,7 @@ export function GameProvider({ children, initialState, isAdmin = false }) {
             recipesDiscovered: (prev.stats.recipesDiscovered || 0) + 1,
             dishesStocked: (prev.stats.dishesStocked || 0) + 1,
           };
-          playSfx('upgrade', prev.settings);
+          playSfx('cook-bake-reveal', prev.settings);
           result = {
             id: Date.now(),
             type: 'discovery',
@@ -3908,7 +3990,7 @@ export function GameProvider({ children, initialState, isAdmin = false }) {
             ...stats,
             dishesStocked: (prev.stats.dishesStocked || 0) + 1,
           };
-          playSfx('collect', prev.settings);
+          playSfx('cook-bake-reveal', prev.settings);
           result = {
             id: Date.now(),
             type: 'sample',
@@ -3917,7 +3999,7 @@ export function GameProvider({ children, initialState, isAdmin = false }) {
           };
           pushToast(`Prepared +${batchQty} ${catalogRecipe.name} for Café!`, 'emerald');
         } else {
-          playSfx('pop', prev.settings);
+          playSfx('failed-discovery', prev.settings);
           result = {
             id: Date.now(),
             type: 'no_discovery',
@@ -3945,6 +4027,10 @@ export function GameProvider({ children, initialState, isAdmin = false }) {
   const synthesizeApothecary = useCallback(
     (inputIds) => {
       setState((prev) => {
+        if (prev.player.level < 3 && !prev.devUnlocksActive) {
+          pushToast('Cauldron unlocks at level 3.', 'amber');
+          return prev;
+        }
         if (
           !Array.isArray(inputIds) ||
           inputIds.length < 2 ||
@@ -3968,7 +4054,7 @@ export function GameProvider({ children, initialState, isAdmin = false }) {
           const bonusGold = isFirstDiscovery ? brewRecipe.firstDiscoveryGold || 35 : 0;
           const bonusRep = isFirstDiscovery ? brewRecipe.firstDiscoveryRep || 8 : 3;
           const batchQty = brewRecipe.batchYield || 3;
-          playSfx('upgrade', prev.settings);
+          playSfx('brew-reveal', prev.settings);
           pushToast(
             isFirstDiscovery
               ? `First Brew Discovery! +${batchQty} ${brewRecipe.name} stocked to Café (+${bonusGold}G, +${bonusRep} Rep)`
@@ -3977,7 +4063,7 @@ export function GameProvider({ children, initialState, isAdmin = false }) {
           );
           return {
             ...prev,
-            player: applyProgression(prev.player, bonusGold, brewRecipe.xpReward || 14, bonusRep),
+            player: applyDiscoveryProgression(prev.player, bonusGold, brewRecipe.xpReward || 14, bonusRep, isFirstDiscovery),
             inventory: consumed,
             recipes: prev.recipes.map((r) =>
               r.id === brewRecipe.id ? { ...r, unlocked: true } : r
@@ -4019,7 +4105,7 @@ export function GameProvider({ children, initialState, isAdmin = false }) {
         const formula = CAULDRON_FORMULAS.find((entry) => sortItemIds(entry.inputs) === sortedInput);
         if (!formula) {
           const consumed = consumeInventoryItems(prev.inventory, inputIds);
-          playSfx('pop', prev.settings);
+          playSfx('failed-discovery', prev.settings);
           pushToast('No discovery — try a different combination of reagents.', 'amber');
           return {
             ...prev,
@@ -4045,7 +4131,7 @@ export function GameProvider({ children, initialState, isAdmin = false }) {
         const output = { ...formula.output, type: formula.output.type, qty: 1 };
         if (
           output.type === 'ingredient' &&
-          !hasStorageSpaceForRewards(consumed, prev.grid, [output])
+          !hasStorageSpaceForRewards(consumed, prev.grid, [output], prev.ignoreInventoryLimit)
         ) {
           const cap = getStorageCapacity(prev.grid);
           const usage = countStorageUsage(consumed);
@@ -4063,14 +4149,14 @@ export function GameProvider({ children, initialState, isAdmin = false }) {
         const outputId = formula.output.ingredientId || formula.output.id;
         return {
           ...prev,
-          player: applyProgression(prev.player, 0, alreadyDiscovered ? 8 : 18, alreadyDiscovered ? 2 : 6),
+          player: applyDiscoveryProgression(prev.player, 0, alreadyDiscovered ? 8 : 18, alreadyDiscovered ? 2 : 6, !alreadyDiscovered),
           inventory: nextInventory,
           firstDiscoveries: alreadyDiscovered
             ? prev.firstDiscoveries
             : {
                 ...(prev.firstDiscoveries || {}),
                 [formula.id]: { discoveredAt: Date.now(), bonusGold: 0, bonusRep: 6 },
-                ...(outputId ? { [outputId]: { discoveredAt: Date.now() } } : {}),
+                ...(outputId ? { [outputId]: { discoveredAt: Date.now(), linkedOutput: true } } : {}),
               },
           discoveredCombinations: [
             ...prev.discoveredCombinations,
@@ -4104,6 +4190,10 @@ export function GameProvider({ children, initialState, isAdmin = false }) {
   const inscribeRune = useCallback(
     (inputIds) => {
       setState((prev) => {
+        if (prev.player.level < 7 && !prev.devUnlocksActive) {
+          pushToast('Rune Altar unlocks at level 7.', 'amber');
+          return prev;
+        }
         if (
           !Array.isArray(inputIds) ||
           inputIds.length !== 4 ||
@@ -4120,7 +4210,7 @@ export function GameProvider({ children, initialState, isAdmin = false }) {
         const consumed = consumeInventoryItems(prev.inventory, inputIds);
 
         if (!formula) {
-          playSfx('pop', prev.settings);
+          playSfx('failed-discovery', prev.settings);
           pushToast('No discovery — those 4 reagents did not form a rune.', 'amber');
           return {
             ...prev,
@@ -4151,7 +4241,7 @@ export function GameProvider({ children, initialState, isAdmin = false }) {
           [{ ...runeOut, type: 'rune', qty: 1 }],
           prev.grid
         );
-        playSfx('upgrade', prev.settings);
+        playSfx('rune-reveal', prev.settings);
         pushToast(
           alreadyDiscovered
             ? `Inscribed ${runeOut.name}!`
@@ -4161,7 +4251,7 @@ export function GameProvider({ children, initialState, isAdmin = false }) {
 
         return {
           ...prev,
-          player: applyProgression(prev.player, bonusGold, alreadyDiscovered ? 12 : 24, bonusRep),
+          player: applyDiscoveryProgression(prev.player, bonusGold, alreadyDiscovered ? 12 : 24, bonusRep, !alreadyDiscovered),
           inventory: nextInventory,
           firstDiscoveries: alreadyDiscovered
             ? prev.firstDiscoveries
@@ -4206,6 +4296,13 @@ export function GameProvider({ children, initialState, isAdmin = false }) {
     setState((prev) => ({ ...prev, lastApothecaryResult: null }));
   }, []);
 
+  const clearLevelUpNotice = useCallback(() => {
+    setState((prev) => ({
+      ...prev,
+      player: { ...prev.player, levelUpNotice: null },
+    }));
+  }, []);
+
   const claimTaskReward = useCallback(
     (tabKey, taskId) => {
       setState((prev) => {
@@ -4214,7 +4311,7 @@ export function GameProvider({ children, initialState, isAdmin = false }) {
         const task = list.find((t) => t.id === taskId);
         if (!task || task.claimed || getTaskProgressForState(task, prev) < task.target) return prev;
 
-        playSfx('collect', prev.settings);
+        playSfx('claim', prev.settings);
         pushToast(
           `Claimed "${task.title}"! +${task.rewardGold}G, +${task.rewardXp} XP, +${task.rewardRep} Rep`,
           'amber'
@@ -4254,7 +4351,7 @@ export function GameProvider({ children, initialState, isAdmin = false }) {
       setState((prev) => {
         const letter = prev.mail.find((m) => m.id === mailId);
         if (!letter?.gift || letter.giftClaimed) return prev;
-        playSfx('collect', prev.settings);
+        playSfx('claim', prev.settings);
         pushToast(`Claimed mail gift: ${letter.gift.label}!`, 'amber');
         return {
           ...prev,
@@ -4306,7 +4403,7 @@ export function GameProvider({ children, initialState, isAdmin = false }) {
           );
         }
 
-        playSfx('collect', prev.settings);
+        playSfx('claim', prev.settings);
         pushToast(
           `Claimed ${claimable.length} gift${claimable.length > 1 ? 's' : ''}! +${totalGold}G${totalRep ? ` · +${totalRep} Rep` : ''}`,
           'emerald'
@@ -4514,7 +4611,7 @@ export function GameProvider({ children, initialState, isAdmin = false }) {
         }
         const cat = INGREDIENT_CATALOG[ingId];
         const reward = { type: 'ingredient', id: ingId, ...(cat || {}), qty: 3 };
-        if (!hasStorageSpaceForRewards(prev.inventory, prev.grid, [reward])) {
+        if (!hasStorageSpaceForRewards(prev.inventory, prev.grid, [reward], prev.ignoreInventoryLimit)) {
           const cap = getStorageCapacity(prev.grid);
           const usage = countStorageUsage(prev.inventory);
           playSfx('error', prev.settings);
@@ -4754,7 +4851,13 @@ export function GameProvider({ children, initialState, isAdmin = false }) {
 
         if (affected === 0) return prev;
 
-        playSfx(action === 'harvest' ? 'collect' : 'pop', prev.settings);
+        if (action === 'till') {
+          playSfx('till-land', prev.settings);
+        } else if (action === 'water' || action === 'fertilize') {
+          playSfx('water-fertilizer', prev.settings);
+        } else {
+          playSfx(action === 'harvest' ? 'collect' : 'pop', prev.settings);
+        }
         if (action === 'harvest') {
           pushToast(`Harvested ${affected} ripe crop${affected > 1 ? 's' : ''}!`, 'emerald');
         }
@@ -4920,7 +5023,7 @@ export function GameProvider({ children, initialState, isAdmin = false }) {
             }
           }
         }
-        playSfx('upgrade', prev.settings);
+        playSfx('central-rune-totem', prev.settings);
         pushToast(`Socketed ${runeEntry.name} at Central 3×3 Irrigation Totem!`, 'violet');
         api.post('/stations/garden_action.php', { action: 'socket_totem', runeId }).catch(() => {});
         return {
@@ -4940,7 +5043,11 @@ export function GameProvider({ children, initialState, isAdmin = false }) {
   const setActiveMode = useCallback((mode) => {
     const normalized = normalizeActiveMode(mode);
     setState((prev) => {
-      playSfx('pop', prev.settings);
+      if (normalized === 'Cauldron' && prev.player.level < 3 && !prev.devUnlocksActive) {
+        pushToast('Cauldron unlocks at level 3.', 'amber');
+        return prev;
+      }
+      if (normalized !== prev.activeMode) playSfx('game-mode-switch', prev.settings);
       return {
         ...prev,
         activeMode: normalized,
@@ -4949,29 +5056,41 @@ export function GameProvider({ children, initialState, isAdmin = false }) {
         customizeOpen: normalized === 'Cafe' ? prev.customizeOpen : false,
       };
     });
-  }, []);
+  }, [pushToast]);
 
   const setKitchenSubView = useCallback((subView) => {
     setState((prev) => {
-      playSfx('pop', prev.settings);
+      if (subView === 'cook' && prev.player.level < 5 && !prev.devUnlocksActive) {
+        pushToast('Cook station unlocks at level 5.', 'amber');
+        return prev;
+      }
+      playSfx(prev.activeMode === 'Bake' ? 'pop' : 'game-mode-switch', prev.settings);
       return {
         ...prev,
         activeMode: 'Bake',
         kitchenSubView: subView === 'cook' ? 'cook' : 'bake',
       };
     });
-  }, []);
+  }, [pushToast]);
 
   const setAlchemySubView = useCallback((subView) => {
     setState((prev) => {
-      playSfx('pop', prev.settings);
+      if (subView === 'runes' && prev.player.level < 7 && !prev.devUnlocksActive) {
+        pushToast('Rune Altar unlocks at level 7.', 'amber');
+        return prev;
+      }
+      if (subView === 'cauldron' && prev.player.level < 3 && !prev.devUnlocksActive) {
+        pushToast('Cauldron unlocks at level 3.', 'amber');
+        return prev;
+      }
+      playSfx(prev.activeMode === 'Cauldron' ? 'pop' : 'game-mode-switch', prev.settings);
       return {
         ...prev,
         activeMode: 'Cauldron',
         alchemySubView: subView === 'runes' ? 'runes' : 'cauldron',
       };
     });
-  }, []);
+  }, [pushToast]);
 
   const toggleWallCutaway = useCallback(() => {
     setState((prev) => {
@@ -5032,6 +5151,40 @@ export function GameProvider({ children, initialState, isAdmin = false }) {
     }));
   }, []);
 
+  const setDevLevel = useCallback(async (targetLevel) => {
+    if (!isAdmin) throw new Error('Developer cheats require an admin account.');
+    if (!Number.isInteger(targetLevel) || targetLevel < state.player.level || targetLevel > 100) {
+      throw new Error('Choose a whole level between your current level and 100.');
+    }
+    if (targetLevel > state.player.level) await api.post('/dev/cheats.php', { action: 'add_level', amount: targetLevel - state.player.level });
+    setState((prev) => {
+      if (targetLevel === prev.player.level) return prev;
+      let totalXp = 0;
+      let level = prev.player.level;
+      let xp = prev.player.xp;
+      let xpToNext = prev.player.xpToNext;
+      while (level < targetLevel) {
+        totalXp += Math.max(0, xpToNext - xp);
+        level += 1;
+        xp = 0;
+        xpToNext = Math.round(xpToNext * 1.35);
+      }
+      const player = applyProgression(prev.player, 0, totalXp, 0);
+      pushToast(`Developer level set to ${targetLevel}.`, 'violet');
+      return { ...prev, player };
+    });
+  }, [isAdmin, pushToast, state.player.level]);
+
+  const setDevIgnoreInventoryLimit = useCallback((enabled) => {
+    if (!isAdmin) throw new Error('Developer cheats require an admin account.');
+    const ignoreInventoryLimit = Boolean(enabled);
+    setState((prev) => ({ ...prev, ignoreInventoryLimit }));
+    pushToast(
+      `Inventory limit ${ignoreInventoryLimit ? 'ignored' : 'restored'}.`,
+      ignoreInventoryLimit ? 'violet' : 'amber'
+    );
+  }, [isAdmin, pushToast]);
+
   const setDevGold = useCallback(async (gold) => {
     if (!isAdmin) {
       throw new Error('Developer cheats require an admin account.');
@@ -5056,6 +5209,24 @@ export function GameProvider({ children, initialState, isAdmin = false }) {
       throw error;
     }
   }, [isAdmin, pushToast, state]);
+
+  const runDevCheat = useCallback(async (action, amount = 1) => {
+    if (!isAdmin) throw new Error('Developer cheats require an authorized developer account.');
+    const result = await api.post('/dev/cheats.php', { action, amount });
+    setState((prev) => ({
+      ...prev,
+      player: {
+        ...prev.player,
+        ...(result.level ? { level: Number(result.level), xp: 0 } : {}),
+        ...(result.gold !== undefined ? { gold: Number(result.gold) } : {}),
+        ...(result.platinum_coins !== undefined ? { platinumCoins: Number(result.platinum_coins) } : {}),
+      },
+      ...(result.unlocked_themes ? { unlockedThemes: result.unlocked_themes } : {}),
+      ...(result.dev_unlocks_active !== undefined ? { devUnlocksActive: Number(result.dev_unlocks_active) === 1 } : {}),
+    }));
+    pushToast(`Developer action applied: ${action.replaceAll('_', ' ')}.`, 'violet');
+    return result;
+  }, [isAdmin, pushToast]);
 
   const resetDemoState = useCallback(() => {
     const fresh = createInitialGameState();
@@ -5095,6 +5266,16 @@ export function GameProvider({ children, initialState, isAdmin = false }) {
     },
     [seating.activeSeats, state.stats, state.player.reputation, state.player.level]
   );
+
+  const claimBoardBonus = useCallback(async (setId, taskIds) => {
+    if ((state.taskBoardBonuses || []).includes(setId)) return;
+    const candidates = Object.values(state.tasks || {}).flat();
+    const tasks = taskIds.map((id) => candidates.find((task) => task.id === id)).filter(Boolean);
+    if (tasks.length !== 3 || tasks.some((task) => getTaskProgress(task) < task.target)) return;
+    const wallet = await api.post('/tasks/claim_board_bonus.php', { set_id: setId });
+    setState((prev) => ({ ...prev, player: { ...prev.player, gold: Number(wallet.gold), platinumCoins: Number(wallet.platinum_coins) }, taskBoardBonuses: [...(prev.taskBoardBonuses || []), setId] }));
+    pushToast('Board bonus claimed: +250 Gold and +5 Platinum!', 'emerald');
+  }, [getTaskProgress, pushToast, state]);
 
   const storageInfo = useMemo(
     () => ({
@@ -5202,6 +5383,7 @@ export function GameProvider({ children, initialState, isAdmin = false }) {
     setFloorSwatch,
     restoreCafeLayout,
     applyCafeTheme,
+    buyTheme,
     setWallSwatch,
     setEntranceMarker,
     setExitMarker,
@@ -5234,6 +5416,7 @@ export function GameProvider({ children, initialState, isAdmin = false }) {
     clearCookResult,
     clearApothecaryResult,
     claimTaskReward,
+    claimBoardBonus,
     markMailRead,
     claimMailGift,
     claimMailAttachment,
@@ -5260,6 +5443,9 @@ export function GameProvider({ children, initialState, isAdmin = false }) {
     updateSettings,
     isAdmin,
     ...(isAdmin ? { setDevGold } : {}),
+    ...(isAdmin ? { runDevCheat } : {}),
+    ...(isAdmin ? { setDevLevel, setDevIgnoreInventoryLimit } : {}),
+    clearLevelUpNotice,
     resetDemoState,
     getTaskProgress,
     applyTutorialBonus,
