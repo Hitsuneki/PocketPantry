@@ -183,7 +183,7 @@ export const TUTORIAL_STEPS = [
     chapterTitle: 'Café Management',
     speaker: 'Chef Pip',
     title: 'Display Counter, Appliances & Staff',
-    body: 'Hire a chef to carry finished appliance batches to the south side of a counter. Waiters pick up separate Coffee, Dish, and Pantry recipe slots there, then serve seated guests; higher waiter levels add carrying slots. Guests can queue at any counter, and cashiers work from its south side. Click an appliance to queue batches and upgrade its slots (2 + level − 1).',
+    body: 'Hire a chef to carry finished batches to the tile a counter’s south side faces. The cashier works that same south tile. Waiters pick up Coffee, Dish, and Pantry slots from the north side, opposite the facing, and guests queue there to pay. Higher waiter levels add carrying slots. Click an appliance to queue batches and upgrade its slots (2 + level − 1).',
     type: 'read',
     target: 'cafe-display-counter',
     requiredMode: 'Cafe',

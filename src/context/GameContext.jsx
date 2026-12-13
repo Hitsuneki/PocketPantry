@@ -1164,33 +1164,40 @@ function sortFoodSlots(slots) {
   );
 }
 
+const OPPOSITE_FACING = { N: 'S', S: 'N', E: 'W', W: 'E' };
+
 /**
- * Staff and guests always use the tile directly SOUTH of a counter.
- * In this café's isometric mapping 'S' is col + 1 (bottom-right), matching
- * FACING_DELTAS in seatingValidator — never the sides (row ± 1) or north.
+ * South: the tile the counter's south face points at (chef and cashier).
+ * North: the opposite tile (waiters and guests). Side tiles are never used.
  */
-function getCounterSouthTile(grid, counterRow, counterCol) {
-  const tile = getAdjacentTile(counterRow, counterCol, 'S');
+function getCounterServiceTile(grid, counterRow, counterCol, side) {
+  const facing = grid[counterRow]?.[counterCol]?.facing || 'S';
+  const direction = side === 'north' ? OPPOSITE_FACING[facing] || 'N' : facing;
+  const tile = getAdjacentTile(counterRow, counterCol, direction);
   if (!tile || !isWalkableCafeTile(grid, tile.row, tile.col)) return null;
   return { row: tile.row, col: tile.col, counterRow, counterCol };
 }
 
-function listCounterSouthTiles(grid) {
+function getCounterSouthTile(grid, counterRow, counterCol) {
+  return getCounterServiceTile(grid, counterRow, counterCol, 'south');
+}
+
+function listCounterServiceTiles(grid, side) {
   const spots = [];
   for (let r = 0; r < GRID_SIZE; r++) {
     for (let c = 0; c < GRID_SIZE; c++) {
       if (grid[r]?.[c]?.objectType !== 'counter') continue;
-      const spot = getCounterSouthTile(grid, r, c);
+      const spot = getCounterServiceTile(grid, r, c, side);
       if (spot) spots.push(spot);
     }
   }
   return spots;
 }
 
-function findNearestCounterSouthTile(grid, fromRow, fromCol, predicate = null) {
+function findNearestCounterServiceTile(grid, fromRow, fromCol, side, predicate = null) {
   let best = null;
   let bestDist = Infinity;
-  for (const spot of listCounterSouthTiles(grid)) {
+  for (const spot of listCounterServiceTiles(grid, side)) {
     const counter = grid[spot.counterRow][spot.counterCol];
     if (predicate && !predicate(counter, spot.counterRow, spot.counterCol)) continue;
     const distance = manhattanDist(fromRow, fromCol, spot.row, spot.col);
@@ -1202,10 +1209,18 @@ function findNearestCounterSouthTile(grid, fromRow, fromCol, predicate = null) {
   return best;
 }
 
+function findNearestCounterSouthTile(grid, fromRow, fromCol, predicate = null) {
+  return findNearestCounterServiceTile(grid, fromRow, fromCol, 'south', predicate);
+}
+
+function findNearestCounterNorthTile(grid, fromRow, fromCol, predicate = null) {
+  return findNearestCounterServiceTile(grid, fromRow, fromCol, 'north', predicate);
+}
+
 /**
- * Picks any free counter south tile for a guest to pay at. Guests spread
- * across every counter: tiles already claimed by another queuing/paying guest
- * are skipped and the pick is random among the remaining counters.
+ * Picks a free tile on the north side of a counter for a guest to pay at.
+ * Guests spread across every counter: tiles already claimed by another
+ * queuing or paying guest are skipped.
  */
 function findCounterQueueTile(grid, customers = [], customerId = null) {
   const claimedTiles = new Set(
@@ -1221,7 +1236,7 @@ function findCounterQueueTile(grid, customers = [], customerId = null) {
           : `${customer.targetRow},${customer.targetCol}`
       )
   );
-  const freeSpots = listCounterSouthTiles(grid).filter(
+  const freeSpots = listCounterServiceTiles(grid, 'north').filter(
     (spot) => !claimedTiles.has(`${spot.row},${spot.col}`)
   );
   if (freeSpots.length === 0) return null;
@@ -1741,7 +1756,7 @@ export function GameProvider({ children, initialState, isAdmin = false }) {
               });
               continue;
             }
-            // Keep the counter this guest already chose while its south tile is
+            // Keep the counter this guest already chose while its north tile is
             // still valid; otherwise claim any other free counter.
             const othersForQueue = [
               ...updatedCustomers,
@@ -1749,7 +1764,7 @@ export function GameProvider({ children, initialState, isAdmin = false }) {
             ];
             const keptSpot =
               cust.targetRow != null && cust.targetCol != null
-                ? listCounterSouthTiles(nextGrid).find(
+                ? listCounterServiceTiles(nextGrid, 'north').find(
                     (spot) =>
                       spot.row === cust.targetRow &&
                       spot.col === cust.targetCol &&
@@ -1957,7 +1972,7 @@ export function GameProvider({ children, initialState, isAdmin = false }) {
         }
 
         // 5b) Chef works on the tile in front of an appliance (or the nearest open
-        // side), then carries the finished batch to the south side of a counter.
+        // side), then carries the finished batch to the tile the counter faces.
         const chefIsOnStand = (tile, stand) =>
           !!stand && tile.row === stand.row && tile.col === stand.col;
         const slotIsReady = (slot) => slot.recipeId && slot.completesAt && tickNow >= slot.completesAt;
@@ -2172,7 +2187,7 @@ export function GameProvider({ children, initialState, isAdmin = false }) {
               }
             }
           } else {
-            const loadableCounter = findNearestCounterSouthTile(
+            const loadableCounter = findNearestCounterNorthTile(
               nextGrid,
               waiterLiveTile.row,
               waiterLiveTile.col,
@@ -2253,15 +2268,15 @@ export function GameProvider({ children, initialState, isAdmin = false }) {
               .filter((c) => c.state === 'paying' || c.state === 'queuing_counter')
               .map((c) => (c.state === 'paying' ? `${c.row},${c.col}` : `${c.targetRow},${c.targetCol}`))
           );
-          // Cashier works from the south side of a counter, preferring one no guest is using.
+          // Cashier works on the tile the counter's south side faces, preferring one no guest is using.
           const counterCell =
             findNearestCounterSouthTile(
               nextGrid,
               currCashierTile.row,
               currCashierTile.col,
               (_counter, r, c) => {
-                const south = getAdjacentTile(r, c, 'S');
-                return south ? !guestCounterTiles.has(`${south.row},${south.col}`) : false;
+                const stand = getCounterSouthTile(nextGrid, r, c);
+                return stand ? !guestCounterTiles.has(`${stand.row},${stand.col}`) : false;
               }
             ) ||
             findNearestCounterSouthTile(

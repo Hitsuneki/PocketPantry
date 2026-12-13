@@ -896,10 +896,11 @@ export function createStarterGrid() {
   place(0, 3, 'microwave', 'S', 1);
   place(0, 4, 'coffee_machine', 'E', 1);
 
-  // Service counters (stacked so each one's SOUTH tile, col + 1, stays open) & dry pantry crate
-  place(2, 0, 'counter', 'S');
-  place(3, 0, 'counter', 'S');
-  place(4, 0, 'counter', 'S');
+  // Counters face south, one tile in from the edge so both service sides stay open:
+  // north (col - 1) for guests and the waiter, south (col + 1) for the chef and cashier.
+  place(2, 1, 'counter', 'S');
+  place(3, 1, 'counter', 'S');
+  place(4, 1, 'counter', 'S');
   place(2, 4, 'pantry_crate', 'W');
 
   // Cozy dining tables & chairs (5 active seats)
