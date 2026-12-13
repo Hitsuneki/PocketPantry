@@ -33,13 +33,6 @@ import BatchCraftControl from './ui/BatchCraftControl';
 import DiscoveredBatchModal from './ui/DiscoveredBatchModal';
 
 const ARC_4 = [
-  { x: -214, y: -80 },
-  { x: -214, y: 80 },
-  { x: 214, y: -80 },
-  { x: 214, y: 80 },
-];
-
-const ARC_4_COOK = [
   { x: -278, y: -92 },
   { x: -278, y: 92 },
   { x: 278, y: -92 },
@@ -47,12 +40,12 @@ const ARC_4_COOK = [
 ];
 
 const ARC_6 = [
-  { x: -190, y: -106 },
-  { x: -226, y: 0 },
-  { x: -190, y: 106 },
-  { x: 190, y: -106 },
-  { x: 226, y: 0 },
-  { x: 190, y: 106 },
+  { x: -252, y: -118 },
+  { x: -288, y: 0 },
+  { x: -252, y: 118 },
+  { x: 252, y: -118 },
+  { x: 288, y: 0 },
+  { x: 252, y: 118 },
 ];
 
 const STAGE_COMPONENTS = {
@@ -94,6 +87,7 @@ export default function WorkstationLayout({ stationId }) {
     loadingMessage,
     slots,
     slotItems,
+    slotDropKeys,
     slottedIds,
     slottedCounts,
     lastPoppedSlot,
@@ -132,12 +126,7 @@ export default function WorkstationLayout({ stationId }) {
 
   const StageComponent = STAGE_COMPONENTS[theme.id] || BakeStage;
   const BadgeIcon = STATION_BADGE_ICONS[theme.id] || Croissant;
-  const arcCoords =
-    theme.slotCount === 6
-      ? ARC_6
-      : theme.id === 'cook'
-        ? ARC_4_COOK
-        : ARC_4;
+  const arcCoords = theme.slotCount === 6 ? ARC_6 : ARC_4;
   const { accent, edgeArrow } = theme;
   const allSlotsFull = slots.every(Boolean);
   const hasCustomFloor = Boolean(selectedBackground?.imageUrl);
@@ -248,6 +237,8 @@ export default function WorkstationLayout({ stationId }) {
               isActive={canCraft}
               isCrafting={isCrafting}
               isRevealing={isRevealing}
+              slotItems={slotItems}
+              slotDropKeys={slotDropKeys}
               accent={accent}
             />
 

@@ -75,10 +75,12 @@ export function useWorkstation(stationId) {
 
   const [trackedStationId, setTrackedStationId] = useState(theme.id);
   const [slots, setSlots] = useState(() => Array(theme.slotCount).fill(null));
+  const [slotDropKeys, setSlotDropKeys] = useState(() => Array(theme.slotCount).fill(0));
   const [batchCount, setBatchCount] = useState(1);
   const [lastPoppedSlot, setLastPoppedSlot] = useState(null);
   const [activeCategory, setActiveCategory] = useState('all');
   const [search, setSearch] = useState('');
+  const [dropping, setDropping] = useState(false);
   const [crafting, setCrafting] = useState(false);
   const [revealing, setRevealing] = useState(false);
   const [craftProgress, setCraftProgress] = useState(0);
@@ -86,16 +88,19 @@ export function useWorkstation(stationId) {
 
   const rafRef = useRef(null);
   const msgTimerRef = useRef(null);
+  const dropTimerRef = useRef(null);
   const revealTimerRef = useRef(null);
 
   // Reset local state during render if the hook is reused across station IDs
   if (trackedStationId !== theme.id) {
     setTrackedStationId(theme.id);
     setSlots(Array(theme.slotCount).fill(null));
+    setSlotDropKeys(Array(theme.slotCount).fill(0));
     setBatchCount(1);
     setLastPoppedSlot(null);
     setActiveCategory('all');
     setSearch('');
+    setDropping(false);
     setCrafting(false);
     setRevealing(false);
     setCraftProgress(0);
@@ -107,11 +112,12 @@ export function useWorkstation(stationId) {
     return () => {
       if (rafRef.current) cancelAnimationFrame(rafRef.current);
       if (msgTimerRef.current) clearInterval(msgTimerRef.current);
+      if (dropTimerRef.current) clearTimeout(dropTimerRef.current);
       if (revealTimerRef.current) clearTimeout(revealTimerRef.current);
     };
   }, [theme.id]);
 
-  const isBusy = crafting || revealing;
+  const isBusy = dropping || crafting || revealing;
 
   // Inventory materials available for this workstation
   const materials = useMemo(() => {
@@ -180,6 +186,9 @@ export function useWorkstation(stationId) {
       playSfx('item-click', state.settings);
       setSlots((current) =>
         current.map((slot, index) => (index === openIndex ? itemId : slot))
+      );
+      setSlotDropKeys((current) =>
+        current.map((stamp, index) => (index === openIndex ? stamp + 1 : stamp))
       );
       setBatchCount(1);
       setLastPoppedSlot({ index: openIndex, stamp: Date.now() });
@@ -516,6 +525,7 @@ export function useWorkstation(stationId) {
       );
       playSfx('pop', state.settings);
       setSlots(padded);
+      setSlotDropKeys((current) => current.map((stamp, idx) => (padded[idx] ? stamp + 1 : stamp)));
       setBatchCount(Math.max(1, Math.min(formula.maxBatches || 1, desiredBatch)));
       setLastPoppedSlot({ index: Math.max(0, formula.inputs.length - 1), stamp: Date.now() });
     },
@@ -602,68 +612,79 @@ export function useWorkstation(stationId) {
           ? Math.max(1, Math.min(maxAllowed, Math.floor(Number(overrideBatch) || 1)))
           : effectiveBatchCount;
 
+      if (dropTimerRef.current) {
+        clearTimeout(dropTimerRef.current);
+        dropTimerRef.current = null;
+      }
       if (revealTimerRef.current) {
         clearTimeout(revealTimerRef.current);
         revealTimerRef.current = null;
       }
 
+      const reducedMotion = prefersReducedMotion();
+      const shouldDropBeforeClosing = Array.isArray(overrideInputs) && !reducedMotion;
+
       if (Array.isArray(overrideInputs)) {
-        setSlots(
-          Array.from({ length: theme.slotCount }, (_, idx) => pendingItems[idx] || null)
+        const padded = Array.from(
+          { length: theme.slotCount },
+          (_, idx) => pendingItems[idx] || null
         );
+        setSlots(padded);
+        setSlotDropKeys((current) => current.map((stamp, idx) => (padded[idx] ? stamp + 1 : stamp)));
       }
 
-      setRevealing(false);
-      setCrafting(true);
-      setCraftProgress(0);
-      setMessageIndex(0);
-      playSfx('workstation-click', state.settings);
-
-      const reducedMotion = prefersReducedMotion();
-      const durationMs = reducedMotion ? 260 : 2400;
-      const startedAt = performance.now();
-
-      if (msgTimerRef.current) clearInterval(msgTimerRef.current);
-      msgTimerRef.current = setInterval(() => {
-        setMessageIndex((prev) => (prev + 1) % theme.loadingMessages.length);
-      }, 600);
-
-      const finishCraft = () => {
-        if (theme.id === 'bake' || theme.id === 'cook') {
-          experimentCook(pendingItems, theme.id, requestedBatch);
-        } else if (theme.id === 'cauldron') {
-          synthesizeApothecary(pendingItems, requestedBatch);
-        } else {
-          inscribeRune(pendingItems, requestedBatch);
-        }
-
-        setSlots(Array(theme.slotCount).fill(null));
-        setBatchCount(1);
-        setLastPoppedSlot(null);
-        setCrafting(false);
+      const beginProcessing = () => {
+        setDropping(false);
         setRevealing(false);
-        setCraftProgress(100);
-      };
+        setCrafting(true);
+        setCraftProgress(0);
+        setMessageIndex(0);
+        playSfx('workstation-click', state.settings);
 
-      const step = (now) => {
-        const elapsed = now - startedAt;
-        const pct = Math.min(100, Math.round((elapsed / durationMs) * 100));
-        setCraftProgress(pct);
+        const durationMs = reducedMotion ? 260 : 2400;
+        const startedAt = performance.now();
 
-        if (elapsed < durationMs) {
-          rafRef.current = requestAnimationFrame(step);
-          return;
-        }
+        if (msgTimerRef.current) clearInterval(msgTimerRef.current);
+        msgTimerRef.current = setInterval(() => {
+          setMessageIndex((prev) => (prev + 1) % theme.loadingMessages.length);
+        }, 600);
 
-        if (msgTimerRef.current) {
-          clearInterval(msgTimerRef.current);
-          msgTimerRef.current = null;
-        }
+        const finishCraft = () => {
+          if (theme.id === 'bake' || theme.id === 'cook') {
+            experimentCook(pendingItems, theme.id, requestedBatch);
+          } else if (theme.id === 'cauldron') {
+            synthesizeApothecary(pendingItems, requestedBatch);
+          } else {
+            inscribeRune(pendingItems, requestedBatch);
+          }
 
-        setCraftProgress(100);
+          setSlots(Array(theme.slotCount).fill(null));
+          setBatchCount(1);
+          setLastPoppedSlot(null);
+          setDropping(false);
+          setCrafting(false);
+          setRevealing(false);
+          setCraftProgress(100);
+        };
 
-        // For Cook, reopen the pot lid with a steam burst right before showing the reveal card
-        if (theme.id === 'cook') {
+        const step = (now) => {
+          const elapsed = now - startedAt;
+          const pct = Math.min(100, Math.round((elapsed / durationMs) * 100));
+          setCraftProgress(pct);
+
+          if (elapsed < durationMs) {
+            rafRef.current = requestAnimationFrame(step);
+            return;
+          }
+
+          if (msgTimerRef.current) {
+            clearInterval(msgTimerRef.current);
+            msgTimerRef.current = null;
+          }
+
+          setCraftProgress(100);
+
+          // Reopen lid / surge rune crystal with a celebratory burst right before showing the reveal card
           setCrafting(false);
           setRevealing(true);
           const lidOpenDelayMs = reducedMotion ? 120 : 520;
@@ -671,13 +692,23 @@ export function useWorkstation(stationId) {
             revealTimerRef.current = null;
             finishCraft();
           }, lidOpenDelayMs);
-          return;
-        }
+        };
 
-        finishCraft();
+        rafRef.current = requestAnimationFrame(step);
       };
 
-      rafRef.current = requestAnimationFrame(step);
+      // When batch-crafting from the modal on Cook, let ingredients visibly drop into the open pot first
+      if (shouldDropBeforeClosing) {
+        setDropping(true);
+        playSfx('item-click', state.settings);
+        dropTimerRef.current = setTimeout(() => {
+          dropTimerRef.current = null;
+          beginProcessing();
+        }, 520);
+        return;
+      }
+
+      beginProcessing();
     },
     [
       computeMaxBatches,
@@ -773,6 +804,7 @@ export function useWorkstation(stationId) {
     loadingMessage,
     slots,
     slotItems,
+    slotDropKeys,
     slottedIds,
     slottedCounts,
     lastPoppedSlot,

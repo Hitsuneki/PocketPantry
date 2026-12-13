@@ -905,6 +905,76 @@
   }
 }
 
+@keyframes potIngredientDrop {
+  0% {
+    transform: translate3d(0, -142px, 0) scale(0.84, 1.18) rotate(calc(var(--rest-rot, 0deg) - 22deg));
+    opacity: 0;
+  }
+  10% {
+    transform: translate3d(0, -134px, 0) scale(0.88, 1.14) rotate(calc(var(--rest-rot, 0deg) - 18deg));
+    opacity: 1;
+  }
+  28% {
+    transform: translate3d(0, -96px, 0) scale(0.92, 1.1) rotate(calc(var(--rest-rot, 0deg) - 10deg));
+    opacity: 1;
+  }
+  48% {
+    transform: translate3d(0, -28px, 0) scale(0.94, 1.09) rotate(calc(var(--rest-rot, 0deg) - 2deg));
+    opacity: 1;
+  }
+  58% {
+    transform: translate3d(0, 4px, 0) scale(1.18, 0.8) rotate(calc(var(--rest-rot, 0deg) + 5deg));
+    opacity: 1;
+  }
+  73% {
+    transform: translate3d(0, -15px, 0) scale(0.94, 1.08) rotate(calc(var(--rest-rot, 0deg) - 3deg));
+    opacity: 1;
+  }
+  86% {
+    transform: translate3d(0, 2px, 0) scale(1.06, 0.94) rotate(calc(var(--rest-rot, 0deg) + 1.5deg));
+    opacity: 1;
+  }
+  100% {
+    transform: translate3d(0, 0px, 0) scale(1, 1) rotate(var(--rest-rot, 0deg));
+    opacity: 1;
+  }
+}
+
+@keyframes potDropShadow {
+  0% {
+    transform: translateX(-50%) scale(0.25);
+    opacity: 0;
+  }
+  55% {
+    transform: translateX(-50%) scale(1.12);
+    opacity: 0.42;
+  }
+  73% {
+    transform: translateX(-50%) scale(0.78);
+    opacity: 0.24;
+  }
+  100% {
+    transform: translateX(-50%) scale(1);
+    opacity: 0.36;
+  }
+}
+
+@keyframes potDropPuff {
+  0%,
+  52% {
+    transform: translate(-50%, 0) scale(0.4);
+    opacity: 0;
+  }
+  62% {
+    transform: translate(-50%, -4px) scale(1);
+    opacity: 0.72;
+  }
+  100% {
+    transform: translate(-50%, -16px) scale(1.55);
+    opacity: 0;
+  }
+}
+
 .animate-simmer {
   animation: simmer 1.35s ease-in-out infinite;
 }
@@ -915,6 +985,19 @@
 
 .animate-steam-burst {
   animation: steamBurst 0.55s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-pot-drop {
+  animation: potIngredientDrop 0.62s linear both;
+  transform-origin: center bottom;
+}
+
+.animate-pot-drop-shadow {
+  animation: potDropShadow 0.62s linear both;
+}
+
+.animate-pot-puff {
+  animation: potDropPuff 0.68s ease-out both;
 }
 
 .animate-steam-rise {
