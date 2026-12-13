@@ -2,7 +2,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Flame, LayoutGrid, Package, Sparkles, Sprout } from 'lucide-react';
 import { CAULDRON_FORMULAS, RUNE_ALTAR_FORMULAS } from '../data/apothecary';
 import { COOK_RECIPES, sortItemIds } from '../data/recipes';
-import { getStationTheme } from '../data/stationThemes';
+import {
+  DEFAULT_STATION_BACKGROUNDS,
+  WORKSTATION_BACKGROUNDS,
+  getStationTheme,
+  getWorkstationBackground,
+} from '../data/stationThemes';
 import { useGame } from '../context/useGame';
 import { useTutorial } from '../context/useTutorial';
 import { playSfx } from '../utils/soundFx';
@@ -56,6 +61,7 @@ export function useWorkstation(stationId) {
     clearApothecaryResult,
     setKitchenSubView,
     setAlchemySubView,
+    updateSettings,
     pushToast,
   } = useGame();
 
@@ -495,6 +501,30 @@ export function useWorkstation(stationId) {
     theme.loadingMessages[messageIndex % theme.loadingMessages.length] ||
     theme.loadingMessages[0];
 
+  // Per-workstation selectable floor backdrop (stored independently per station)
+  const savedWorkstationBgs = state.settings?.workstationBgs;
+  const selectedBackgroundId =
+    savedWorkstationBgs?.[theme.id] ||
+    DEFAULT_STATION_BACKGROUNDS[theme.id] ||
+    'default';
+  const selectedBackground = useMemo(
+    () => getWorkstationBackground(selectedBackgroundId, theme.id),
+    [selectedBackgroundId, theme.id]
+  );
+
+  const setStationBackground = useCallback(
+    (bgId) => {
+      playSfx('pop', state.settings);
+      updateSettings({
+        workstationBgs: {
+          ...(state.settings?.workstationBgs || {}),
+          [theme.id]: bgId,
+        },
+      });
+    },
+    [state.settings, theme.id, updateSettings]
+  );
+
   return {
     theme,
     phase,
@@ -525,5 +555,9 @@ export function useWorkstation(stationId) {
     dismissResult,
     isEdgeTargetLocked,
     handleEdgeNavigate,
+    backgroundOptions: WORKSTATION_BACKGROUNDS,
+    selectedBackgroundId,
+    selectedBackground,
+    setStationBackground,
   };
 }

@@ -121,7 +121,7 @@ function LevelUpCongrats({ notice, onClose }) {
   );
 }
 
-function MasterGameShell({ onLogout, isAdmin = false }) {
+function MasterGameShell({ onLogout, isAdmin = false, hasDevAccess = false }) {
   const {
     state,
     toast,
@@ -214,7 +214,7 @@ function MasterGameShell({ onLogout, isAdmin = false }) {
 
       {/* Persistent Master HUD Shell */}
       <div className="pointer-events-none fixed inset-0 z-30">
-        {isAdmin && <DevCheatPanel />}
+        {(isAdmin || hasDevAccess) && <DevCheatPanel />}
 
         {/* Top-Left: Profile Card */}
         {!isCustomizing && (
@@ -355,6 +355,19 @@ export default function App() {
           response?.tutorial_step ?? meResponse?.user?.tutorial_step ?? 'welcome_macro',
       };
       setInitialTutorial(tutorialMeta);
+      const serverIsAdmin =
+        meResponse?.user?.role === 'admin' || Boolean(meResponse?.user?.isAdmin);
+      const serverHasDevAccess =
+        serverIsAdmin ||
+        Number(meResponse?.user?.is_dev ?? response.game?.profile?.is_dev ?? 0) === 1;
+      const serverDevUnlocksActive =
+        serverIsAdmin ||
+        (serverHasDevAccess &&
+          Number(
+            response.game?.profile?.dev_unlocks_active ??
+              meResponse?.user?.dev_unlocks_active ??
+              0
+          ) === 1);
       if (response.game?.stateSnapshot) {
         const migrated = migrateSavedState(response.game.stateSnapshot);
         const serverGarden = mergeServerGardenData(response.game.garden);
@@ -368,6 +381,20 @@ export default function App() {
           : migrated.sparkles).filter((stain) => !['sp_1', 'sp_2'].includes(stain.id));
         setInitialGameState({
           ...migrated,
+          player: {
+            ...migrated.player,
+            ...(response.game.profile?.platinum_coins !== undefined
+              ? { platinumCoins: Number(response.game.profile.platinum_coins) || 0 }
+              : {}),
+          },
+          unlockedThemes:
+            Array.isArray(response.game.unlockedThemes) && response.game.unlockedThemes.length > 0
+              ? response.game.unlockedThemes
+              : migrated.unlockedThemes,
+          taskBoardBonuses: Array.isArray(response.game.taskBoardBonuses)
+            ? response.game.taskBoardBonuses
+            : migrated.taskBoardBonuses,
+          devUnlocksActive: serverDevUnlocksActive,
           ...(serverGarden
             ? {
                 ...serverGarden,
@@ -511,7 +538,7 @@ export default function App() {
           },
           unlockedThemes: response.game.unlockedThemes || ['cozy_cartoon'],
           taskBoardBonuses: response.game.taskBoardBonuses || [],
-          devUnlocksActive: Number(response.game.profile.dev_unlocks_active) === 1,
+          devUnlocksActive: serverDevUnlocksActive,
         });
       } else {
         setInitialGameState(response.state || null);
@@ -527,7 +554,8 @@ export default function App() {
     checkSession();
   }, []);
 
-  const isAdmin = Number(authUser?.is_dev) === 1;
+  const isAdmin = authUser?.role === 'admin' || Boolean(authUser?.isAdmin);
+  const hasDevAccess = isAdmin || Number(authUser?.is_dev) === 1;
 
   if (authState === 'checking') {
     return (
@@ -543,10 +571,16 @@ export default function App() {
     return <AuthScreen onAuthenticated={checkSession} />;
   }
   return (
-    <GameProvider key={authUser?.id || 'guest'} initialState={initialGameState} isAdmin={isAdmin}>
+    <GameProvider
+      key={authUser?.id || 'guest'}
+      initialState={initialGameState}
+      isAdmin={isAdmin}
+      hasDevAccess={hasDevAccess}
+    >
       <TutorialProvider initialTutorial={initialTutorial}>
         <MasterGameShell
           isAdmin={isAdmin}
+          hasDevAccess={hasDevAccess}
           onLogout={() => {
             clearLegacyGameState();
             setAuthUser(null);

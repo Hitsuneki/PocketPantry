@@ -20,6 +20,11 @@ try {
     $profile = $pdo->prepare('SELECT p.cafe_name AS display_name, p.level, p.xp, 100 AS xp_to_next, p.gold, p.reputation, p.cleanliness, p.active_pet_id, p.entrance_pos, p.exit_pos, u.platinum_coins, u.is_dev, u.dev_unlocks_active FROM player_profiles p JOIN users u ON u.id=p.user_id WHERE p.user_id = :uid');
     $profile->execute(['uid' => $uid]);
     $profileRow = $profile->fetch() ?: [];
+    $access = getUserAccessFlags($pdo, $uid);
+    $profileRow['role'] = $access['role'];
+    $profileRow['is_admin'] = $access['is_admin'] ? 1 : 0;
+    $profileRow['is_dev'] = $access['is_dev'] ? 1 : 0;
+    $profileRow['dev_unlocks_active'] = $access['dev_unlocks_active'] ? 1 : 0;
     $entrancePos = !empty($profileRow['entrance_pos']) ? json_decode((string)$profileRow['entrance_pos'], true) : null;
     $exitPos = !empty($profileRow['exit_pos']) ? json_decode((string)$profileRow['exit_pos'], true) : null;
     unset($profileRow['entrance_pos'], $profileRow['exit_pos']);

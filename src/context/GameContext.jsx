@@ -480,6 +480,7 @@ export function migrateSavedState(parsed) {
       levelUpNotice: parsed.player?.levelUpNotice || null,
     },
     unlockedThemes: Array.isArray(parsed.unlockedThemes) ? parsed.unlockedThemes : ['cozy_cartoon'],
+    devUnlocksActive: Boolean(parsed.devUnlocksActive),
     ignoreInventoryLimit: false,
     activeMode: normalizeActiveMode(parsed.activeMode || initial.activeMode),
     kitchenSubView:
@@ -1419,6 +1420,7 @@ function applyDemoUnlocks(gameState) {
 
   return {
     ...gameState,
+    devUnlocksActive: true,
     recipes: unlockedRecipes,
     firstDiscoveries: nextDiscoveries,
     stats: {
@@ -1428,12 +1430,14 @@ function applyDemoUnlocks(gameState) {
   };
 }
 
-export function GameProvider({ children, initialState, isAdmin = false }) {
+export function GameProvider({ children, initialState, isAdmin = false, hasDevAccess = false }) {
+  const canUseDevTools = Boolean(isAdmin || hasDevAccess);
   const [state, setState] = useState(() => {
     const base = initialState ? migrateSavedState(initialState) : loadSavedState();
     if (isAdmin) return applyDemoUnlocks(base);
     return {
       ...base,
+      devUnlocksActive: Boolean(canUseDevTools && base.devUnlocksActive),
       recipes: (base.recipes || []).map((recipe) => ({
         ...recipe,
         unlocked: Boolean(base.firstDiscoveries?.[recipe.id]),
@@ -5152,7 +5156,7 @@ export function GameProvider({ children, initialState, isAdmin = false }) {
   }, []);
 
   const setDevLevel = useCallback(async (targetLevel) => {
-    if (!isAdmin) throw new Error('Developer cheats require an admin account.');
+    if (!canUseDevTools) throw new Error('Developer cheats require an admin or developer account.');
     if (!Number.isInteger(targetLevel) || targetLevel < state.player.level || targetLevel > 100) {
       throw new Error('Choose a whole level between your current level and 100.');
     }
@@ -5173,21 +5177,21 @@ export function GameProvider({ children, initialState, isAdmin = false }) {
       pushToast(`Developer level set to ${targetLevel}.`, 'violet');
       return { ...prev, player };
     });
-  }, [isAdmin, pushToast, state.player.level]);
+  }, [canUseDevTools, pushToast, state.player.level]);
 
   const setDevIgnoreInventoryLimit = useCallback((enabled) => {
-    if (!isAdmin) throw new Error('Developer cheats require an admin account.');
+    if (!canUseDevTools) throw new Error('Developer cheats require an admin or developer account.');
     const ignoreInventoryLimit = Boolean(enabled);
     setState((prev) => ({ ...prev, ignoreInventoryLimit }));
     pushToast(
       `Inventory limit ${ignoreInventoryLimit ? 'ignored' : 'restored'}.`,
       ignoreInventoryLimit ? 'violet' : 'amber'
     );
-  }, [isAdmin, pushToast]);
+  }, [canUseDevTools, pushToast]);
 
   const setDevGold = useCallback(async (gold) => {
-    if (!isAdmin) {
-      throw new Error('Developer cheats require an admin account.');
+    if (!canUseDevTools) {
+      throw new Error('Developer cheats require an admin or developer account.');
     }
     if (!Number.isSafeInteger(gold) || gold < 0 || gold > 1_000_000_000) {
       throw new Error('Gold must be a whole number between 0 and 1,000,000,000.');
@@ -5208,10 +5212,10 @@ export function GameProvider({ children, initialState, isAdmin = false }) {
       pushToast(error.message || 'Could not update gold.', 'rose');
       throw error;
     }
-  }, [isAdmin, pushToast, state]);
+  }, [canUseDevTools, pushToast, state]);
 
   const runDevCheat = useCallback(async (action, amount = 1) => {
-    if (!isAdmin) throw new Error('Developer cheats require an authorized developer account.');
+    if (!canUseDevTools) throw new Error('Developer cheats require an admin or developer account.');
     const result = await api.post('/dev/cheats.php', { action, amount });
     setState((prev) => ({
       ...prev,
@@ -5222,11 +5226,13 @@ export function GameProvider({ children, initialState, isAdmin = false }) {
         ...(result.platinum_coins !== undefined ? { platinumCoins: Number(result.platinum_coins) } : {}),
       },
       ...(result.unlocked_themes ? { unlockedThemes: result.unlocked_themes } : {}),
-      ...(result.dev_unlocks_active !== undefined ? { devUnlocksActive: Number(result.dev_unlocks_active) === 1 } : {}),
+      ...(result.dev_unlocks_active !== undefined
+        ? { devUnlocksActive: isAdmin || Number(result.dev_unlocks_active) === 1 }
+        : {}),
     }));
     pushToast(`Developer action applied: ${action.replaceAll('_', ' ')}.`, 'violet');
     return result;
-  }, [isAdmin, pushToast]);
+  }, [canUseDevTools, isAdmin, pushToast]);
 
   const resetDemoState = useCallback(() => {
     const fresh = createInitialGameState();
@@ -5442,9 +5448,10 @@ export function GameProvider({ children, initialState, isAdmin = false }) {
     rotateBrushFacing,
     updateSettings,
     isAdmin,
-    ...(isAdmin ? { setDevGold } : {}),
-    ...(isAdmin ? { runDevCheat } : {}),
-    ...(isAdmin ? { setDevLevel, setDevIgnoreInventoryLimit } : {}),
+    hasDevAccess: canUseDevTools,
+    ...(canUseDevTools ? { setDevGold } : {}),
+    ...(canUseDevTools ? { runDevCheat } : {}),
+    ...(canUseDevTools ? { setDevLevel, setDevIgnoreInventoryLimit } : {}),
     clearLevelUpNotice,
     resetDemoState,
     getTaskProgress,

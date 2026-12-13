@@ -4,6 +4,7 @@ require_once __DIR__ . '/../../middleware/cors.php';
 require_once __DIR__ . '/../../middleware/auth_guard.php';
 require_once __DIR__ . '/../../config/database.php';
 require_once __DIR__ . '/../../helpers/response.php';
+require_once __DIR__ . '/../../helpers/auth_helper.php';
 
 if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') jsonError('Method not allowed.',405);
 $body=json_decode((string)file_get_contents('php://input'),true);
@@ -12,8 +13,8 @@ $allowed=['add_gold','add_platinum','add_level','unlock_all_themes','unlock_all_
 if(!in_array($action,$allowed,true)) jsonError('Unknown developer action.',400);
 try {
   $pdo=db(); $uid=(int)$_SESSION['user_id']; $pdo->beginTransaction();
-  $check=$pdo->prepare('SELECT is_dev FROM users WHERE id=:uid FOR UPDATE'); $check->execute(['uid'=>$uid]);
-  if((int)$check->fetchColumn()!==1){$pdo->rollBack();jsonError('Developer access required.',403);}
+  $access=getUserAccessFlags($pdo,$uid,true);
+  if(!$access['is_dev']){$pdo->rollBack();jsonError('Admin or developer access required.',403);}
   $amount=filter_var($body['amount']??1,FILTER_VALIDATE_INT); if($amount===false) $amount=1; $amount=max(1,min(100000000,$amount));
   if($action==='add_gold') $pdo->prepare('UPDATE player_profiles SET gold=gold+:n WHERE user_id=:uid')->execute(['n'=>$amount,'uid'=>$uid]);
   elseif($action==='add_platinum') $pdo->prepare('UPDATE users SET platinum_coins=platinum_coins+:n WHERE id=:uid')->execute(['n'=>$amount,'uid'=>$uid]);
@@ -30,6 +31,8 @@ try {
     $pdo->prepare("UPDATE garden_plots SET harvest_at=NOW(), status='ready' WHERE user_id=:uid AND status='growing'")->execute(['uid'=>$uid]);
   }
   $profile=$pdo->prepare('SELECT p.level,p.gold,u.platinum_coins,u.dev_unlocks_active FROM player_profiles p JOIN users u ON u.id=p.user_id WHERE p.user_id=:uid'); $profile->execute(['uid'=>$uid]); $data=$profile->fetch();
+  $updatedAccess=getUserAccessFlags($pdo,$uid);
+  $data['dev_unlocks_active']=$updatedAccess['dev_unlocks_active']?1:0;
   $themes=$pdo->prepare('SELECT theme_id FROM user_unlocked_themes WHERE user_id=:uid');$themes->execute(['uid'=>$uid]);$data['unlocked_themes']=array_column($themes->fetchAll(),'theme_id');
   $pdo->commit(); jsonSuccess($data);
 } catch(Throwable $error){if(isset($pdo)&&$pdo->inTransaction())$pdo->rollBack();error_log('Developer cheat failed: '.$error->getMessage());jsonError('Unable to apply developer action.',500);}

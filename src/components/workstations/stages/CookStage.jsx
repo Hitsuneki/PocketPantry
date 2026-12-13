@@ -1,65 +1,89 @@
-import { HearthCookingPotSvg } from '../../assets/IsometricSprites';
-
 /**
  * Isolated centerpiece visual for the Cook (Stove) workstation.
  * Accent palette: Sage Green (#6E9464) & Warm Copper (#D98245).
+ * Matches the bold hero pot scale & isometric right-cast shadow placement.
  */
 export default function CookStage({ isActive = false, isCrafting = false }) {
-  const simmering = isActive || isCrafting;
-
   return (
-    <div className="relative flex h-[236px] w-[236px] items-center justify-center rounded-full bg-[#FAF6EC]/95 shadow-[0_18px_44px_-24px_rgb(63_93_55/0.3)] sm:h-[264px] sm:w-[264px]">
-      {/* Soft sage dashed ring */}
-      <div
-        aria-hidden
-        className="pointer-events-none absolute inset-3 rounded-full border-2 border-dashed border-[#6E9464]/30"
+    <div className="relative aspect-[500/348] w-[350px] max-w-[78vw] sm:w-[445px] xl:w-[500px]">
+      {/* Isometric warm-brown ground shadow extending cleanly to the right of the pot */}
+      <img
+        src="/workstation/cook/Shadow.svg"
+        alt=""
+        aria-hidden="true"
+        draggable="false"
+        className="pointer-events-none absolute bottom-[3%] left-[25%] w-[82%] select-none opacity-30 mix-blend-multiply blur-[1.5px]"
       />
 
-      {/* Copper stovetop warmth */}
-      <div
-        aria-hidden
-        className={`pointer-events-none absolute inset-6 rounded-full transition-opacity duration-300 ${
-          isCrafting ? 'animate-hearth-pulse opacity-90' : simmering ? 'opacity-60' : 'opacity-28'
-        }`}
-        style={{
-          background:
-            'radial-gradient(circle, rgba(217, 130, 69, 0.32) 0%, rgba(110, 148, 100, 0.14) 58%, transparent 76%)',
-        }}
+      {/* Subtle warm copper glow when ingredients are ready or simmering */}
+      {(isActive || isCrafting) && (
+        <div
+          aria-hidden="true"
+          className={`pointer-events-none absolute bottom-[12%] left-1/2 z-[1] h-[54%] w-[72%] -translate-x-1/2 rounded-full ${
+            isCrafting ? 'animate-hearth-pulse opacity-85' : 'opacity-40'
+          }`}
+          style={{
+            background:
+              'radial-gradient(circle, rgba(217, 130, 69, 0.34) 0%, rgba(110, 148, 100, 0.14) 55%, transparent 75%)',
+          }}
+        />
+      )}
+
+      {/* Wooden Trivet Base */}
+      <img
+        src="/workstation/cook/Trivet.svg"
+        alt=""
+        aria-hidden="true"
+        draggable="false"
+        className="pointer-events-none absolute bottom-0 left-1/2 z-[1] w-[67.3%] -translate-x-1/2 select-none"
       />
 
-      {/* Savory Steam Plumes */}
-      <div aria-hidden className="pointer-events-none absolute inset-0 overflow-visible">
-        <span
-          className="animate-steam-rise absolute left-[40%] top-[12%] h-3.5 w-3.5 rounded-full bg-[#FAF6EC]"
-          style={{
-            boxShadow: '0 0 8px rgba(217, 130, 69, 0.45)',
-            animationDuration: isCrafting ? '1.25s' : '2.3s',
-          }}
-        />
-        <span
-          className="animate-steam-rise absolute left-[54%] top-[8%] h-3 w-3 rounded-full bg-[#6E9464]/40"
-          style={{
-            animationDelay: '0.55s',
-            animationDuration: isCrafting ? '1.35s' : '2.5s',
-          }}
-        />
-        <span
-          className="animate-steam-rise absolute left-[48%] top-[16%] h-2.5 w-2.5 rounded-full bg-[#D98245]/55"
-          style={{
-            animationDelay: '1.1s',
-            animationDuration: isCrafting ? '1.15s' : '2.2s',
-          }}
-        />
-      </div>
-
-      {/* Cooking Pot Centerpiece */}
+      {/* Large Clay Pot + Closed Lid (simmers together when crafting) */}
       <div
-        className={`relative z-10 scale-110 transition-transform duration-300 sm:scale-120 ${
+        className={`pointer-events-none absolute inset-0 z-[2] ${
           isCrafting ? 'animate-simmer' : ''
         }`}
       >
-        <HearthCookingPotSvg simmering={simmering} />
+        <img
+          src="/workstation/cook/Pot.svg"
+          alt=""
+          aria-hidden="true"
+          draggable="false"
+          className="absolute bottom-[12%] left-1/2 w-[78%] -translate-x-1/2 select-none"
+        />
+
+        {/* Lid seated flush inside the pot rim; gently lifts slightly while simmering */}
+        <img
+          src="/workstation/cook/Lid.svg"
+          alt=""
+          aria-hidden="true"
+          draggable="false"
+          className={`absolute bottom-[43.2%] left-1/2 z-[3] w-[57.2%] -translate-x-1/2 select-none transition-transform duration-300 ${
+            isCrafting ? '-translate-y-2' : 'translate-y-0'
+          }`}
+        />
       </div>
+
+      {/* Gentle steam wisps rising from the pot when ready or simmering */}
+      {(isActive || isCrafting) && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute left-1/2 top-[6%] z-[4] h-24 w-44 -translate-x-1/2"
+        >
+          <span
+            className="animate-steam-rise absolute left-6 top-10 h-3.5 w-3.5 rounded-full bg-[#FAF6EC]/85"
+            style={{ animationDuration: isCrafting ? '1.3s' : '2.3s' }}
+          />
+          <span
+            className="animate-steam-rise absolute left-20 top-2 h-4 w-4 rounded-full bg-[#FAF6EC]/75 [animation-delay:450ms]"
+            style={{ animationDuration: isCrafting ? '1.4s' : '2.5s' }}
+          />
+          <span
+            className="animate-steam-rise absolute right-6 top-11 h-3 w-3 rounded-full bg-[#FAF6EC]/80 [animation-delay:850ms]"
+            style={{ animationDuration: isCrafting ? '1.2s' : '2.2s' }}
+          />
+        </div>
+      )}
     </div>
   );
 }

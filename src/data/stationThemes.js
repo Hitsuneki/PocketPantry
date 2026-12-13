@@ -220,3 +220,83 @@ export function getStationTheme(stationId) {
   const key = stationId === 'runes' ? 'rune' : stationId;
   return STATION_THEMES[key] || STATION_THEMES.bake;
 }
+
+/**
+ * Selectable workstation floor backdrops.
+ * Keeps the exact image filenames under `public/workstation/bg/` untouched
+ * while giving each backdrop a cozy in-game display name.
+ */
+export const WORKSTATION_BACKGROUNDS = [
+  {
+    id: 'default',
+    name: 'Classic Oat Cream',
+    subtitle: 'Soft signature canvas',
+    imageUrl: null,
+    swatch: '#F2EDE0',
+  },
+  {
+    id: 'tea_garden',
+    name: 'Tea Garden Terrace',
+    subtitle: 'Terracotta stone & ginkgo',
+    imageUrl: '/workstation/bg/bg%20-%20oriental%202.jpeg',
+    swatch: '#E5B293',
+  },
+  {
+    id: 'dim_sum_hearth',
+    name: 'Steamed Bun Hearth',
+    subtitle: 'Lanterns & cozy patchwork',
+    imageUrl: '/workstation/bg/bg%20-%20cozy%20cartoon.webp',
+    swatch: '#EBD3B5',
+  },
+  {
+    id: 'sakura_tatami',
+    name: 'Sakura Tatami',
+    subtitle: 'Woven mats & cherry blossoms',
+    imageUrl: '/workstation/bg/bg%20-%20japanese.jpeg',
+    swatch: '#DFD2AE',
+  },
+  {
+    id: 'persimmon_hanok',
+    name: 'Persimmon Hanok',
+    subtitle: 'Warm timber & autumn leaves',
+    imageUrl: '/workstation/bg/bg%20-%20korean.jpeg',
+    swatch: '#D8B78E',
+  },
+  {
+    id: 'starlit_bazaar',
+    name: 'Starlit Bazaar',
+    subtitle: 'Spiced mosaic & brass pots',
+    imageUrl: '/workstation/bg/bg%20-%20middle%20east.jpeg',
+    swatch: '#DF9F73',
+  },
+  {
+    id: 'sunlit_courtyard',
+    name: 'Sunlit Courtyard',
+    subtitle: 'Lavender tiles & café cups',
+    imageUrl: '/workstation/bg/bg%20-%20middle%20east%202.jpeg',
+    swatch: '#D99E76',
+  },
+  {
+    id: 'cloud_pavilion',
+    name: 'Cloud Pavilion',
+    subtitle: 'Auspicious clouds & silk knots',
+    imageUrl: '/workstation/bg/bg%20-%20oriental.jpeg',
+    swatch: '#F0DFBE',
+  },
+];
+
+export const DEFAULT_STATION_BACKGROUNDS = {
+  bake: 'default',
+  cook: 'tea_garden',
+  cauldron: 'default',
+  rune: 'default',
+};
+
+export function getWorkstationBackground(bgId, stationId = 'bake') {
+  const fallbackId = DEFAULT_STATION_BACKGROUNDS[stationId] || 'default';
+  const targetId = bgId || fallbackId;
+  return (
+    WORKSTATION_BACKGROUNDS.find((bg) => bg.id === targetId) ||
+    WORKSTATION_BACKGROUNDS[0]
+  );
+}

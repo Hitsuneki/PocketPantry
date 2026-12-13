@@ -8,7 +8,15 @@ import useEscapeKey from '../ui/useEscapeKey';
 const MAX_GOLD = 1_000_000_000;
 
 export default function DevCheatPanel() {
-  const { state, isAdmin, setDevGold, setDevLevel, setDevIgnoreInventoryLimit, runDevCheat } = useGame();
+  const {
+    state,
+    isAdmin,
+    hasDevAccess,
+    setDevGold,
+    setDevLevel,
+    setDevIgnoreInventoryLimit,
+    runDevCheat,
+  } = useGame();
   const [open, setOpen] = useState(false);
   const [amount, setAmount] = useState('1000');
   const [error, setError] = useState('');
@@ -16,7 +24,9 @@ export default function DevCheatPanel() {
 
   useEscapeKey(() => setOpen(false), open);
 
-  if (!isAdmin || !setDevGold || !setDevLevel || !setDevIgnoreInventoryLimit) return null;
+  if ((!isAdmin && !hasDevAccess) || !setDevGold || !setDevLevel || !setDevIgnoreInventoryLimit) {
+    return null;
+  }
 
   const applyGold = async (mode) => {
     const parsedAmount = Number(amount);
@@ -141,7 +151,9 @@ export default function DevCheatPanel() {
           <div className="mt-2.5 grid grid-cols-2 gap-2">
             <button type="button" disabled={saving} onClick={() => applyCheat('add_platinum', 100)} className="cozy-pill cozy-pill-sage py-2 text-[11px]">+100 Platinum</button>
             <button type="button" disabled={saving} onClick={() => applyCheat('unlock_all_themes')} className="cozy-pill cozy-pill-honey py-2 text-[11px]">Unlock Themes</button>
-            <button type="button" disabled={saving} onClick={() => applyCheat('unlock_all_appliances')} className="cozy-pill cozy-pill-honey py-2 text-[11px]">Unlock Appliances</button>
+            <button type="button" disabled={saving} onClick={() => applyCheat('unlock_all_appliances')} className={`cozy-pill py-2 text-[11px] ${state.devUnlocksActive ? 'cozy-pill-sage' : 'cozy-pill-honey'}`}>
+              {state.devUnlocksActive ? 'Unlocks Active' : 'Unlock Appliances'}
+            </button>
             <button type="button" disabled={saving} onClick={() => applyCheat('instant_grow')} className="cozy-pill cozy-pill-sage py-2 text-[11px]">Instant Grow</button>
           </div>
 

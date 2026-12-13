@@ -26,6 +26,7 @@ export default function CozyModal({
   headerRight,
   footer,
   children,
+  decoration = null,
   className = '',
   bodyClassName = '',
   closeOnBackdrop = true,
@@ -47,10 +48,11 @@ export default function CozyModal({
         role="dialog"
         aria-modal="true"
         aria-labelledby={title ? titleId : undefined}
-        className={`cozy-sheet flex max-h-[92vh] w-full animate-pop-in flex-col overflow-hidden ${
+        className={`cozy-sheet relative flex max-h-[92vh] w-full animate-pop-in flex-col ${decoration ? 'overflow-visible' : 'overflow-hidden'} ${
           pattern ? 'bg-cozy-stars' : ''
         } ${SIZES[size] || size} ${className}`}
       >
+        {decoration}
         {(title || onClose) && (
           <header className="flex shrink-0 items-center gap-3 px-5 pb-3 pt-5 sm:px-6">
             {icon && (

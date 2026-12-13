@@ -6,6 +6,7 @@ require_once __DIR__ . '/../../config/database.php';
 require_once __DIR__ . '/../../config/game_catalog.php';
 require_once __DIR__ . '/../../helpers/response.php';
 require_once __DIR__ . '/../../helpers/validator.php';
+require_once __DIR__ . '/../../helpers/auth_helper.php';
 
 if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') jsonError('Method not allowed.', 405);
 $body = json_decode((string)file_get_contents('php://input'), true);
@@ -19,12 +20,12 @@ try {
     $pdo = db();
     $pdo->beginTransaction();
     $uid = (int)$_SESSION['user_id'];
-    $app = $pdo->prepare('SELECT a.id, a.appliance_type, a.level, p.level AS player_level, u.is_dev, u.dev_unlocks_active FROM appliances a JOIN player_profiles p ON p.user_id=a.user_id JOIN users u ON u.id=a.user_id WHERE a.user_id = :uid AND a.row_index = :row AND a.col_index = :col');
+    $app = $pdo->prepare('SELECT a.id, a.appliance_type, a.level, p.level AS player_level FROM appliances a JOIN player_profiles p ON p.user_id=a.user_id WHERE a.user_id = :uid AND a.row_index = :row AND a.col_index = :col');
     $app->execute(['uid' => $uid, 'row' => $row, 'col' => $col]);
     $appliance = $app->fetch();
     if (!$appliance) jsonError('Appliance not found.', 404);
     $requiredLevel = $appliance['appliance_type'] === 'stove' ? 5 : ($appliance['appliance_type'] === 'microwave' ? 10 : 0);
-    $devBypass = (int)$appliance['is_dev'] === 1 && (int)$appliance['dev_unlocks_active'] === 1;
+    $devBypass = hasDevUnlocksActive($pdo, $uid);
     if ((int)$appliance['player_level'] < $requiredLevel && !$devBypass) jsonError('This appliance unlocks at level '.$requiredLevel.'.', 403);
     $catalog = GAME_RECIPES[$recipeId] ?? null;
     if (!$catalog) jsonError('Recipe is not unlocked.', 404);

@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { Clock, Lock, Package, Sparkles, Store, Gem } from 'lucide-react';
 import { useGame } from '../../context/useGame';
-import { MarketKeeperMascot } from '../assets/IsometricSprites';
 import GameArtIcon from '../assets/GameArtIcon';
 import GameIcon from '../assets/GameIcon';
 import CozyModal from '../ui/CozyModal';
@@ -65,6 +64,15 @@ export default function MarketModal({ onClose }) {
       size="xl"
       title="Woodland Market"
       icon={<Store className="h-5 w-5 text-espresso" strokeWidth={2.3} />}
+      decoration={
+        <img
+          src="/icons/Sticker/Crimson%20Culinary%20Chef.svg"
+          alt=""
+          aria-hidden="true"
+          draggable="false"
+          className="pointer-events-none absolute -bottom-14 -left-3 z-10 w-32 object-contain sm:-bottom-24 sm:-left-36 sm:w-64"
+        />
+      }
       bodyClassName="px-6 pb-7 sm:px-9 sm:pb-8"
       headerRight={
         <div className="flex items-center gap-2.5">
@@ -139,7 +147,7 @@ export default function MarketModal({ onClose }) {
               {THEME_OFFERS.map((offer) => {
                 const theme = CUSTOMIZATION_THEMES.find((item) => item.id === offer.id);
                 const owned = (state.unlockedThemes || ['cozy_cartoon']).includes(offer.id);
-                const levelLocked = state.player.level < offer.level;
+                const levelLocked = state.player.level < offer.level && !state.devUnlocksActive;
                 const canBuy = !owned && !levelLocked && state.player.gold >= offer.gold && Number(state.player.platinumCoins || 0) >= offer.platinum;
                 return <article key={offer.id} className="overflow-hidden rounded-[26px] bg-[#FAF6EC] shadow-sm">
                   <div className="h-24 border-b-4 border-[#8B6240]" style={{ background: `linear-gradient(135deg, ${theme?.wall.top}, ${theme?.wall.bottom} 70%, ${theme?.wall.trim})`, filter: theme?.filter || 'none' }}>
@@ -336,16 +344,13 @@ export default function MarketModal({ onClose }) {
         )}
       </div>
 
-      {/* Quiet Mascot Footer */}
+      {/* Market note */}
       <div className="mt-7 flex items-center justify-between gap-4 rounded-[26px] bg-cream-light/70 px-6 py-3">
         <div className="flex items-center gap-3 text-xs font-bold text-taupe">
           <Sparkles className="h-4 w-4 shrink-0 text-amber-ink" />
           <span>
             &ldquo;Fresh ingredients, garden seeds, and starter runes arrive every restock cycle.&rdquo;
           </span>
-        </div>
-        <div className="hidden shrink-0 scale-75 sm:block">
-          <MarketKeeperMascot />
         </div>
       </div>
     </CozyModal>
