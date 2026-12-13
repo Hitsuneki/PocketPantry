@@ -102,6 +102,7 @@ export default function WorkstationLayout({ stationId }) {
     clearSlots,
     canCraft,
     neededCount,
+    isStationLocked,
     outcomePreview,
     startCraft,
     result,
@@ -227,7 +228,19 @@ export default function WorkstationLayout({ stationId }) {
             />
           </div>
 
-          <RecipePreviewCard preview={outcomePreview} accent={accent} />
+          {isStationLocked ? (
+            <div className="inline-flex max-w-[92vw] items-center gap-2 rounded-full bg-[#FAF6EC]/95 px-4 py-2 text-xs font-extrabold text-[#3E3126] shadow-[0_10px_24px_-14px_rgb(62_49_38/0.35)]">
+              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#E6DFCE] text-[#8C7D6B]">
+                <Lock className="h-3.5 w-3.5" />
+              </span>
+              <span>Unlocks at Level {theme.unlockLevel}</span>
+              <span className="hidden text-[#8C7D6B] sm:inline">
+                · Preview only until you level up
+              </span>
+            </div>
+          ) : (
+            <RecipePreviewCard preview={outcomePreview} accent={accent} />
+          )}
         </header>
 
         {/* Centerpiece Stage + Orbital Slots */}
@@ -237,7 +250,7 @@ export default function WorkstationLayout({ stationId }) {
               isActive={canCraft}
               isCrafting={isCrafting}
               isRevealing={isRevealing}
-              slotItems={slotItems}
+              slotItems={isStationLocked ? [] : slotItems}
               slotDropKeys={slotDropKeys}
               accent={accent}
             />
@@ -256,11 +269,12 @@ export default function WorkstationLayout({ stationId }) {
               >
                 <StationSlot
                   index={idx}
-                  item={slotItems[idx]}
+                  item={isStationLocked ? null : slotItems[idx]}
                   label={theme.slotLabels[idx]}
                   accent={accent}
                   justPopped={lastPoppedSlot?.index === idx}
-                  disabled={isBusy}
+                  disabled={isBusy || isStationLocked}
+                  locked={isStationLocked}
                   onRemove={removeSlot}
                 />
               </div>
@@ -280,7 +294,7 @@ export default function WorkstationLayout({ stationId }) {
           ) : (
             <>
               <div className="flex flex-wrap items-center justify-center gap-2.5">
-                {outcomePreview?.known && maxBatchCount > 1 && (
+                {!isStationLocked && outcomePreview?.known && maxBatchCount > 1 && (
                   <BatchCraftControl
                     value={batchCount}
                     max={maxBatchCount}
@@ -292,19 +306,29 @@ export default function WorkstationLayout({ stationId }) {
 
                 <StationButton
                   label={
-                    outcomePreview?.known && batchCount > 1
-                      ? `${theme.actionLabel} ×${batchCount}`
-                      : theme.actionLabel
+                    isStationLocked
+                      ? `${theme.actionLabel} · Lv.${theme.unlockLevel}`
+                      : outcomePreview?.known && batchCount > 1
+                        ? `${theme.actionLabel} ×${batchCount}`
+                        : theme.actionLabel
                   }
-                  icon={<Play className="h-4 w-4 fill-current" />}
+                  icon={
+                    isStationLocked ? (
+                      <Lock className="h-4 w-4" />
+                    ) : (
+                      <Play className="h-4 w-4 fill-current" />
+                    )
+                  }
                   variant="primary"
                   accent={accent}
-                  disabled={!canCraft}
+                  disabled={!canCraft || isStationLocked}
                   tutorialId={theme.tutorialActionTarget}
                   title={
-                    !canCraft
-                      ? `Add ${neededCount} more item${neededCount === 1 ? '' : 's'} to ${theme.actionLabel.toLowerCase()}`
-                      : undefined
+                    isStationLocked
+                      ? `Reach Level ${theme.unlockLevel} to unlock ${theme.title}`
+                      : !canCraft
+                        ? `Add ${neededCount} more item${neededCount === 1 ? '' : 's'} to ${theme.actionLabel.toLowerCase()}`
+                        : undefined
                   }
                   onClick={() => startCraft()}
                 />
@@ -313,7 +337,7 @@ export default function WorkstationLayout({ stationId }) {
                   label="Clear"
                   icon={<RotateCcw className="h-3.5 w-3.5 text-[#8C7D6B]" />}
                   variant="secondary"
-                  disabled={slottedIds.length === 0}
+                  disabled={isStationLocked || slottedIds.length === 0}
                   onClick={clearSlots}
                 />
 
@@ -321,7 +345,12 @@ export default function WorkstationLayout({ stationId }) {
                   label={`Batch (${discoveredFormulas.length})`}
                   icon={<Layers className="h-3.5 w-3.5" style={{ color: accent.primary }} />}
                   variant="secondary"
-                  title="Batch craft already-discovered items"
+                  disabled={isStationLocked}
+                  title={
+                    isStationLocked
+                      ? `Unlocks at Level ${theme.unlockLevel}`
+                      : 'Batch craft already-discovered items'
+                  }
                   onClick={() => setBatchModalOpen(true)}
                 />
 
@@ -340,9 +369,11 @@ export default function WorkstationLayout({ stationId }) {
                     : 'text-[#8C7D6B]'
                 }`}
               >
-                {canCraft
-                  ? `Click ${theme.actionLabel} to test your ${slottedIds.length}-item combination`
-                  : `Pick ${neededCount} more item${neededCount === 1 ? '' : 's'} from the drawer`}
+                {isStationLocked
+                  ? `Reach Level ${theme.unlockLevel} to unlock ${theme.title}`
+                  : canCraft
+                    ? `Click ${theme.actionLabel} to test your ${slottedIds.length}-item combination`
+                    : `Pick ${neededCount} more item${neededCount === 1 ? '' : 's'} from the drawer`}
               </p>
             </>
           )}
@@ -405,7 +436,9 @@ export default function WorkstationLayout({ stationId }) {
                   <span className="truncate">{theme.drawerTitle}</span>
                 </h2>
                 <p className="pl-4.5 text-[11px] font-bold text-[#8C7D6B]">
-                  Click to slot · {slottedIds.length}/{theme.slotCount} filled
+                  {isStationLocked
+                    ? `Locked until Level ${theme.unlockLevel}`
+                    : `Click to slot · ${slottedIds.length}/${theme.slotCount} filled`}
                 </p>
               </div>
 
@@ -449,11 +482,15 @@ export default function WorkstationLayout({ stationId }) {
                   </p>
                 </div>
               ) : (
-                <div className="grid grid-cols-3 gap-2.5 p-0.5">
+                <div
+                  className={`grid grid-cols-3 gap-2.5 p-0.5 ${
+                    isStationLocked ? 'grayscale-[0.55]' : ''
+                  }`}
+                >
                   {filteredMaterials.map((item) => {
                     const usedCount = slottedCounts[item.id] || 0;
                     const remaining = item.qty - usedCount;
-                    const disabled = isBusy || remaining <= 0 || allSlotsFull;
+                    const disabled = isStationLocked || isBusy || remaining <= 0 || allSlotsFull;
 
                     return (
                       <IngredientCard
@@ -516,11 +553,15 @@ export default function WorkstationLayout({ stationId }) {
       </aside>
 
       {/* Compact Horizontal Drawer Fallback for Narrow Screens (< lg) */}
-      <div className="cozy-float fixed inset-x-3 bottom-20 z-30 flex items-center gap-2 overflow-x-auto rounded-3xl px-3 py-2 lg:hidden">
+      <div
+        className={`cozy-float fixed inset-x-3 bottom-20 z-30 flex items-center gap-2 overflow-x-auto rounded-3xl px-3 py-2 lg:hidden ${
+          isStationLocked ? 'grayscale-[0.55]' : ''
+        }`}
+      >
         {filteredMaterials.slice(0, 12).map((item) => {
           const usedCount = slottedCounts[item.id] || 0;
           const remaining = item.qty - usedCount;
-          const disabled = isCrafting || remaining <= 0 || allSlotsFull;
+          const disabled = isStationLocked || isBusy || remaining <= 0 || allSlotsFull;
 
           return (
             <IngredientCard
