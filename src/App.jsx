@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { Sparkles } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Sparkles, X } from 'lucide-react';
 import { GameProvider, clearLegacyGameState, mergeServerGardenData, migrateSavedState } from './context/GameContext';
 import { useGame } from './context/useGame';
 import ProfileCard from './components/hud/ProfileCard';
@@ -25,6 +25,7 @@ import CritterDialogueBox from './components/ui/CritterDialogueBox';
 import { TutorialProvider } from './context/TutorialContext';
 import { useTutorial } from './context/useTutorial';
 import TutorialOverlay from './components/tutorial/TutorialOverlay';
+import { playSfx } from './utils/soundFx';
 
 const MODE_SHORTCUTS = {
   '1': 'Garden',
@@ -75,6 +76,51 @@ function ChefsWhimBanner() {
   );
 }
 
+function LevelUpCongrats({ notice, onClose }) {
+  if (!notice) return null;
+  const milestoneText = (notice.milestones || []).map((level) => `Lv.${level}`).join(' · ');
+
+  return (
+    <div className="pointer-events-auto fixed inset-0 z-[80] flex items-center justify-center bg-espresso/35 p-4 backdrop-blur-sm">
+      <section
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="level-up-title"
+        className="cozy-sheet relative w-full max-w-sm animate-pop-in overflow-hidden p-6 text-center shadow-2xl"
+      >
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Close level-up congratulations"
+          className="absolute right-3 top-3 rounded-full p-2 text-ink-soft transition hover:bg-slot"
+        >
+          <X className="h-4 w-4" />
+        </button>
+        <div className="mx-auto mb-3 flex h-16 w-16 items-center justify-center rounded-full bg-honey-soft text-amber-ink">
+          <Sparkles className="h-8 w-8" />
+        </div>
+        <p className="text-[11px] font-black uppercase tracking-[0.18em] text-sage-deep">
+          Milestone reached
+        </p>
+        <h2 id="level-up-title" className="mt-1 font-display text-2xl font-black text-espresso">
+          Congratulations!
+        </h2>
+        <p className="mt-2 text-sm font-bold text-ink-soft">You reached {milestoneText}.</p>
+        <div className="cozy-well mt-5 flex items-center justify-center gap-2 px-4 py-3">
+          <GameIcon name="gold" className="h-5 w-5" />
+          <span className="font-display text-lg font-black text-espresso">
+            +{Number(notice.rewardGold || 0).toLocaleString()} Gold
+          </span>
+        </div>
+        <p className="mt-2 text-[11px] font-semibold text-taupe">Your milestone reward has been added.</p>
+        <button type="button" onClick={onClose} className="cozy-pill cozy-pill-honey mt-5 w-full py-3 text-sm">
+          Lovely!
+        </button>
+      </section>
+    </div>
+  );
+}
+
 function MasterGameShell({ onLogout, isAdmin = false }) {
   const {
     state,
@@ -83,13 +129,35 @@ function MasterGameShell({ onLogout, isAdmin = false }) {
     closeDialogue,
     toggleCustomize,
     setActiveMode,
+    clearLevelUpNotice,
   } = useGame();
   const { notifyAction } = useTutorial();
   const [utilityModal, setUtilityModal] = useState(null); // 'market' | 'staff' | null
   const [selectedCafeTile, setSelectedCafeTile] = useState(null);
+  const [levelCongrats, setLevelCongrats] = useState(null);
+  const seenLevelNoticeRef = useRef(null);
 
   const isCafeMode = state.activeMode === 'Cafe';
   const isCustomizing = isCafeMode && state.customizeOpen;
+
+  useEffect(() => {
+    const notice = state.player.levelUpNotice;
+    if (!notice?.id || notice.id === seenLevelNoticeRef.current) return;
+    seenLevelNoticeRef.current = notice.id;
+    setLevelCongrats(notice);
+    playSfx('level-up', state.settings);
+  }, [state.player.levelUpNotice, state.settings]);
+
+  useEffect(() => {
+    if (!levelCongrats) return undefined;
+    const closeOnEscape = (event) => {
+      if (event.key !== 'Escape') return;
+      setLevelCongrats(null);
+      clearLevelUpNotice();
+    };
+    window.addEventListener('keydown', closeOnEscape);
+    return () => window.removeEventListener('keydown', closeOnEscape);
+  }, [levelCongrats, clearLevelUpNotice]);
 
   // Notify tutorial when the player switches modes, sub-views, or opens Customize
   useEffect(() => {
@@ -117,7 +185,7 @@ function MasterGameShell({ onLogout, isAdmin = false }) {
   // Number-key mode switching (1-4) when not typing in an input or customizing
   useEffect(() => {
     const onKeyDown = (event) => {
-      if (isCustomizing || utilityModal || activeDialogue) return;
+      if (isCustomizing || utilityModal || activeDialogue || levelCongrats) return;
       if (event.metaKey || event.ctrlKey || event.altKey) return;
       const tag = event.target?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
@@ -128,7 +196,7 @@ function MasterGameShell({ onLogout, isAdmin = false }) {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [isCustomizing, utilityModal, activeDialogue, setActiveMode]);
+  }, [isCustomizing, utilityModal, activeDialogue, levelCongrats, setActiveMode]);
 
   return (
     <div className="relative h-screen w-screen overflow-hidden bg-cream text-espresso">
@@ -208,6 +276,14 @@ function MasterGameShell({ onLogout, isAdmin = false }) {
         {isCustomizing && (
           <CustomizeDrawer onItemSelected={() => setSelectedCafeTile(null)} />
         )}
+
+        <LevelUpCongrats
+          notice={levelCongrats}
+          onClose={() => {
+            setLevelCongrats(null);
+            clearLevelUpNotice();
+          }}
+        />
 
         {/* Market & Staff Modals */}
         {!isCustomizing && utilityModal === 'market' && (
@@ -430,8 +506,12 @@ export default function App() {
             xp: Number(response.game.profile.xp) || 0,
             xpToNext: Number(response.game.profile.xp_to_next) || 100,
             gold: Number(response.game.profile.gold) || 0,
+            platinumCoins: Number(response.game.profile.platinum_coins) || 0,
             reputation: Number(response.game.profile.reputation) || 0,
           },
+          unlockedThemes: response.game.unlockedThemes || ['cozy_cartoon'],
+          taskBoardBonuses: response.game.taskBoardBonuses || [],
+          devUnlocksActive: Number(response.game.profile.dev_unlocks_active) === 1,
         });
       } else {
         setInitialGameState(response.state || null);
@@ -447,7 +527,7 @@ export default function App() {
     checkSession();
   }, []);
 
-  const isAdmin = authUser?.role === 'admin';
+  const isAdmin = Number(authUser?.is_dev) === 1;
 
   if (authState === 'checking') {
     return (

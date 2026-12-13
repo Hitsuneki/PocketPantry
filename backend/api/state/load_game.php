@@ -17,7 +17,7 @@ try {
     $snapshotJson = $snapshot->fetchColumn();
     $stateSnapshot = is_string($snapshotJson) ? json_decode($snapshotJson, true, 512, JSON_THROW_ON_ERROR) : null;
 
-    $profile = $pdo->prepare('SELECT cafe_name AS display_name, level, xp, 100 AS xp_to_next, gold, reputation, cleanliness, active_pet_id, entrance_pos, exit_pos FROM player_profiles WHERE user_id = :uid');
+    $profile = $pdo->prepare('SELECT p.cafe_name AS display_name, p.level, p.xp, 100 AS xp_to_next, p.gold, p.reputation, p.cleanliness, p.active_pet_id, p.entrance_pos, p.exit_pos, u.platinum_coins, u.is_dev, u.dev_unlocks_active FROM player_profiles p JOIN users u ON u.id=p.user_id WHERE p.user_id = :uid');
     $profile->execute(['uid' => $uid]);
     $profileRow = $profile->fetch() ?: [];
     $entrancePos = !empty($profileRow['entrance_pos']) ? json_decode((string)$profileRow['entrance_pos'], true) : null;
@@ -61,6 +61,10 @@ try {
     $staffRows = $staff->fetchAll();
 
     $tutorialState = getUserTutorialState($pdo, $uid);
+    $themeStmt = $pdo->prepare('SELECT theme_id FROM user_unlocked_themes WHERE user_id=:uid');
+    $themeStmt->execute(['uid'=>$uid]);
+    $boardStmt = $pdo->prepare('SELECT set_id FROM user_task_board_bonuses WHERE user_id=:uid');
+    $boardStmt->execute(['uid'=>$uid]);
 
     jsonSuccess([
         'tutorial_completed' => $tutorialState['tutorial_completed'],
@@ -68,6 +72,8 @@ try {
         'tutorial_step' => $tutorialState['tutorial_step'],
         'game' => [
             'profile' => $profileRow,
+            'unlockedThemes' => array_column($themeStmt->fetchAll(), 'theme_id'),
+            'taskBoardBonuses' => array_column($boardStmt->fetchAll(), 'set_id'),
             'tutorial' => $tutorialState,
             'stateSnapshot' => is_array($stateSnapshot) ? $stateSnapshot : null,
             'tiles' => $tileRows,

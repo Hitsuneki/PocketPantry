@@ -8,7 +8,7 @@ import useEscapeKey from '../ui/useEscapeKey';
 const MAX_GOLD = 1_000_000_000;
 
 export default function DevCheatPanel() {
-  const { state, isAdmin, setDevGold } = useGame();
+  const { state, isAdmin, setDevGold, setDevLevel, setDevIgnoreInventoryLimit, runDevCheat } = useGame();
   const [open, setOpen] = useState(false);
   const [amount, setAmount] = useState('1000');
   const [error, setError] = useState('');
@@ -16,7 +16,7 @@ export default function DevCheatPanel() {
 
   useEscapeKey(() => setOpen(false), open);
 
-  if (!isAdmin || !setDevGold) return null;
+  if (!isAdmin || !setDevGold || !setDevLevel || !setDevIgnoreInventoryLimit) return null;
 
   const applyGold = async (mode) => {
     const parsedAmount = Number(amount);
@@ -41,6 +41,30 @@ export default function DevCheatPanel() {
       await setDevGold(gold);
     } catch (saveError) {
       setError(saveError.message || 'Could not save the test balance.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const applyCheat = async (action, value = 1) => {
+    setSaving(true);
+    setError('');
+    try {
+      await runDevCheat?.(action, value);
+    } catch (saveError) {
+      setError(saveError.message || 'Could not apply developer action.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const levelUp = async () => {
+    setSaving(true);
+    setError('');
+    try {
+      await setDevLevel(state.player.level + 1);
+    } catch (saveError) {
+      setError(saveError.message || 'Could not raise the test level.');
     } finally {
       setSaving(false);
     }
@@ -103,6 +127,44 @@ export default function DevCheatPanel() {
               Set Gold
             </button>
           </div>
+
+          <button
+            type="button"
+            onClick={levelUp}
+            disabled={state.player.level >= 100}
+            className="cozy-pill cozy-pill-sage mt-2.5 w-full py-2.5 text-xs disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <GameIcon name="xp" className="h-4 w-4" />
+            Level Up · Lv.{Math.min(100, state.player.level + 1)}
+          </button>
+
+          <div className="mt-2.5 grid grid-cols-2 gap-2">
+            <button type="button" disabled={saving} onClick={() => applyCheat('add_platinum', 100)} className="cozy-pill cozy-pill-sage py-2 text-[11px]">+100 Platinum</button>
+            <button type="button" disabled={saving} onClick={() => applyCheat('unlock_all_themes')} className="cozy-pill cozy-pill-honey py-2 text-[11px]">Unlock Themes</button>
+            <button type="button" disabled={saving} onClick={() => applyCheat('unlock_all_appliances')} className="cozy-pill cozy-pill-honey py-2 text-[11px]">Unlock Appliances</button>
+            <button type="button" disabled={saving} onClick={() => applyCheat('instant_grow')} className="cozy-pill cozy-pill-sage py-2 text-[11px]">Instant Grow</button>
+          </div>
+
+          <button
+            type="button"
+            role="switch"
+            aria-checked={Boolean(state.ignoreInventoryLimit)}
+            onClick={() => setDevIgnoreInventoryLimit(!state.ignoreInventoryLimit)}
+            className="cozy-well mt-2.5 flex w-full items-center justify-between gap-3 px-3.5 py-2.5 text-left"
+          >
+            <span className="text-xs font-extrabold text-ink-soft">Ignore inventory limit</span>
+            <span
+              className={`relative h-5 w-9 rounded-full transition ${
+                state.ignoreInventoryLimit ? 'bg-sage-deep' : 'bg-taupe/40'
+              }`}
+            >
+              <span
+                className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow-sm transition ${
+                  state.ignoreInventoryLimit ? 'left-[18px]' : 'left-0.5'
+                }`}
+              />
+            </span>
+          </button>
 
           {error && (
             <p role="alert" className="mt-2.5 rounded-2xl bg-coral-soft px-3 py-2 text-xs font-extrabold text-espresso">

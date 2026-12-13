@@ -5,6 +5,7 @@ import {
   Sparkles,
   Sprout,
   UtensilsCrossed,
+  Lock,
 } from 'lucide-react';
 import {
   CUSTOMIZATION_THEMES,
@@ -326,6 +327,11 @@ export default function CustomizeDrawer({ onItemSelected }) {
     (item.kind === 'pet' && focusedId === item.id);
 
   const handleSelectItem = (item) => {
+    const requiredLevel = item.baseType === 'stove' ? 5 : item.baseType === 'microwave' ? 10 : 0;
+    if (requiredLevel > state.player.level && !state.devUnlocksActive) {
+      pushToast(`${item.baseType === 'stove' ? 'Stove' : 'Microwave'} unlocks at level ${requiredLevel}.`, 'amber');
+      return;
+    }
     onItemSelected?.();
     setFocusedId(item.id);
     if (item.kind === 'pet') {
@@ -549,8 +555,8 @@ export default function CustomizeDrawer({ onItemSelected }) {
           aria-label="Filter by theme"
           className="cozy-input h-9 flex-1 cursor-pointer py-0 pl-3.5 pr-7 text-xs"
         >
-          <option value="">All Themes (8)</option>
-          {CUSTOMIZATION_THEMES.map((t) => (
+          <option value="">Owned Themes</option>
+          {CUSTOMIZATION_THEMES.filter((t) => (state.unlockedThemes || ['cozy_cartoon']).includes(t.id)).map((t) => (
             <option key={t.id} value={t.id}>
               {t.name}
             </option>
@@ -641,15 +647,19 @@ export default function CustomizeDrawer({ onItemSelected }) {
         <CozySlotGrid count={gridItems.length} minSlots={16} columns={4}>
           {gridItems.map((item) => {
             const active = isItemActive(item);
+            const requiredLevel = item.baseType === 'stove' ? 5 : item.baseType === 'microwave' ? 10 : 0;
+            const isLocked = requiredLevel > state.player.level && !state.devUnlocksActive;
             return (
               <CozySlot
                 key={item.id}
                 selected={active}
-                onClick={() => handleSelectItem(item)}
+                onClick={() => isLocked ? pushToast(`${item.baseType === 'stove' ? 'Stove' : 'Microwave'} unlocks at level ${requiredLevel}.`, 'amber') : handleSelectItem(item)}
                 label={item.name}
                 qty={item.ownedQty > 0 ? item.ownedQty : undefined}
                 corner={
-                  item.kind === 'pet' ? (
+                  isLocked ? (
+                    <span className="rounded-full bg-[#3E3126] px-1.5 py-0.5 text-[9px] font-black text-[#FAF6EC]">Lv.{requiredLevel} <Lock className="inline h-2.5 w-2.5" /></span>
+                  ) : item.kind === 'pet' ? (
                     <span className="rounded-full bg-cream-light px-1.5 py-0.5 text-[9px] font-black text-sage-deep ring-2 ring-cream">
                       {item.equipped ? (
                         <Check className="inline h-2.5 w-2.5" strokeWidth={3} />

@@ -15,7 +15,7 @@ if ($username === '' || $password === '') jsonError('Username and password are r
 
 try {
     $pdo = db();
-    $stmt = $pdo->prepare('SELECT u.id, u.username, u.password_hash, p.cafe_name FROM users u LEFT JOIN player_profiles p ON p.user_id = u.id WHERE u.username = :username');
+    $stmt = $pdo->prepare('SELECT u.id, u.username, u.password_hash, u.is_dev, p.cafe_name FROM users u LEFT JOIN player_profiles p ON p.user_id = u.id WHERE u.username = :username');
     $stmt->execute(['username' => $username]);
     $user = $stmt->fetch();
     if (!$user || !password_verify($password, (string)$user['password_hash'])) {
@@ -35,6 +35,7 @@ try {
             'cafeName' => $user['cafe_name'],
             'role' => $role,
             'isAdmin' => $role === 'admin',
+            'is_dev' => (int)$user['is_dev'],
             'tutorial_completed' => $tutorial['tutorial_completed'],
             'tutorial_skipped' => $tutorial['tutorial_skipped'],
             'tutorial_step' => $tutorial['tutorial_step'],

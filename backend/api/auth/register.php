@@ -34,6 +34,8 @@ try {
         'password_hash' => password_hash($password, PASSWORD_DEFAULT),
     ]);
     $uid = (int)$pdo->lastInsertId();
+    $pdo->prepare("INSERT INTO user_unlocked_themes (user_id, theme_id) VALUES (:uid, 'cozy_cartoon')")
+        ->execute(['uid' => $uid]);
 
     $profile = $pdo->prepare('INSERT INTO player_profiles (user_id, cafe_name, level, xp, gold, reputation) VALUES (:uid, :name, 1, 20, 320, 15)');
     $profile->execute(['uid' => $uid, 'name' => $cafeName]);
@@ -138,6 +140,7 @@ try {
             'cafeName' => $cafeName,
             'role' => 'user',
             'isAdmin' => false,
+            'is_dev' => 0,
             'tutorial_completed' => false,
             'tutorial_skipped' => false,
             'tutorial_step' => 'welcome_macro',

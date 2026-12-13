@@ -1,28 +1,37 @@
 import { useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Check, CheckCircle2 } from 'lucide-react';
+import { Check, CheckCircle2, Clock, HelpCircle, Sparkles } from 'lucide-react';
 import { useGame } from '../../context/useGame';
 import GameIcon from '../assets/GameIcon';
-import CozyCloseButton from '../ui/CozyCloseButton';
+import CozyModal from '../ui/CozyModal';
 import CozySlidingTabs from '../ui/CozySlidingTabs';
-import useEscapeKey from '../ui/useEscapeKey';
 
-const createGameIcon = (name) => function TaskTabIcon({ className }) {
-  return <GameIcon name={name} className={className} />;
-};
+const createGameIcon = (name) =>
+  function TaskTabIcon({ className }) {
+    return <GameIcon name={name} className={className} />;
+  };
 
 const TABS = [
-  { id: 'missions', label: 'Missions', icon: createGameIcon('hud-tasks') },
-  { id: 'daily', label: 'Daily', icon: createGameIcon('effect-leaf') },
-  { id: 'rewards', label: 'Rewards', icon: createGameIcon('reputation') },
+  { id: 'daily', label: 'Daily Orders', icon: createGameIcon('effect-leaf') },
+  { id: 'missions', label: 'Progression', icon: createGameIcon('hud-tasks') },
+  { id: 'rewards', label: 'Discoveries', icon: createGameIcon('effect-sparkle') },
+  { id: 'rank', label: 'Café Rank', icon: createGameIcon('reputation') },
 ];
 
-export default function TasksWidget() {
-  const { state, getTaskProgress, claimTaskReward } = useGame();
-  const [isOpen, setIsOpen] = useState(false);
-  const [activeTab, setActiveTab] = useState('missions');
+function getDailyResetLabel(now) {
+  const next = new Date(now);
+  next.setHours(24, 0, 0, 0);
+  const left = Math.max(0, next.getTime() - now);
+  const hours = Math.floor(left / 3600000);
+  const minutes = Math.floor((left % 3600000) / 60000);
+  const seconds = Math.floor((left % 60000) / 1000);
+  return `${hours}h ${String(minutes).padStart(2, '0')}m ${String(seconds).padStart(2, '0')}s`;
+}
 
-  useEscapeKey(() => setIsOpen(false), isOpen);
+export default function TasksWidget() {
+  const { state, now, getTaskProgress, claimTaskReward, claimBoardBonus, pushToast } = useGame();
+  const [isOpen, setIsOpen] = useState(false);
+  const [activeTab, setActiveTab] = useState('daily');
 
   const allTasks = useMemo(() => {
     return Object.entries(state.tasks || {}).flatMap(([tabKey, list]) =>
@@ -37,7 +46,7 @@ export default function TasksWidget() {
   const readyTasks = allTasks.filter((t) => t.isReady);
   const readyCount = readyTasks.length;
 
-  // Show up to 3 top priority tasks in the minimalist borderless Memo tracker
+  // Show up to 3 top priority tasks in the minimalist floating Memo tracker
   const memoRows = useMemo(() => {
     const active = allTasks.filter((t) => !t.claimed);
     const sorted = [...active].sort((a, b) => {
@@ -47,19 +56,24 @@ export default function TasksWidget() {
     return sorted.slice(0, 3);
   }, [allTasks]);
 
-  const tabList = state.tasks?.[activeTab] || [];
+  const tabList =
+    activeTab === 'rank'
+      ? allTasks.filter((task) => ['level', 'reputation'].includes(task.metric))
+      : (state.tasks?.[activeTab] || []).map((task) => ({ ...task, tabKey: activeTab }));
 
   const tabsWithCounts = TABS.map((tab) => {
-    const count = (state.tasks?.[tab.id] || []).filter(
-      (t) => !t.claimed && getTaskProgress(t) >= t.target
-    ).length;
+    const list =
+      tab.id === 'rank'
+        ? allTasks.filter((task) => ['level', 'reputation'].includes(task.metric))
+        : state.tasks?.[tab.id] || [];
+    const count = list.filter((t) => !t.claimed && getTaskProgress(t) >= t.target).length;
     return { ...tab, badge: count || undefined };
   });
 
   const claimAllInTab = () => {
     for (const task of tabList) {
       if (!task.claimed && getTaskProgress(task) >= task.target) {
-        claimTaskReward(activeTab, task.id);
+        claimTaskReward(task.tabKey || activeTab, task.id);
       }
     }
   };
@@ -67,17 +81,24 @@ export default function TasksWidget() {
   const tabReadyCount = tabList.filter(
     (t) => !t.claimed && getTaskProgress(t) >= t.target
   ).length;
+  const activeBoardSet = tabList.slice(0, 3);
+  const boardSetCompletedCount = activeBoardSet.filter(
+    (task) => getTaskProgress(task) >= task.target
+  ).length;
+  const boardBonusReady =
+    activeBoardSet.length === 3 && boardSetCompletedCount === 3;
+  const boardBonusClaimed = (state.taskBoardBonuses || []).includes(activeTab);
 
   return (
     <div className="pointer-events-auto relative flex items-center">
-      {/* Minimalist Borderless Floating Memo Tracker (Image 1 Left Edge) */}
+      {/* Minimalist Floating Cream Memo Tracker (Left Edge) */}
       <button
         type="button"
         data-tutorial="hud-memo"
         onClick={() => setIsOpen((v) => !v)}
         aria-expanded={isOpen}
         aria-label="Open Memo & Missions"
-        className="group flex max-w-[244px] flex-col items-start gap-1.5 rounded-3xl bg-cream-light/82 px-3.5 py-2.5 text-left backdrop-blur-[4px] transition hover:bg-cream-light/95"
+        className="group flex max-w-[248px] flex-col items-start gap-1.5 rounded-3xl bg-cream-light/88 px-3.5 py-2.5 text-left shadow-[0_10px_24px_-14px_rgb(62_49_38/0.35)] backdrop-blur-[5px] transition hover:-translate-y-0.5 hover:bg-cream-light"
       >
         <div className="flex items-center gap-1.5">
           <span className="flex h-6 w-6 items-center justify-center rounded-full bg-honey text-espresso">
@@ -144,40 +165,109 @@ export default function TasksWidget() {
         </ul>
       </button>
 
-      {/* Full Cream & Honey Missions / Daily / Rewards Drawer (portaled to body so fixed height never clips) */}
+      {/* Cozy Organic Cream Memo & Tasks Modal (portaled to body so viewport height never clips) */}
       {isOpen &&
         createPortal(
-          <div
-            className="cozy-backdrop pointer-events-auto fixed inset-0 z-[45] animate-fade-in"
-            onMouseDown={(event) => {
-              if (event.target === event.currentTarget) setIsOpen(false);
-            }}
-          >
-            <aside
-              role="dialog"
-              aria-modal="true"
-              aria-label="Storybook Memo & Tasks"
-              className="cozy-sheet fixed bottom-6 left-4 top-20 z-50 flex w-[368px] max-w-[calc(100vw-2rem)] animate-drawer-in-left flex-col overflow-hidden p-5 sm:top-24"
-            >
-              <div className="flex items-center justify-between gap-2 pb-3">
-                <div className="flex items-center gap-2.5">
-                  <span className="flex h-10 w-10 items-center justify-center rounded-full bg-honey text-espresso">
-                    <GameIcon name="hud-tasks" className="h-5 w-5" />
+          <CozyModal
+            open={isOpen}
+            onClose={() => setIsOpen(false)}
+            size="xl"
+            pattern
+            zIndex="z-[45]"
+            title="Pantry Memo & Tasks"
+            subtitle="Little goals for a cozy, thriving café"
+            icon={
+              <span className="flex h-full w-full items-center justify-center rounded-full bg-honey text-espresso">
+                <GameIcon name="hud-tasks" className="h-5 w-5" />
+              </span>
+            }
+            headerRight={
+              <div className="flex items-center gap-2">
+                <span className="hidden items-center gap-1.5 rounded-full bg-cream-light px-3.5 py-1.5 text-xs font-extrabold text-ink-soft shadow-[0_4px_12px_-8px_rgb(62_49_38/0.35)] sm:inline-flex">
+                  <Clock className="h-3.5 w-3.5 text-amber-ink" />
+                  <span className="text-taupe">Resets in</span>
+                  <span className="tabular-nums text-espresso">
+                    {getDailyResetLabel(now)}
+                  </span>
+                </span>
+                <button
+                  type="button"
+                  onClick={() =>
+                    pushToast(
+                      'Finish the first three tasks in any category to claim its Gold & Platinum milestone bonus.',
+                      'amber'
+                    )
+                  }
+                  aria-label="Memo help"
+                  title="How task milestones work"
+                  className="cozy-icon-btn h-9 w-9"
+                >
+                  <HelpCircle className="h-4 w-4" />
+                </button>
+              </div>
+            }
+            footer={
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-cream-light px-4 py-3 shadow-[0_8px_20px_-14px_rgb(62_49_38/0.3)] ring-1 ring-slot">
+                <div className="flex items-center gap-3">
+                  <span
+                    className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${
+                      boardBonusClaimed
+                        ? 'bg-sage-soft text-sage-deep'
+                        : boardBonusReady
+                          ? 'bg-honey text-espresso'
+                          : 'bg-cream-deep text-amber-ink'
+                    }`}
+                  >
+                    {boardBonusClaimed ? (
+                      <CheckCircle2 className="h-5 w-5" />
+                    ) : (
+                      <Sparkles className="h-5 w-5" />
+                    )}
                   </span>
                   <div>
-                    <h2 className="font-display text-lg font-bold leading-tight text-espresso">
-                      Pantry Memo
-                    </h2>
-                    <p className="text-[11px] font-bold text-taupe">
-                      {readyCount > 0
-                        ? `${readyCount} reward${readyCount > 1 ? 's' : ''} ready to claim`
-                        : 'Cozy goals & daily checklists'}
+                    <div className="flex items-center gap-2">
+                      <p className="text-[10px] font-black uppercase tracking-wider text-taupe">
+                        Category Milestone
+                      </p>
+                      <span className="rounded-full bg-slot px-2 py-0.5 text-[10px] font-black tabular-nums text-ink-soft">
+                        {boardSetCompletedCount}/{activeBoardSet.length || 3} Done
+                      </span>
+                    </div>
+                    <p className="font-display text-sm font-bold text-espresso">
+                      Complete 3 tasks in this tab for a cozy bonus
+                    </p>
+                    <p className="text-[11px] font-extrabold text-amber-ink">
+                      +250 Gold · +5 Platinum Coins
                     </p>
                   </div>
                 </div>
-                <CozyCloseButton onClick={() => setIsOpen(false)} label="Close Memo" />
-              </div>
 
+                <button
+                  type="button"
+                  disabled={!boardBonusReady || boardBonusClaimed}
+                  onClick={() =>
+                    claimBoardBonus(
+                      activeTab,
+                      activeBoardSet.map((task) => task.id)
+                    ).catch((error) =>
+                      pushToast(error.message || 'Could not claim this bonus.', 'rose')
+                    )
+                  }
+                  className={`cozy-pill px-5 py-2.5 text-xs ${
+                    boardBonusClaimed
+                      ? 'cozy-pill-sage'
+                      : boardBonusReady
+                        ? 'cozy-pill-honey'
+                        : 'cozy-pill-soft'
+                  }`}
+                >
+                  {boardBonusClaimed ? 'Claimed ✓' : 'Claim Bonus'}
+                </button>
+              </div>
+            }
+          >
+            {/* Category Switcher + Claim All Ready */}
+            <div className="flex flex-wrap items-center justify-between gap-2.5 pt-1">
               <CozySlidingTabs
                 tabs={tabsWithCounts}
                 value={activeTab}
@@ -185,60 +275,93 @@ export default function TasksWidget() {
                 variant="pill"
                 size="sm"
                 ariaLabel="Task categories"
+                className="w-full sm:w-auto sm:min-w-[440px]"
               />
 
               {tabReadyCount > 1 && (
                 <button
                   type="button"
                   onClick={claimAllInTab}
-                  className="cozy-pill cozy-pill-honey mt-3 w-full py-2.5"
+                  className="cozy-pill cozy-pill-honey px-4 py-2 text-xs"
                 >
-                  <GameIcon name="effect-sparkle" className="h-4 w-4" />
+                  <GameIcon name="effect-sparkle" className="h-3.5 w-3.5" />
                   <span>Claim All Ready ({tabReadyCount})</span>
                 </button>
               )}
+            </div>
 
-              <div className="cozy-scroll mt-3 min-h-0 flex-1 space-y-2.5 overflow-y-auto pr-1">
-                {tabList.map((task) => {
+            {/* Mobile reset pill */}
+            <div className="mt-2 flex items-center gap-1.5 text-[11px] font-bold text-taupe sm:hidden">
+              <Clock className="h-3.5 w-3.5 text-amber-ink" />
+              <span>Daily reset in</span>
+              <span className="tabular-nums text-espresso">{getDailyResetLabel(now)}</span>
+            </div>
+
+            {/* Soft Ivory Task Cards Grid */}
+            <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {tabList.length === 0 ? (
+                <div className="col-span-full rounded-3xl bg-cream-light/85 px-6 py-10 text-center">
+                  <p className="font-display text-base font-bold text-espresso">
+                    All tasks complete here!
+                  </p>
+                  <p className="mt-1 text-xs font-bold text-taupe">
+                    Check another category or come back after the daily reset.
+                  </p>
+                </div>
+              ) : (
+                tabList.map((task) => {
                   const progress = Math.min(task.target, getTaskProgress(task));
                   const pct = Math.round((progress / task.target) * 100);
                   const isReady = progress >= task.target && !task.claimed;
 
                   return (
-                    <div
+                    <article
                       key={task.id}
-                      className={`rounded-[22px] p-3.5 transition ${
+                      className={`flex flex-col justify-between rounded-2xl p-4 transition ${
                         task.claimed
-                          ? 'bg-cream-deep/70 opacity-70'
+                          ? 'bg-cream-deep/75 opacity-75'
                           : isReady
-                            ? 'bg-cream-light ring-[2.5px] ring-honey-ring'
-                            : 'bg-cream-light'
+                            ? 'bg-cream-light shadow-[0_10px_24px_-14px_rgb(194_124_30/0.35)] ring-2 ring-honey-ring'
+                            : 'bg-cream-light shadow-[0_8px_20px_-14px_rgb(62_49_38/0.24)]'
                       }`}
                     >
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="min-w-0">
-                          <h3 className="font-display text-sm font-bold text-espresso">
-                            {task.title}
-                          </h3>
-                          <p className="mt-0.5 text-xs font-semibold text-taupe">
-                            {task.description}
-                          </p>
+                      <div>
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <h3 className="font-display text-sm font-bold leading-snug text-espresso">
+                              {task.title}
+                            </h3>
+                            <p className="mt-1 text-xs font-semibold leading-relaxed text-taupe">
+                              {task.description}
+                            </p>
+                          </div>
+                          <span
+                            className={`cozy-chip shrink-0 tabular-nums ${
+                              isReady
+                                ? '!bg-honey-soft !text-espresso'
+                                : task.claimed
+                                  ? '!bg-sage-soft !text-sage-deep'
+                                  : ''
+                            }`}
+                          >
+                            {progress}/{task.target}
+                          </span>
                         </div>
-                        <span className="cozy-chip shrink-0 tabular-nums">
-                          {progress}/{task.target}
-                        </span>
+
+                        <div className="cozy-track mt-3">
+                          <span
+                            style={{
+                              width: `${pct}%`,
+                              background:
+                                task.claimed || isReady
+                                  ? 'var(--color-sage)'
+                                  : 'var(--color-honey)',
+                            }}
+                          />
+                        </div>
                       </div>
 
-                      <div className="cozy-track mt-2.5">
-                        <span
-                          style={{
-                            width: `${pct}%`,
-                            background: task.claimed || isReady ? 'var(--color-sage)' : 'var(--color-honey)',
-                          }}
-                        />
-                      </div>
-
-                      <div className="mt-3 flex items-center justify-between gap-2">
+                      <div className="mt-3.5 flex items-center justify-between gap-2 border-t-2 border-dotted border-dotted-line pt-3">
                         <div className="min-w-0 space-y-0.5">
                           <p className="flex items-center gap-1 text-[11px] font-extrabold text-amber-ink">
                             <GameIcon name="effect-sparkle" className="h-3.5 w-3.5 shrink-0" />
@@ -270,7 +393,7 @@ export default function TasksWidget() {
                           <button
                             type="button"
                             disabled={!isReady}
-                            onClick={() => claimTaskReward(activeTab, task.id)}
+                            onClick={() => claimTaskReward(task.tabKey || activeTab, task.id)}
                             className={`cozy-pill shrink-0 px-4 py-1.5 text-xs ${
                               isReady ? 'cozy-pill-honey' : 'cozy-pill-soft'
                             }`}
@@ -279,12 +402,12 @@ export default function TasksWidget() {
                           </button>
                         )}
                       </div>
-                    </div>
+                    </article>
                   );
-                })}
-              </div>
-            </aside>
-          </div>,
+                })
+              )}
+            </div>
+          </CozyModal>,
           document.body
         )}
     </div>

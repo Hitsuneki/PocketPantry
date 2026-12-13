@@ -40,6 +40,8 @@ try {
     $pdo = db();
     $pdo->beginTransaction();
     $uid = (int)$_SESSION['user_id'];
+    $gate=$pdo->prepare('SELECT p.level,u.is_dev,u.dev_unlocks_active FROM player_profiles p JOIN users u ON u.id=p.user_id WHERE p.user_id=:uid'); $gate->execute(['uid'=>$uid]); $gateRow=$gate->fetch();
+    if ((int)($gateRow['level']??0)<5 && !((int)($gateRow['is_dev']??0)===1 && (int)($gateRow['dev_unlocks_active']??0)===1)) { $pdo->rollBack(); jsonError('Cook station unlocks at level 5.',403); }
 
     if (!$matchedRecipe) {
         $xp = 3 + count($inputs);
@@ -68,12 +70,17 @@ try {
         ]);
         $pdo->prepare('UPDATE player_profiles SET gold = gold + :gold, reputation = reputation + :rep WHERE user_id = :uid')
             ->execute(['gold' => $bonusGold, 'rep' => $bonusRep, 'uid' => $uid]);
+        $coinDiscovery=$pdo->prepare('INSERT IGNORE INTO user_progression_discoveries(user_id,discovery_id) VALUES(:uid,:discovery)');
+        $coinDiscovery->execute(['uid'=>$uid,'discovery'=>$rid]);
+        $platinumEarned=$coinDiscovery->rowCount()===1?2:0;
+        if($platinumEarned) $pdo->prepare('UPDATE users SET platinum_coins=platinum_coins+:coins WHERE id=:uid')->execute(['coins'=>$platinumEarned,'uid'=>$uid]);
         $pdo->commit();
         jsonSuccess([
             'type' => 'first_discovery',
             'recipeId' => $rid,
             'bonusGold' => $bonusGold,
             'bonusRep' => $bonusRep,
+            'platinumCoinsEarned' => $platinumEarned,
         ]);
     }
 

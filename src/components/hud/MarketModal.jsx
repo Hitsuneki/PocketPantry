@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Clock, Lock, Package, Sparkles, Store } from 'lucide-react';
+import { Clock, Lock, Package, Sparkles, Store, Gem } from 'lucide-react';
 import { useGame } from '../../context/useGame';
 import { MarketKeeperMascot } from '../assets/IsometricSprites';
 import GameArtIcon from '../assets/GameArtIcon';
@@ -7,6 +7,17 @@ import GameIcon from '../assets/GameIcon';
 import CozyModal from '../ui/CozyModal';
 import CozyGoldPill from '../ui/CozyGoldPill';
 import CozySlidingTabs from '../ui/CozySlidingTabs';
+import { CUSTOMIZATION_THEMES } from '../../data/cafeCustomizationCatalog';
+
+const THEME_OFFERS = [
+  { id: 'pastel', level: 3, gold: 400, platinum: 4 },
+  { id: 'oriental', level: 5, gold: 700, platinum: 7 },
+  { id: 'japanese', level: 8, gold: 1100, platinum: 10 },
+  { id: 'medieval', level: 12, gold: 1600, platinum: 14 },
+  { id: 'fantasy', level: 16, gold: 2200, platinum: 18 },
+  { id: 'whimsical', level: 20, gold: 3000, platinum: 24 },
+  { id: 'celestial', level: 25, gold: 4200, platinum: 32 },
+];
 
 function formatTimer(ms) {
   const sec = Math.max(0, Math.ceil(ms / 1000));
@@ -24,6 +35,8 @@ export default function MarketModal({ onClose }) {
     refreshMarket,
     instantRestockMarketSlot,
     unlockMarketSlot,
+    buyTheme,
+    pushToast,
   } = useGame();
 
   const [shelfTab, setShelfTab] = useState('daily');
@@ -42,6 +55,7 @@ export default function MarketModal({ onClose }) {
   const tabs = [
     { id: 'daily', label: `Daily Crates (${topInStockCount}/${market.topShelf.length})`, icon: Store },
     { id: 'reserve', label: `Reserve Shelf (${bottomUnlockedCount}/${market.bottomShelf.length})`, icon: Package },
+    { id: 'themes', label: 'Customization Shop', icon: Sparkles },
   ];
 
   return (
@@ -118,7 +132,33 @@ export default function MarketModal({ onClose }) {
 
       {/* Airy Crate Grid */}
       <div className="mt-6">
-        {shelfTab === 'daily' ? (
+        {shelfTab === 'themes' ? (
+          <>
+            <p className="mb-4 text-sm font-semibold text-taupe">Make every corner feel like yours. Themes unlock as your café grows.</p>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {THEME_OFFERS.map((offer) => {
+                const theme = CUSTOMIZATION_THEMES.find((item) => item.id === offer.id);
+                const owned = (state.unlockedThemes || ['cozy_cartoon']).includes(offer.id);
+                const levelLocked = state.player.level < offer.level;
+                const canBuy = !owned && !levelLocked && state.player.gold >= offer.gold && Number(state.player.platinumCoins || 0) >= offer.platinum;
+                return <article key={offer.id} className="overflow-hidden rounded-[26px] bg-[#FAF6EC] shadow-sm">
+                  <div className="h-24 border-b-4 border-[#8B6240]" style={{ background: `linear-gradient(135deg, ${theme?.wall.top}, ${theme?.wall.bottom} 70%, ${theme?.wall.trim})`, filter: theme?.filter || 'none' }}>
+                    <div className="flex h-full items-end justify-between p-3"><span className="rounded-full bg-[#FAF6EC]/90 px-3 py-1 text-xs font-black text-[#3E3126]">{theme?.name}</span><span className="rounded-full bg-[#3E3126]/85 px-2.5 py-1 text-[10px] font-black text-[#FAF6EC]">Lv. {offer.level}</span></div>
+                  </div>
+                  <div className="p-4">
+                    <div className="mb-3 flex items-center justify-between gap-2 text-xs font-extrabold">
+                      <span className="rounded-full bg-[#F5C754]/50 px-2.5 py-1 text-[#3E3126]">{offer.gold.toLocaleString()} Gold</span>
+                      <span className="rounded-full bg-[#435244] px-2.5 py-1 text-[#FAF6EC]"><Gem className="mr-1 inline h-3 w-3"/>{offer.platinum} Platinum</span>
+                    </div>
+                    <button type="button" disabled={!canBuy} onClick={() => buyTheme(offer.id).catch((error) => pushToast?.(error.message, 'rose'))} className={`cozy-pill w-full py-2.5 text-xs ${owned ? 'cozy-pill-sage' : canBuy ? 'cozy-pill-honey' : 'cozy-pill-soft'}`}>
+                      {owned ? 'Owned' : levelLocked ? `Unlocks at Lv. ${offer.level}` : canBuy ? 'Buy Theme' : 'Need more coins'}
+                    </button>
+                  </div>
+                </article>;
+              })}
+            </div>
+          </>
+        ) : shelfTab === 'daily' ? (
           <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {market.topShelf.map((slot) => {
               const soldOut = slot.stock <= 0;
