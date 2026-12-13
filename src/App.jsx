@@ -282,14 +282,14 @@ export default function App() {
       if (response.game?.stateSnapshot) {
         const migrated = migrateSavedState(response.game.stateSnapshot);
         const serverGarden = mergeServerGardenData(response.game.garden);
-        const serverStains = Array.isArray(response.game.stains) && response.game.stains.length > 0
+        const serverStains = (Array.isArray(response.game.stains) && response.game.stains.length > 0
           ? response.game.stains.map((s) => ({
               id: s.stain_key,
               row: Number(s.row_idx),
               col: Number(s.col_idx),
               stainVariant: Number(s.stain_variant ?? 0),
             }))
-          : migrated.sparkles;
+          : migrated.sparkles).filter((stain) => !['sp_1', 'sp_2'].includes(stain.id));
         setInitialGameState({
           ...migrated,
           ...(serverGarden
