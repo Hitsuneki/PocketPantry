@@ -12,17 +12,15 @@ export default function CauldronView() {
       slotCount={6}
       minRequired={2}
       slotLabel="Ingredient"
-      title="Enchanted Cauldron · Coffee, Elixirs & Flora Evolution"
+      title="Enchanted Cauldron · Brews & Alchemy"
       badgeIcon={<FlaskConical className="h-4 w-4" />}
-      bgClass="bg-[radial-gradient(ellipse_at_top,#ede7f5_0%,#f2ede0_52%,#eae3d2_100%)]"
-      earClass="bg-lilac"
       actionLabel="Brew"
-      actionBtnClass="cozy-pill-dark"
       renderVessel={(active) => <AlchemyAnvilCauldronSvg brewing={active} />}
       edgeArrow={
-        <div className="fixed right-4 top-1/2 z-30 -translate-y-1/2">
+        <div className="fixed right-4 top-1/2 z-30 -translate-y-1/2 lg:right-[376px]">
           <button
             type="button"
+            data-tutorial="edge-arrow-runes"
             onClick={() => setAlchemySubView('runes')}
             aria-label="Switch to Rune Inscription Altar"
             title="Switch to Rune Inscription Altar"

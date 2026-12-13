@@ -108,13 +108,29 @@ export function RuneTotemPedestal({ activeRune }) {
   );
 }
 
+const POLLINATORS = [
+  { id: 'bee-1', icon: 'effect-pollinator-bee', left: '38%', top: '42%', size: 'h-6 w-6', roam: 'animate-bee-a', delay: '0s' },
+  { id: 'butterfly-1', icon: 'effect-pollinator-butterfly', left: '58%', top: '44%', size: 'h-6 w-6', roam: 'animate-bee-b', delay: '-3.5s' },
+  { id: 'bee-2', icon: 'effect-pollinator-bee', left: '44%', top: '56%', size: 'h-5 w-5', roam: 'animate-bee-c', delay: '-6s' },
+  { id: 'bee-3', icon: 'effect-pollinator-bee', left: '52%', top: '36%', size: 'h-5 w-5', roam: 'animate-bee-a', delay: '-5.2s' },
+];
+
 export function PollinatorSwarmOverlay({ active }) {
   if (!active) return null;
   return (
-    <div className="pointer-events-none absolute inset-0 overflow-hidden">
-      <GameIcon name="effect-pollinator-bee" className="absolute left-[44%] top-[42%] h-5 w-5 animate-bounce drop-shadow" />
-      <GameIcon name="effect-pollinator-butterfly" className="absolute left-[54%] top-[48%] h-5 w-5 animate-pulse drop-shadow" />
-      <GameIcon name="effect-pollinator-bee" className="absolute left-[48%] top-[55%] h-4 w-4 animate-bounce drop-shadow" />
+    <div className="pointer-events-none absolute inset-0 z-[500] overflow-visible">
+      {POLLINATORS.map((p) => (
+        <div
+          key={p.id}
+          className={`absolute ${p.roam}`}
+          style={{ left: p.left, top: p.top, animationDelay: p.delay }}
+        >
+          <GameIcon
+            name={p.icon}
+            className={`${p.size} animate-wing-flutter drop-shadow`}
+          />
+        </div>
+      ))}
     </div>
   );
 }

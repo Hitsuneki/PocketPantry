@@ -1,14 +1,18 @@
 import { useEffect, useState } from 'react';
 import {
+  BookOpen,
   Pause,
   Play,
+  RotateCcw,
   Shuffle,
   SkipBack,
   SkipForward,
+  Trash2,
 } from 'lucide-react';
 import GameIcon from '../assets/GameIcon';
 import { useBgm } from '../../context/useBgm';
 import { useGame } from '../../context/useGame';
+import { useTutorial } from '../../context/useTutorial';
 import { api } from '../../services/api';
 import CozyModal from '../ui/CozyModal';
 import MailModal from '../modals/MailModal';
@@ -16,12 +20,14 @@ import MailModal from '../modals/MailModal';
 export default function TopRightBar({ onOpenMarket, onOpenStaff, onLogout, customizationMode = false }) {
   const {
     state,
+    isAdmin,
     updateSettings,
     resetDemoState,
     pushToast,
     saveGameState,
     toggleCustomize,
   } = useGame();
+  const { restartTutorial, isSubmitting: tutorialBusy } = useTutorial();
   const {
     enabled: bgmEnabled,
     volume: bgmVolume,
@@ -43,6 +49,8 @@ export default function TopRightBar({ onOpenMarket, onOpenStaff, onLogout, custo
 
   const [openPanel, setOpenPanel] = useState(null); // 'mail' | 'settings' | null
   const [confirmLogout, setConfirmLogout] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deletingAccount, setDeletingAccount] = useState(false);
 
   useEffect(() => {
     initializeFromLegacySettings(state.settings);
@@ -131,6 +139,7 @@ export default function TopRightBar({ onOpenMarket, onOpenStaff, onLogout, custo
           type="button"
           onClick={() => {
             setConfirmLogout(false);
+            setConfirmDelete(false);
             setOpenPanel((p) => (p === 'settings' ? null : 'settings'));
           }}
           aria-label="Open Settings"
@@ -154,6 +163,31 @@ export default function TopRightBar({ onOpenMarket, onOpenStaff, onLogout, custo
         size="sm"
       >
         <div className="space-y-3.5">
+          {/* Onboarding Tutorial Replay */}
+          <div className="cozy-card flex items-center justify-between gap-3 p-4">
+            <div className="flex items-center gap-2.5 font-bold text-espresso">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-honey-soft text-amber-ink">
+                <BookOpen className="h-4 w-4" />
+              </span>
+              <div>
+                <p className="text-sm font-extrabold leading-tight">Onboarding Tutorial</p>
+                <p className="text-[11px] font-bold text-taupe">Replay Chef Pip&apos;s walkthrough</p>
+              </div>
+            </div>
+            <button
+              type="button"
+              disabled={tutorialBusy}
+              onClick={() => {
+                setOpenPanel(null);
+                restartTutorial();
+              }}
+              className="cozy-pill cozy-pill-honey shrink-0 px-3.5 py-2 text-xs"
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+              <span>Restart Tutorial</span>
+            </button>
+          </div>
+
           {/* SFX */}
           <div className="cozy-card p-4">
             <div className="flex items-center justify-between gap-2">
@@ -307,21 +341,60 @@ export default function TopRightBar({ onOpenMarket, onOpenStaff, onLogout, custo
 
           {/* Account Actions */}
           <div className="grid grid-cols-2 gap-2.5 pt-1">
-            <button
-              type="button"
-              onClick={() => {
-                resetDemoState();
-                setOpenPanel(null);
-              }}
-              className="cozy-pill cozy-pill-soft py-3"
-            >
-              <GameIcon name="utility-refresh" className="h-4 w-4" />
-              <span>Reset Demo</span>
-            </button>
+            {isAdmin ? (
+              <button
+                type="button"
+                onClick={() => {
+                  resetDemoState();
+                  setOpenPanel(null);
+                }}
+                className="cozy-pill cozy-pill-soft py-3"
+              >
+                <GameIcon name="utility-refresh" className="h-4 w-4" />
+                <span>Reset Demo</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                disabled={deletingAccount}
+                onClick={() => {
+                  setConfirmLogout(false);
+                  if (!confirmDelete) {
+                    setConfirmDelete(true);
+                  } else {
+                    setDeletingAccount(true);
+                    api
+                      .post('/auth/delete_account.php')
+                      .then(() => {
+                        setConfirmDelete(false);
+                        setOpenPanel(null);
+                        onLogout?.();
+                      })
+                      .catch((error) => {
+                        pushToast(error.message || 'Could not delete account.', 'rose');
+                      })
+                      .finally(() => {
+                        setDeletingAccount(false);
+                      });
+                  }
+                }}
+                className={`cozy-pill py-3 ${confirmDelete ? 'cozy-pill-coral' : 'cozy-pill-soft text-coral hover:!bg-coral-soft'}`}
+              >
+                <Trash2 className="h-4 w-4" strokeWidth={2.4} />
+                <span>
+                  {deletingAccount
+                    ? 'Deleting…'
+                    : confirmDelete
+                      ? 'Confirm Delete'
+                      : 'Delete Account'}
+                </span>
+              </button>
+            )}
 
             <button
               type="button"
               onClick={() => {
+                setConfirmDelete(false);
                 if (!confirmLogout) {
                   setConfirmLogout(true);
                 } else {
@@ -344,6 +417,11 @@ export default function TopRightBar({ onOpenMarket, onOpenStaff, onLogout, custo
               <span>{confirmLogout ? 'Confirm Logout' : 'Logout'}</span>
             </button>
           </div>
+          {confirmDelete && !isAdmin && (
+            <p className="text-center text-xs font-extrabold text-coral">
+              This permanently deletes your account and café save. Click again to confirm.
+            </p>
+          )}
           {confirmLogout && (
             <p className="text-center text-xs font-extrabold text-coral">
               Click again to save and sign out.

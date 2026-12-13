@@ -1,5 +1,5 @@
 import { toCafeRecipe, COOK_RECIPES } from './recipes';
-import { INGREDIENT_CATALOG, SPOIL_DURATION_MS } from './catalog';
+import { INGREDIENT_CATALOG } from './catalog';
 export { FLOOR_SWATCHES, WALL_SWATCHES } from './cafeCustomizationCatalog';
 
 export const GRID_SIZE = 12;
@@ -89,20 +89,42 @@ export const PLACEABLE_CATALOG = {
 
 export const APPLIANCE_TYPES = ['oven', 'stove', 'coffee_machine', 'microwave'];
 
-export const RECIPES = COOK_RECIPES.map(toCafeRecipe);
+export const STARTER_RECIPE_IDS = [
+  'honeyberry_tart',        // Bake (Patisserie)
+  'mooncap_grain_porridge', // Cook (Hearthcraft)
+  'sunlit_oat_latte',       // Brew (Cauldron)
+];
+
+export function createStarterDiscoveries() {
+  const nowTs = Date.now();
+  const map = {};
+  for (const id of STARTER_RECIPE_IDS) {
+    map[id] = { discoveredAt: nowTs, bonusGold: 0, bonusRep: 0, starter: true };
+  }
+  return map;
+}
+
+export const RECIPES = COOK_RECIPES.map((recipe) => ({
+  ...toCafeRecipe(recipe),
+  unlocked: STARTER_RECIPE_IDS.includes(recipe.id),
+}));
 
 export const INVENTORY_ITEMS = {
   ingredients: [
-    { ...INGREDIENT_CATALOG.honeyberry, qty: 8, freshness: 100, expiresAt: Date.now() + SPOIL_DURATION_MS, storage: 'basket' },
-    { ...INGREDIENT_CATALOG.golden_wheat, qty: 10, freshness: 100, expiresAt: null, storage: 'pantry' },
-    { ...INGREDIENT_CATALOG.butter_pat, qty: 8, freshness: 100, expiresAt: Date.now() + SPOIL_DURATION_MS, storage: 'basket' },
-    { ...INGREDIENT_CATALOG.roasted_beans, qty: 7, freshness: 100, expiresAt: null, storage: 'pantry' },
-    { ...INGREDIENT_CATALOG.oat_milk, qty: 8, freshness: 100, expiresAt: null, storage: 'fridge' },
-    { ...INGREDIENT_CATALOG.cinnamon_sugar, qty: 7, freshness: 100, expiresAt: null, storage: 'pantry' },
-    { ...INGREDIENT_CATALOG.starlight_mint, qty: 6, freshness: 100, expiresAt: null, storage: 'satchel' },
-    { ...INGREDIENT_CATALOG.mooncap, qty: 3, freshness: 100, expiresAt: Date.now() + SPOIL_DURATION_MS, storage: 'basket' },
-    { ...INGREDIENT_CATALOG.ember_thyme, qty: 4, freshness: 100, expiresAt: null, storage: 'pantry' },
-    { ...INGREDIENT_CATALOG.dragon_pepper, qty: 3, freshness: 100, expiresAt: null, storage: 'pantry' },
+    // Chilled perishables stored safely in Refrigerator (19/30) — unspoiled!
+    { ...INGREDIENT_CATALOG.honeyberry, qty: 5, freshness: 100, expiresAt: null, storage: 'fridge' },
+    { ...INGREDIENT_CATALOG.butter_pat, qty: 5, freshness: 100, expiresAt: null, storage: 'fridge' },
+    { ...INGREDIENT_CATALOG.oat_milk, qty: 5, freshness: 100, expiresAt: null, storage: 'fridge' },
+    { ...INGREDIENT_CATALOG.mooncap, qty: 4, freshness: 100, expiresAt: null, storage: 'fridge' },
+    // Shelf-stable dry pantry staples — unspoiled!
+    { ...INGREDIENT_CATALOG.golden_wheat, qty: 6, freshness: 100, expiresAt: null, storage: 'pantry' },
+    { ...INGREDIENT_CATALOG.roasted_beans, qty: 5, freshness: 100, expiresAt: null, storage: 'pantry' },
+    { ...INGREDIENT_CATALOG.cinnamon_sugar, qty: 5, freshness: 100, expiresAt: null, storage: 'pantry' },
+    { ...INGREDIENT_CATALOG.whisper_oats, qty: 4, freshness: 100, expiresAt: null, storage: 'pantry' },
+    { ...INGREDIENT_CATALOG.moondust_salt, qty: 4, freshness: 100, expiresAt: null, storage: 'pantry' },
+    { ...INGREDIENT_CATALOG.starlight_mint, qty: 4, freshness: 100, expiresAt: null, storage: 'pantry' },
+    { ...INGREDIENT_CATALOG.ember_thyme, qty: 3, freshness: 100, expiresAt: null, storage: 'pantry' },
+    { ...INGREDIENT_CATALOG.dragon_pepper, qty: 2, freshness: 100, expiresAt: null, storage: 'pantry' },
     { ...INGREDIENT_CATALOG.starflower, qty: 2, freshness: 100, expiresAt: null, storage: 'pantry' },
     { ...INGREDIENT_CATALOG.grass_clippings, qty: 3, freshness: 100, expiresAt: null, storage: 'pantry' },
     { ...INGREDIENT_CATALOG.mossy_pebble, qty: 2, freshness: 100, expiresAt: null, storage: 'pantry' },
@@ -197,7 +219,7 @@ export const INITIAL_STAFF_ROSTER = [
     cleanGold: 12,
     cleanRep: 2,
     tile: { row: 4, col: 5 },
-    description: 'Patrols the café and sweeps crumbs for instant Gold & Reputation.',
+    description: 'Walks the café and sweeps each crumb while standing over it.',
   },
   {
     id: 'staff_daisy',
@@ -288,7 +310,7 @@ export const INITIAL_STAFF_ROSTER = [
     tipsCap: 100,
     tipBonus: 6,
     tile: { row: 3, col: 4 },
-    description: 'Auto-serves finished pastries & lattes straight to seated guests.',
+    description: 'Carries distinct counter foods to seated guests; carrying slots grow with level.',
   },
   {
     id: 'staff_maple',
@@ -310,7 +332,7 @@ export const INITIAL_STAFF_ROSTER = [
     tipsCap: 140,
     tipBonus: 10,
     tile: { row: 3, col: 6 },
-    description: 'Carries generous trays across the dining floor for hefty Gold tips.',
+    description: 'Carries more distinct counter foods across the dining floor for hefty Gold tips.',
   },
   {
     id: 'staff_sage',
@@ -332,7 +354,7 @@ export const INITIAL_STAFF_ROSTER = [
     tipsCap: 150,
     cookBonusPct: 2,
     tile: { row: 1, col: 5 },
-    description: 'Reduces cook time across every oven, brewer, and warmer.',
+    description: 'Reduces cook time and delivers finished appliance batches to the counter.',
   },
 ];
 
@@ -833,15 +855,22 @@ export function createApplianceState(level = 1) {
   };
 }
 
+export function createStarterWallSegments() {
+  const segments = {};
+  for (let i = 0; i < GRID_SIZE; i++) {
+    segments[`left-${i}`] = 'parchment_wainscot';
+    segments[`right-${i}`] = 'parchment_wainscot';
+  }
+  return segments;
+}
+
 export function createStarterGrid() {
   const grid = [];
   for (let row = 0; row < GRID_SIZE; row++) {
     const rowCells = [];
     for (let col = 0; col < GRID_SIZE; col++) {
-      // Cozy rug-like checker accent in the dining center
-      const inDiningRug = row >= 4 && row <= 7 && col >= 3 && col <= 9;
       rowCells.push({
-        floorSwatch: inDiningRug ? 'cream_checker' : 'honey_oak',
+        floorSwatch: 'honey_oak',
         objectType: null,
         facing: 'S',
         applianceState: null,
@@ -860,26 +889,31 @@ export function createStarterGrid() {
     };
   };
 
-  // Kitchen line & storage units near top-left wall
-  place(1, 1, 'refrigerator', 'S');
-  place(1, 2, 'oven', 'S', 1);
-  place(1, 3, 'coffee_machine', 'S', 1);
-  place(1, 4, 'microwave', 'S', 1);
-  place(1, 5, 'stove', 'S', 1);
-  place(1, 6, 'pantry_crate', 'S');
-  place(2, 1, 'woven_basket', 'S');
-  place(2, 2, 'counter', 'S');
-  place(2, 3, 'counter', 'S');
-  place(2, 5, 'counter', 'W');
+  // Back-wall kitchen line & storage (Hitsuneki / mizuhoshi default layout)
+  place(0, 0, 'woven_basket', 'S');
+  place(0, 1, 'refrigerator', 'S');
+  place(0, 2, 'oven', 'E', 1);
+  place(0, 3, 'microwave', 'S', 1);
+  place(0, 4, 'coffee_machine', 'E', 1);
 
-  // Cozy dining tables & chairs
-  place(5, 4, 'table', 'S');
-  place(5, 3, 'chair', 'E'); // Valid: faces (5,4)
-  place(5, 5, 'chair', 'W'); // Valid: faces (5,4)
+  // Counters face south, one tile in from the edge so both service sides stay open:
+  // north (col - 1) for guests and the waiter, south (col + 1) for the chef and cashier.
+  place(2, 1, 'counter', 'S');
+  place(3, 1, 'counter', 'S');
+  place(4, 1, 'counter', 'S');
+  place(2, 4, 'pantry_crate', 'W');
 
-  place(5, 8, 'table', 'S');
-  place(4, 8, 'chair', 'S'); // Valid: faces (5,8)
-  place(6, 8, 'chair', 'S'); // Intentionally mis-angled! Faces (7,8) -> shows "Needs Table" until rotated to 'N'
+  // Cozy dining tables & chairs (5 active seats)
+  place(5, 8, 'chair', 'S');
+  place(5, 9, 'table', 'S');
+
+  place(9, 1, 'chair', 'S');
+  place(9, 2, 'table', 'S');
+  place(9, 3, 'chair', 'N');
+
+  place(9, 8, 'chair', 'S');
+  place(9, 9, 'table', 'S');
+  place(9, 10, 'chair', 'N');
 
   return grid;
 }
@@ -907,7 +941,7 @@ export function createInitialGameState() {
     },
     activeMode: 'Cafe',
     wallSwatch: 'parchment_wainscot',
-    wallSegments: {},
+    wallSegments: createStarterWallSegments(),
     wallCutaway: false,
     entrancePos: { row: 11, col: 5, facing: 'N' },
     exitPos: { row: 11, col: 7, facing: 'S' },
@@ -924,6 +958,7 @@ export function createInitialGameState() {
     grid: createStarterGrid(),
     inventory: structuredClone(INVENTORY_ITEMS),
     recipes: structuredClone(RECIPES),
+    firstDiscoveries: createStarterDiscoveries(),
     gardenPlots: createInitialGardenPlots(),
     gardenTiles: {},
     compostPoints: 0,

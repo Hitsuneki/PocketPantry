@@ -8,13 +8,15 @@ import useEscapeKey from '../ui/useEscapeKey';
 const MAX_GOLD = 1_000_000_000;
 
 export default function DevCheatPanel() {
-  const { state, setDevGold } = useGame();
+  const { state, isAdmin, setDevGold } = useGame();
   const [open, setOpen] = useState(false);
   const [amount, setAmount] = useState('1000');
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
 
   useEscapeKey(() => setOpen(false), open);
+
+  if (!isAdmin || !setDevGold) return null;
 
   const applyGold = async (mode) => {
     const parsedAmount = Number(amount);

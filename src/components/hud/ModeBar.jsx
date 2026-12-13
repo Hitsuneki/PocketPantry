@@ -28,6 +28,7 @@ export default function ModeBar() {
           <button
             key={id}
             type="button"
+            data-tutorial={icon}
             onClick={() => setActiveMode(id)}
             aria-current={active ? 'page' : undefined}
             title={`${label} (${hotkey})`}
