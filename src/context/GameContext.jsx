@@ -1167,12 +1167,13 @@ function sortFoodSlots(slots) {
 const OPPOSITE_FACING = { N: 'S', S: 'N', E: 'W', W: 'E' };
 
 /**
- * South: the tile the counter's south face points at (chef and cashier).
- * North: the opposite tile (waiters and guests). Side tiles are never used.
+ * The counter artwork's front is opposite the grid-facing delta. The south
+ * service tile (chef and cashier) is on the artwork's back; the north service
+ * tile (waiters and guests) is directly in front. Side tiles are never used.
  */
 function getCounterServiceTile(grid, counterRow, counterCol, side) {
   const facing = grid[counterRow]?.[counterCol]?.facing || 'S';
-  const direction = side === 'north' ? OPPOSITE_FACING[facing] || 'N' : facing;
+  const direction = side === 'south' ? OPPOSITE_FACING[facing] || 'N' : facing;
   const tile = getAdjacentTile(counterRow, counterCol, direction);
   if (!tile || !isWalkableCafeTile(grid, tile.row, tile.col)) return null;
   return { row: tile.row, col: tile.col, counterRow, counterCol };
@@ -1582,6 +1583,12 @@ export function GameProvider({ children, initialState, isAdmin = false }) {
           );
         };
 
+        const setStaffCounterTarget = (staffId, counterTarget) => {
+          nextRoster = nextRoster.map((m) =>
+            m.id === staffId ? { ...m, counterTarget } : m
+          );
+        };
+
         // 1) Market Restock Timers
         if (nextMarket) {
           let marketChanged = false;
@@ -1982,14 +1989,22 @@ export function GameProvider({ children, initialState, isAdmin = false }) {
           const currentTile = chef.tile || { row: 1, col: 5 };
           const carrySlots = [...(chef.carrySlots || [])];
           if (carrySlots.length > 0) {
-            const counterSpot = findNearestCounterSouthTile(
-              nextGrid,
-              currentTile.row,
-              currentTile.col
-            );
+            const counterSpots = listCounterServiceTiles(nextGrid, 'south');
+            const counterSpot =
+              counterSpots.find(
+                (spot) =>
+                  spot.counterRow === chef.counterTarget?.counterRow &&
+                  spot.counterCol === chef.counterTarget?.counterCol
+              ) || counterSpots[Math.floor(Math.random() * counterSpots.length)];
             if (!counterSpot) {
               moveStaffMember(chef.id, currentTile, 'Waiting for Counter');
               return;
+            }
+            if (
+              chef.counterTarget?.counterRow !== counterSpot.counterRow ||
+              chef.counterTarget?.counterCol !== counterSpot.counterCol
+            ) {
+              setStaffCounterTarget(chef.id, counterSpot);
             }
             const atCounter =
               currentTile.row === counterSpot.row && currentTile.col === counterSpot.col;
@@ -2023,6 +2038,7 @@ export function GameProvider({ children, initialState, isAdmin = false }) {
               }
             }
             setStaffCarrySlots(chef.id, []);
+            setStaffCounterTarget(chef.id, null);
             addStaffTips(chef.id, 4 + chef.level, 'Stocking Counter');
             nextStats = {
               ...nextStats,
@@ -2074,6 +2090,11 @@ export function GameProvider({ children, initialState, isAdmin = false }) {
                 recipeId: recipe.id,
                 quantity: recipe.batchYield || 1,
               }]);
+              const counterSpots = listCounterServiceTiles(nextGrid, 'south');
+              setStaffCounterTarget(
+                chef.id,
+                counterSpots[Math.floor(Math.random() * counterSpots.length)] || null
+              );
               moveStaffMember(chef.id, currentTile, 'Collecting Food');
             }
             return;
@@ -2263,27 +2284,29 @@ export function GameProvider({ children, initialState, isAdmin = false }) {
         if (counterCount > 0 && activeCashiers.length > 0) {
           const cashier = activeCashiers[0];
           const currCashierTile = cashier.tile || { row: 2, col: 4 };
+          const payingGuest = nextCustomers.find((c) => c.state === 'paying');
+          const payingGuestSpot = payingGuest
+            ? listCounterServiceTiles(nextGrid, 'north').find(
+                (spot) => spot.row === payingGuest.row && spot.col === payingGuest.col
+              )
+            : null;
           const guestCounterTiles = new Set(
             nextCustomers
               .filter((c) => c.state === 'paying' || c.state === 'queuing_counter')
               .map((c) => (c.state === 'paying' ? `${c.row},${c.col}` : `${c.targetRow},${c.targetCol}`))
           );
-          // Cashier works on the tile the counter's south side faces, preferring one no guest is using.
-          const counterCell =
-            findNearestCounterSouthTile(
-              nextGrid,
-              currCashierTile.row,
-              currCashierTile.col,
-              (_counter, r, c) => {
-                const stand = getCounterSouthTile(nextGrid, r, c);
-                return stand ? !guestCounterTiles.has(`${stand.row},${stand.col}`) : false;
-              }
-            ) ||
-            findNearestCounterSouthTile(
-              nextGrid,
-              currCashierTile.row,
-              currCashierTile.col
-            );
+          // During checkout, serve from the south tile directly opposite that guest.
+          const counterCell = payingGuestSpot
+            ? getCounterSouthTile(nextGrid, payingGuestSpot.counterRow, payingGuestSpot.counterCol)
+            : findNearestCounterSouthTile(
+                nextGrid,
+                currCashierTile.row,
+                currCashierTile.col,
+                (_counter, r, c) => {
+                  const stand = getCounterSouthTile(nextGrid, r, c);
+                  return stand ? !guestCounterTiles.has(`${stand.row},${stand.col}`) : false;
+                }
+              ) || findNearestCounterSouthTile(nextGrid, currCashierTile.row, currCashierTile.col);
           let cashierAtCounter = false;
           if (counterCell) {
             const step = findNextBfsStep(
@@ -2304,8 +2327,14 @@ export function GameProvider({ children, initialState, isAdmin = false }) {
             );
           }
 
-          const payingGuest = nextCustomers.find((c) => c.state === 'paying');
-          if (payingGuest && cashierAtCounter) {
+          const cashierAtPayingCounter = Boolean(
+            payingGuest &&
+              payingGuestSpot &&
+              cashierAtCounter &&
+              counterCell?.counterRow === payingGuestSpot.counterRow &&
+              counterCell?.counterCol === payingGuestSpot.counterCol
+          );
+          if (payingGuest && cashierAtPayingCounter) {
             const purchase = getCustomerPurchaseDetails(payingGuest, prev.recipes);
             const cashierGoldPct = (cashier.goldBonusPct || 12) + (cashier.level - 1) * 6;
             const earnedGold = Math.round(purchase.gold * (1 + (petGoldPct + cashierGoldPct) / 100));
@@ -2573,10 +2602,33 @@ export function GameProvider({ children, initialState, isAdmin = false }) {
         setLastPlacedKey(`${row},${col}`);
         pushToast(`Placed ${catalogItem?.name || 'item'} from Stash!`, 'emerald');
 
+        const nextStash = prev.stash.filter((item) => item.stashId !== stashId);
+        const matchesStack = (item) =>
+          item.objectType === entry.objectType &&
+          (item.theme_id || null) === (entry.theme_id || null) &&
+          (item.variant_id || null) === (entry.variant_id || null);
+        const nextStackItem = nextStash.find(matchesStack);
+        const selectedStackConsumed =
+          prev.selectedTool?.tab === 'stash' && prev.selectedTool.stashId === stashId;
+
         return {
           ...prev,
           grid: nextGrid,
-          stash: prev.stash.filter((item) => item.stashId !== stashId),
+          stash: nextStash,
+          ...(selectedStackConsumed && {
+            selectedTool: nextStackItem
+              ? { ...prev.selectedTool, stashId: nextStackItem.stashId }
+              : {
+                  ...prev.selectedTool,
+                  toolMode: 'select',
+                  tab: null,
+                  itemId: null,
+                  baseType: null,
+                  stashId: null,
+                  theme_id: null,
+                  variant_id: null,
+                },
+          }),
         };
       });
     },

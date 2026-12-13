@@ -65,7 +65,7 @@ const SORT_OPTIONS = [
   { id: 'name', label: 'A–Z' },
 ];
 
-export default function CustomizeDrawer() {
+export default function CustomizeDrawer({ onItemSelected }) {
   const {
     state,
     setSelectedTool,
@@ -87,14 +87,35 @@ export default function CustomizeDrawer() {
   const [focusedId, setFocusedId] = useState(null);
 
   const selectedTool = state.selectedTool || {};
-  const stashItems = useMemo(() => state.stash || [], [state.stash]);
+  const stashItems = useMemo(() => {
+    const stacks = new Map();
+    for (const entry of state.stash || []) {
+      const stackKey = JSON.stringify([
+        entry.objectType,
+        entry.theme_id || null,
+        entry.variant_id || null,
+      ]);
+      const stack = stacks.get(stackKey);
+      if (stack) {
+        stack.stashIds.push(entry.stashId);
+        stack.stackCount += 1;
+      } else {
+        stacks.set(stackKey, {
+          ...entry,
+          stashIds: [entry.stashId],
+          stackCount: 1,
+        });
+      }
+    }
+    return [...stacks.values()];
+  }, [state.stash]);
 
   const stashCountsByKey = useMemo(() => {
     const map = {};
     for (const entry of stashItems) {
       const k = `${entry.objectType}:${entry.theme_id || ''}:${entry.variant_id || ''}`;
-      map[k] = (map[k] || 0) + 1;
-      map[entry.objectType] = (map[entry.objectType] || 0) + 1;
+      map[k] = (map[k] || 0) + (entry.stackCount || 1);
+      map[entry.objectType] = (map[entry.objectType] || 0) + (entry.stackCount || 1);
     }
     return map;
   }, [stashItems]);
@@ -178,7 +199,8 @@ export default function CustomizeDrawer() {
             assetUrl:
               getApplianceAssetUrl(s.objectType, s.theme_id, 'S', s.variant_id) ||
               getFurnitureAssetUrl(s.objectType, s.theme_id, 'S', s.variant_id),
-            ownedQty: 1,
+            ownedQty: s.stackCount,
+            stashIds: s.stashIds,
             cost: 0,
             level: s.applianceState?.level,
             tab: 'stash',
@@ -297,13 +319,14 @@ export default function CustomizeDrawer() {
   ]);
 
   const isItemActive = (item) =>
-    (item.kind === 'stash' && selectedTool.tab === 'stash' && selectedTool.stashId === item.stashId) ||
+    (item.kind === 'stash' && selectedTool.tab === 'stash' && item.stashIds.includes(selectedTool.stashId)) ||
     (item.kind === 'marker' && selectedTool.tab === 'markers' && selectedTool.itemId === item.id) ||
     ((item.kind === 'floor' || item.kind === 'wall') && selectedTool.itemId === item.id) ||
     (item.kind === 'placeable' && selectedTool.itemId === item.id && selectedTool.tab !== 'stash') ||
     (item.kind === 'pet' && focusedId === item.id);
 
   const handleSelectItem = (item) => {
+    onItemSelected?.();
     setFocusedId(item.id);
     if (item.kind === 'pet') {
       equipPet(item.petId);
@@ -316,7 +339,7 @@ export default function CustomizeDrawer() {
         baseType: item.baseType,
         theme_id: item.theme_id,
         variant_id: item.variant_id,
-        facing: 'S',
+        facing: item.facing || 'S',
         toolMode: 'place',
       });
       return;
@@ -412,7 +435,7 @@ export default function CustomizeDrawer() {
     if (!focusedId) {
       return gridItems.find((item) => isItemActive(item)) || null;
     }
-    return gridItems.find((item) => item.id === focusedId) || null;
+    return gridItems.find((item) => item.id === focusedId) || gridItems.find((item) => isItemActive(item)) || null;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [gridItems, focusedId, selectedTool.itemId, selectedTool.stashId, selectedTool.tab]);
 
