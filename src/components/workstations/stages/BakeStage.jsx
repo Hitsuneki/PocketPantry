@@ -1,65 +1,178 @@
-import { BakeOvenStationSvg } from '../../assets/IsometricSprites';
+import GameArtIcon from '../../assets/GameArtIcon';
+
+// Organic clustered landing coordinates inside the woven bakery basket
+const BASKET_LANDING_SPOTS = [
+  { left: '29%', bottom: '8%', rotate: '-9deg', zIndex: 1 },
+  { left: '71%', bottom: '9%', rotate: '10deg', zIndex: 1 },
+  { left: '46%', bottom: '4%', rotate: '-3deg', zIndex: 2 },
+  { left: '58%', bottom: '13%', rotate: '11deg', zIndex: 3 },
+];
 
 /**
- * Isolated centerpiece visual for the Bake (Oven) workstation.
+ * Isolated centerpiece visual for the Bake (Oven / Bakery Basket) workstation.
  * Accent palette: Terracotta (#C86D51) & Honey (#F5C754).
+ * Assets: /workstation/bake/Base tray.svg, Basket.svg, Lid.svg
  */
-export default function BakeStage({ isActive = false, isCrafting = false }) {
-  const warm = isActive || isCrafting;
+export default function BakeStage({
+  isActive = false,
+  isCrafting = false,
+  isRevealing = false,
+  slotItems = [],
+  slotDropKeys = [],
+}) {
+  const isLidClosed = isCrafting;
 
   return (
-    <div className="relative flex h-[236px] w-[236px] items-center justify-center rounded-full bg-[#FAF6EC]/95 shadow-[0_18px_44px_-24px_rgb(125_61_42/0.32)] sm:h-[264px] sm:w-[264px]">
-      {/* Soft dashed tabletop ring */}
+    <div className="relative aspect-[500/360] w-[340px] max-w-[80vw] sm:w-[445px] xl:w-[500px]">
+      {/* Soft warm ground shadow beneath the wooden base tray */}
       <div
-        aria-hidden
-        className="pointer-events-none absolute inset-3 rounded-full border-2 border-dashed border-[#C86D51]/25"
-      />
-
-      {/* Warm hearth glow halo */}
-      <div
-        aria-hidden
-        className={`pointer-events-none absolute inset-6 rounded-full transition-opacity duration-300 ${
-          isCrafting ? 'animate-hearth-pulse opacity-90' : warm ? 'opacity-60' : 'opacity-30'
-        }`}
+        aria-hidden="true"
+        className="pointer-events-none absolute bottom-[1%] left-1/2 h-[18%] w-[78%] -translate-x-1/2 rounded-full blur-[6px]"
         style={{
           background:
-            'radial-gradient(circle, rgba(245, 199, 84, 0.36) 0%, rgba(200, 109, 81, 0.14) 55%, transparent 75%)',
+            'radial-gradient(ellipse at center, rgba(62, 49, 38, 0.3) 0%, rgba(125, 61, 42, 0.12) 58%, transparent 78%)',
         }}
       />
 
-      {/* Rising Bakery Steam Motes */}
-      <div aria-hidden className="pointer-events-none absolute inset-0 overflow-visible">
-        <span
-          className="animate-steam-rise absolute left-[42%] top-[10%] h-3.5 w-3.5 rounded-full bg-[#FAF6EC]"
+      {/* Warm hearth honey-terracotta aura */}
+      {(isActive || isCrafting || isRevealing) && (
+        <div
+          aria-hidden="true"
+          className={`pointer-events-none absolute bottom-[12%] left-1/2 z-[1] h-[56%] w-[80%] -translate-x-1/2 rounded-full ${
+            isCrafting || isRevealing ? 'animate-hearth-pulse opacity-90' : 'opacity-45'
+          }`}
           style={{
-            boxShadow: '0 0 8px rgba(245, 199, 84, 0.55)',
-            animationDuration: isCrafting ? '1.3s' : '2.4s',
+            background:
+              'radial-gradient(circle, rgba(245, 199, 84, 0.36) 0%, rgba(200, 109, 81, 0.16) 55%, transparent 76%)',
           }}
         />
-        <span
-          className="animate-steam-rise absolute left-[55%] top-[6%] h-2.5 w-2.5 rounded-full bg-[#F5C754]/80"
-          style={{
-            animationDelay: '0.6s',
-            animationDuration: isCrafting ? '1.4s' : '2.6s',
-          }}
-        />
-        <span
-          className="animate-steam-rise absolute left-[49%] top-[14%] h-2 w-2 rounded-full bg-[#C86D51]/45"
-          style={{
-            animationDelay: '1.2s',
-            animationDuration: isCrafting ? '1.2s' : '2.3s',
-          }}
-        />
-      </div>
+      )}
 
-      {/* Oven Centerpiece */}
+      {/* Wooden Lattice Base Tray */}
+      <img
+        src="/workstation/bake/Base%20tray.svg"
+        alt=""
+        aria-hidden="true"
+        draggable="false"
+        className="pointer-events-none absolute bottom-0 left-1/2 z-[1] w-[74.6%] -translate-x-1/2 select-none"
+      />
+
+      {/* Woven Basket + Gravity-Dropped Ingredients + Animated Bunny Lid */}
       <div
-        className={`relative z-10 scale-110 transition-transform duration-300 sm:scale-120 ${
+        className={`pointer-events-none absolute inset-0 z-[2] ${
           isCrafting ? 'animate-simmer' : ''
         }`}
+        style={isCrafting ? { animationDelay: '220ms' } : undefined}
       >
-        <BakeOvenStationSvg warm={warm} />
+        <img
+          src="/workstation/bake/Basket.svg"
+          alt=""
+          aria-hidden="true"
+          draggable="false"
+          className="absolute bottom-[8.5%] left-1/2 w-[83.2%] -translate-x-1/2 select-none"
+        />
+
+        {/* Selected Ingredients nestled inside the basket (clipped to inner front rim) */}
+        <div
+          aria-hidden="true"
+          className={`pointer-events-none absolute bottom-[36%] left-[13%] top-[-20%] z-[2] w-[74%] overflow-hidden transition-opacity duration-300 ${
+            isCrafting || isRevealing ? 'opacity-0 delay-200' : 'opacity-100'
+          }`}
+          style={{
+            borderBottomLeftRadius: '50% 16.5%',
+            borderBottomRightRadius: '50% 16.5%',
+          }}
+        >
+          {slotItems.map((item, idx) => {
+            if (!item) return null;
+            const spot = BASKET_LANDING_SPOTS[idx % BASKET_LANDING_SPOTS.length];
+            const dropStamp = slotDropKeys[idx] || 0;
+            const artType = item.artType || (item.id.startsWith('rune_') ? 'rune' : 'ingredient');
+
+            return (
+              <div
+                key={`${idx}-${item.id}-${dropStamp}`}
+                className="pointer-events-none absolute -translate-x-1/2"
+                style={{
+                  left: spot.left,
+                  bottom: spot.bottom,
+                  zIndex: spot.zIndex,
+                }}
+              >
+                <span className="animate-pot-drop-shadow absolute bottom-0.5 left-1/2 block h-2.5 w-10 rounded-full bg-[#4A3320]/40 blur-[1.5px] sm:w-12" />
+                <span className="animate-pot-puff absolute bottom-2 left-1/2 block h-5 w-10 rounded-full bg-[#FAF6EC]/75 blur-[2px]" />
+                <div
+                  className="animate-pot-drop relative flex h-12 w-12 items-center justify-center sm:h-14 sm:w-14 xl:h-16 xl:w-16"
+                  style={{ '--rest-rot': spot.rotate }}
+                >
+                  <GameArtIcon
+                    type={artType}
+                    id={item.id}
+                    className="h-full w-full drop-shadow-[0_4px_4px_rgba(62,49,38,0.26)]"
+                  />
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        {/* Bunny Dome Lid: starts lifted open, glides shut while baking, opens with warm steam before reveal */}
+        <div className="pointer-events-none absolute bottom-[34.5%] left-1/2 z-[3] w-[74.6%] -translate-x-1/2">
+          <div
+            className={`transition-transform duration-[450ms] ease-[cubic-bezier(0.22,1.2,0.36,1)] ${
+              isLidClosed
+                ? 'translate-x-0 translate-y-0 rotate-0'
+                : 'translate-x-[22%] -translate-y-[42%] rotate-[14deg]'
+            }`}
+          >
+            <img
+              src="/workstation/bake/Lid.svg"
+              alt=""
+              aria-hidden="true"
+              draggable="false"
+              className={`block w-full select-none ${isCrafting ? 'animate-lid-rattle' : ''}`}
+              style={isCrafting ? { animationDelay: '360ms' } : undefined}
+            />
+          </div>
+        </div>
       </div>
+
+      {/* Warm Bakery Steam Motes */}
+      {(isActive || isCrafting) && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute left-1/2 top-[4%] z-[4] h-24 w-44 -translate-x-1/2"
+        >
+          <span
+            className="animate-steam-rise absolute left-6 top-10 h-3.5 w-3.5 rounded-full bg-[#FAF6EC]/90"
+            style={{
+              boxShadow: '0 0 8px rgba(245, 199, 84, 0.55)',
+              animationDuration: isCrafting ? '1.3s' : '2.3s',
+            }}
+          />
+          <span
+            className="animate-steam-rise absolute left-20 top-2 h-4 w-4 rounded-full bg-[#F5C754]/80 [animation-delay:450ms]"
+            style={{ animationDuration: isCrafting ? '1.4s' : '2.5s' }}
+          />
+          <span
+            className="animate-steam-rise absolute right-6 top-11 h-2.5 w-2.5 rounded-full bg-[#C86D51]/55 [animation-delay:850ms]"
+            style={{ animationDuration: isCrafting ? '1.2s' : '2.2s' }}
+          />
+        </div>
+      )}
+
+      {/* Celebratory Golden Steam Burst as the lid swings open before reveal */}
+      {isRevealing && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute left-1/2 top-[6%] z-[4] h-28 w-48 -translate-x-1/2"
+        >
+          <span className="animate-steam-burst absolute left-10 top-12 h-5 w-5 rounded-full bg-[#FAF6EC]/90" />
+          <span className="animate-steam-burst absolute left-20 top-8 h-6 w-6 rounded-full bg-[#F5C754]/85 [animation-delay:60ms]" />
+          <span className="animate-steam-burst absolute right-12 top-11 h-4.5 w-4.5 rounded-full bg-[#FAF6EC]/85 [animation-delay:110ms]" />
+          <span className="animate-steam-burst absolute left-14 top-6 h-3.5 w-3.5 rounded-full bg-[#C86D51]/60 [animation-delay:150ms]" />
+        </div>
+      )}
     </div>
   );
 }
