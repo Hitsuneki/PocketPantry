@@ -339,12 +339,32 @@ export default function App() {
   const [authUser, setAuthUser] = useState(null);
   const [initialGameState, setInitialGameState] = useState(null);
   const [initialTutorial, setInitialTutorial] = useState(null);
+  const [authError, setAuthError] = useState('');
 
   const checkSession = async () => {
     setAuthState('checking');
+    setAuthError('');
+    let meResponse;
     try {
-      const meResponse = await api.get('/auth/me.php');
-      setAuthUser(meResponse?.user || null);
+      meResponse = await api.get('/auth/me.php');
+    } catch {
+      setAuthUser(null);
+      setInitialGameState(null);
+      setInitialTutorial(null);
+      setAuthState('unauthenticated');
+      return;
+    }
+
+    if (!meResponse?.user) {
+      setAuthUser(null);
+      setInitialGameState(null);
+      setInitialTutorial(null);
+      setAuthState('unauthenticated');
+      return;
+    }
+
+    setAuthUser(meResponse.user);
+    try {
       const response = await api.get('/state/load_game.php');
       const tutorialMeta = response?.game?.tutorial || {
         tutorial_completed:
@@ -544,9 +564,9 @@ export default function App() {
         setInitialGameState(response.state || null);
       }
       setAuthState('authenticated');
-    } catch {
-      setAuthUser(null);
-      setAuthState('unauthenticated');
+    } catch (caught) {
+      setAuthError(caught.message || 'Unable to load café data.');
+      setAuthState('load-error');
     }
   };
 
@@ -569,6 +589,24 @@ export default function App() {
   }
   if (authState === 'unauthenticated') {
     return <AuthScreen onAuthenticated={checkSession} />;
+  }
+  if (authState === 'load-error') {
+    return (
+      <main className="bg-cozy-stars flex min-h-screen items-center justify-center p-4">
+        <section className="cozy-sheet w-full max-w-md p-6 text-center">
+          <h1 className="font-display text-2xl font-bold text-espresso">Your café could not load</h1>
+          <p className="mt-3 text-sm font-semibold text-taupe">
+            You are signed in as {authUser?.username}. Your account is still safe.
+          </p>
+          <p role="alert" className="mt-3 rounded-2xl bg-coral-soft px-4 py-3 text-sm font-bold text-espresso">
+            {authError}
+          </p>
+          <button type="button" onClick={checkSession} className="cozy-pill cozy-pill-dark mt-5 w-full py-3 text-sm">
+            Retry loading café
+          </button>
+        </section>
+      </main>
+    );
   }
   return (
     <GameProvider

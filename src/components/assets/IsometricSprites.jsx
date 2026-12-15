@@ -1,5 +1,5 @@
 import { WALL_HEIGHT } from '../../data/seedData';
-import { getStaffAssetUrl } from '../../data/cafeAssetManifest';
+import { getCustomerAssetUrl, getStaffAssetUrl } from '../../data/cafeAssetManifest';
 
 export const TILE_W = 84;
 export const TILE_H = 42;
@@ -720,8 +720,8 @@ export function PetSprite({ petId }) {
   );
 }
 
-export function StaffSprite({ role, fur }) {
-  const staffAssetUrl = getStaffAssetUrl(role);
+export function StaffSprite({ role, fur, staffId }) {
+  const staffAssetUrl = getStaffAssetUrl(role, staffId);
   if (staffAssetUrl) {
     return (
       <div className="relative h-[74px] w-[64px] select-none animate-float-slow">
@@ -800,6 +800,20 @@ export function StaffSprite({ role, fur }) {
 }
 
 export function CustomerCritterSprite({ critterId = 'squirrel', isSeated = false }) {
+  const customerAssetUrl = getCustomerAssetUrl(critterId);
+  if (customerAssetUrl) {
+    return (
+      <img
+        src={customerAssetUrl}
+        width="64"
+        height="74"
+        alt=""
+        draggable="false"
+        className={`shrink-0 object-contain overflow-visible ${isSeated ? '' : 'animate-float-slow'}`}
+      />
+    );
+  }
+
   const palette = {
     squirrel: { fur: '#D97706', belly: '#FEF3C7', ears: 'round' },
     owl: { fur: '#78716C', belly: '#FFFBEB', ears: 'tuft' },
@@ -848,7 +862,43 @@ export function CustomerCritterSprite({ critterId = 'squirrel', isSeated = false
   );
 }
 
+const STAFF_PROFILE_PORTRAITS = {
+  staff_pip: { role: 'Maid', viewBox: '0 0 64 56' },
+  staff_sage: { role: 'Chef', viewBox: '12 0 64 56' },
+  staff_oatmeal: { role: 'Cashier', viewBox: '0 0 64 46', imageHeight: 79 },
+  staff_maple: {
+    role: 'Waiter',
+    viewBox: '200 180 650 650',
+    imageWidth: 1056,
+    imageHeight: 1404,
+  },
+};
+
 export function StaffPortrait({ member, size = 56 }) {
+  const portrait = STAFF_PROFILE_PORTRAITS[member?.id];
+  const portraitAsset = portrait ? getStaffAssetUrl(portrait.role, member?.id) : null;
+  if (portrait && portraitAsset) {
+    return (
+      <svg
+        width={size}
+        height={size}
+        viewBox={portrait.viewBox}
+        role="img"
+        aria-label={`${member.name} profile picture`}
+        className="shrink-0 rounded-full bg-[#F3EAD8] ring-2 ring-[#4A3525]"
+        style={{ clipPath: 'circle(50%)' }}
+      >
+        <image
+          href={portraitAsset}
+          x="0"
+          y="0"
+          width={portrait.imageWidth || 64}
+          height={portrait.imageHeight || 74}
+        />
+      </svg>
+    );
+  }
+
   const role = member?.role || 'Maid';
   const fur = member?.fur || '#FDE68A';
   const badgeColor =

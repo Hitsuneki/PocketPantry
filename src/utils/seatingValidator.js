@@ -42,11 +42,92 @@ export function isChairValid(grid, row, col) {
   return grid[target.row]?.[target.col]?.objectType === 'table';
 }
 
+const ORTHO_OFFSETS = [
+  [-1, 0],
+  [1, 0],
+  [0, -1],
+  [0, 1],
+];
+
 /**
- * Scans the 12x12 grid and produces seating status for every chair + total active seats.
+ * Flood-fills orthogonally adjacent 'table' tiles starting from (startRow, startCol).
+ * Tables sharing any orthogonal side belong to the same connected table group
+ * (internal status, not visually rendered).
+ */
+export function getConnectedTableGroup(grid, startRow, startCol) {
+  if (grid?.[startRow]?.[startCol]?.objectType !== 'table') {
+    return { tables: [], keys: new Set(), isConnected: false };
+  }
+
+  const tables = [];
+  const keys = new Set([`${startRow},${startCol}`]);
+  const queue = [{ row: startRow, col: startCol }];
+
+  while (queue.length > 0) {
+    const curr = queue.shift();
+    tables.push(curr);
+
+    for (const [dr, dc] of ORTHO_OFFSETS) {
+      const nr = curr.row + dr;
+      const nc = curr.col + dc;
+      if (nr < 0 || nr >= GRID_SIZE || nc < 0 || nc >= GRID_SIZE) continue;
+      const nKey = `${nr},${nc}`;
+      if (keys.has(nKey)) continue;
+      if (grid?.[nr]?.[nc]?.objectType !== 'table') continue;
+      keys.add(nKey);
+      queue.push({ row: nr, col: nc });
+    }
+  }
+
+  return {
+    tables,
+    keys,
+    isConnected: tables.length > 1,
+  };
+}
+
+/**
+ * Returns every open walkable floor tile orthogonally adjacent to any table
+ * in the connected group containing (tableRow, tableCol).
+ */
+export function getConnectedTableDeliverySpots(grid, tableRow, tableCol) {
+  const group = getConnectedTableGroup(grid, tableRow, tableCol);
+  const anchorTables =
+    group.tables.length > 0 ? group.tables : [{ row: tableRow, col: tableCol }];
+  const spotMap = new Map();
+
+  for (const table of anchorTables) {
+    for (const [dr, dc] of ORTHO_OFFSETS) {
+      const nr = table.row + dr;
+      const nc = table.col + dc;
+      if (nr < 0 || nr >= GRID_SIZE || nc < 0 || nc >= GRID_SIZE) continue;
+      if (grid?.[nr]?.[nc]?.objectType) continue;
+      const key = `${nr},${nc}`;
+      if (!spotMap.has(key)) {
+        spotMap.set(key, {
+          row: nr,
+          col: nc,
+          tableRow: table.row,
+          tableCol: table.col,
+        });
+      }
+    }
+  }
+
+  return {
+    tables: anchorTables,
+    isConnected: group.isConnected,
+    spots: [...spotMap.values()],
+  };
+}
+
+/**
+ * Scans the 12x12 grid and produces seating status for every chair + total active seats
+ * as well as internal connected table status.
  */
 export function evaluateCafeSeating(grid) {
   const chairStatus = {};
+  const connectedTables = {};
   let activeSeats = 0;
   let invalidSeats = 0;
 
@@ -61,12 +142,24 @@ export function evaluateCafeSeating(grid) {
         } else {
           invalidSeats += 1;
         }
+      } else if (cell?.objectType === 'table') {
+        const key = `${row},${col}`;
+        if (!connectedTables[key]) {
+          const group = getConnectedTableGroup(grid, row, col);
+          for (const t of group.tables) {
+            connectedTables[`${t.row},${t.col}`] = {
+              connected: group.isConnected,
+              groupSize: group.tables.length,
+            };
+          }
+        }
       }
     }
   }
 
   return {
     chairStatus,
+    connectedTables,
     activeSeats,
     invalidSeats,
   };
