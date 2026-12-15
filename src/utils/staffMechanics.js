@@ -1,5 +1,5 @@
 export const SIM_TICK_MS = 1500;
-export const OVERWORK_THRESHOLD_MS = 180_000;
+export const OVERWORK_THRESHOLD_MS = 600_000;
 export const OVERWORK_STAMINA_RATIO = 0.15;
 export const OVERWORK_STAT_MULTIPLIER = 0.5;
 

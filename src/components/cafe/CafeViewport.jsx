@@ -706,58 +706,6 @@ export default function CafeViewport({ selectedTile, setSelectedTile }) {
         isPanning ? 'cursor-grabbing' : isSpacePressed ? 'cursor-grab' : ''
       }`}
     >
-      {!state.customizeOpen && workspaceAppliances.length > 0 && (
-        <section
-          aria-label="Cafe workspaces"
-          className="pointer-events-auto fixed bottom-[76px] left-1/2 z-[35] flex max-w-[94vw] -translate-x-1/2 items-center gap-1 overflow-x-auto rounded-full border border-[#D9C8A8] bg-[#FFF9EC]/95 px-2 py-1 shadow-lg backdrop-blur-sm"
-        >
-          <span className="shrink-0 px-2 text-[10px] font-extrabold tracking-wide text-[#70543C]">
-            Workspaces
-          </span>
-          <span aria-hidden="true" className="h-4 w-px shrink-0 bg-[#D9C8A8]" />
-          {workspaceAppliances.map(({ cell, row, col }) => {
-            const slots = cell.applianceState.slots || [];
-            const readyCount = slots.filter(
-              (slot) => slot.recipeId && slot.completesAt && now >= slot.completesAt
-            ).length;
-            const cookingCount = slots.filter(
-              (slot) => slot.recipeId && slot.completesAt && now < slot.completesAt
-            ).length;
-            const label = cell.objectType === 'coffee_machine'
-              ? 'Brewer'
-              : cell.objectType.charAt(0).toUpperCase() + cell.objectType.slice(1);
-            const status = readyCount > 0
-              ? String(readyCount) + ' ready'
-              : cookingCount > 0
-                ? 'Cooking'
-                : 'Ready to use';
-            return (
-              <button
-                key={String(row) + '-' + String(col)}
-                type="button"
-                onClick={() => setOpenAppliance({ row, col })}
-                aria-label={'Open ' + label + ', ' + status}
-                title={label + ' · ' + status}
-                className="flex h-7 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-[11px] font-bold text-[#563D2D] transition hover:bg-[#F3E7CE] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9C7047]"
-              >
-                <span
-                  aria-hidden="true"
-                  className={'h-1.5 w-1.5 rounded-full ' + (readyCount ? 'bg-emerald-600' : cookingCount ? 'bg-amber-500' : 'bg-[#B9A58B]')}
-                />
-                <span>{label}</span>
-                {readyCount > 0 && (
-                  <span className="rounded-full bg-emerald-100 px-1.5 text-[9px] leading-4 text-emerald-800">
-                    {readyCount}
-                  </span>
-                )}
-                {cookingCount > 0 && readyCount === 0 && (
-                  <span className="sr-only">Cooking</span>
-                )}
-              </button>
-            );
-          })}
-        </section>
-      )}
       {state.customizeOpen ? (
         <div className="pointer-events-none absolute left-4 right-[416px] top-[72px] z-30 flex flex-col items-center gap-2">
           {/* Live Telemetry & Utility Controls */}
@@ -1429,7 +1377,7 @@ export default function CafeViewport({ selectedTile, setSelectedTile }) {
         {!state.customizeOpen && (state.customers || []).map((cust) => {
           const pos = getTileScreenPos(cust.row, cust.col);
           const recipe = state.recipes.find(
-            (entry) => entry.id === cust.purchase?.items?.[0]?.recipeId
+            (entry) => entry.id === (cust.purchase?.items?.[0]?.recipeId || cust.orderRecipeId)
           );
           const isPaying = cust.state === 'paying';
 
@@ -1451,16 +1399,99 @@ export default function CafeViewport({ selectedTile, setSelectedTile }) {
                 onClick={(event) => {
                   event.stopPropagation();
                   const critterNames = {
+                    squirrel: 'Haru Urara',
                     bunny: 'Clover Bunny',
-                    fox: 'Cinnamon Fox',
+                    fox: 'Still In Love',
+                    still_in_love: 'Still In Love',
+                    hedgehog: 'Admire vega',
+                    doe: 'Admire Vega',
+                    oguri_cap: 'Oguri Cap',
+                    owl: 'Oguri Cap',
                     bear: 'Bramble Bear',
                     cat: 'Mochi Cat',
-                    owl: 'Barnaby Owl',
                   };
                   const speaker = cust.name || critterNames[cust.critterId] || 'Woodland Guest';
                   const dishLine = recipe
                     ? `I heard your ${recipe.name} is fresh out of the kitchen today!`
                     : 'Everything in here smells like toasted honey and warm butter!';
+                  const pickSet = (sets) => sets[Math.floor(Math.random() * sets.length)];
+                  let dialogueLines;
+                  if (cust.critterId === 'squirrel') {
+                    dialogueLines = [
+                      recipe
+                        ? `I’m so excited to try your ${recipe.name}! It looks absolutely wonderful!`
+                        : 'I’m so happy to be here! I know today is going to be wonderful!',
+                      'Every day brings a new reason to smile. I can’t wait to see what lovely things happen!',
+                    ];
+                  } else if (cust.critterId === 'oguri_cap' || cust.critterId === 'owl') {
+                    dialogueLines = pickSet([
+                      [
+                        recipe
+                          ? `One serving of ${recipe.name}? …Do you happen to have five more? My stomach is still rumbling.`
+                          : 'Everything smells so good in here… Could I order one of everything on the menu?',
+                        'After a long run, nothing hits the spot like a mountain of warm pastries. Seconds—no, thirds—please!',
+                      ],
+                      [
+                        recipe
+                          ? `That ${recipe.name} vanished way too fast… Surely a growing appetite deserves another plate.`
+                          : 'Wait—is that fresh baking I smell? My ears perked up before I even stepped inside.',
+                        'People say I eat like a horse. Well, I really am hungry enough to clear out the whole pantry!',
+                      ],
+                      [
+                        recipe
+                          ? `Mmm… ${recipe.name} is incredible. Could you pack a dozen more for the road too?`
+                          : 'My stomach just growled loud enough to echo off the walls. Please tell me the ovens are running!',
+                        'A full stomach means stronger strides tomorrow—at least that’s my excuse for ordering extra.',
+                      ],
+                    ]);
+                  } else if (cust.critterId === 'fox' || cust.critterId === 'still_in_love') {
+                    dialogueLines = pickSet([
+                      [
+                        recipe
+                          ? `Oh, my… You prepared this ${recipe.name} with your own hands, didn’t you? I’ll savor every single crumb.`
+                          : 'Please forgive my staring… I just couldn’t bear to be away from this café—or from you—for too long.',
+                        'It’s quite embarrassing to admit, really, but I remember every little detail of your café. I wouldn’t dream of going anywhere else.',
+                      ],
+                      [
+                        recipe
+                          ? `When I close my eyes and taste your ${recipe.name}, it feels like the whole world belongs only to us… Oh, pardon me.`
+                          : 'You always greet everyone so warmly… Though I do hope you remember my visits just a tiny bit more fondly.',
+                        'I’ll sit quietly in the corner and behave, I promise. Just let me watch you work a little longer…',
+                      ],
+                      [
+                        recipe
+                          ? `This ${recipe.name} is absolute perfection. I’d keep coming back every single day, forever, if you’d let me.`
+                          : 'I walked past the window three times before coming in… I simply couldn’t resist seeing you again.',
+                        'Hehe, how forward of me. Please pay no mind—just promise you won’t forget I was here, alright?',
+                      ],
+                    ]);
+                  } else if (cust.critterId === 'doe' || cust.critterId === 'hedgehog') {
+                    dialogueLines = pickSet([
+                      [
+                        recipe
+                          ? `The balance of aroma and texture in this ${recipe.name} is surprisingly well-calculated. …Not that I’m here to socialize.`
+                          : 'A quiet corner, steady lighting, minimal noise… Statistically, this is the most sensible place to sit alone.',
+                        'Solitude makes it easier to think clearly. Still… I suppose your café isn’t an unpleasant place to spend an afternoon.',
+                      ],
+                      [
+                        recipe
+                          ? `I noticed your kitchen timing—this ${recipe.name} arrived at the ideal temperature. Sharp work.`
+                          : 'Most people fill silence with chatter, but you can read a room far better when you simply observe.',
+                        'I’m used to walking on my own. Though… knowing there’s a quiet seat waiting here isn’t entirely unwelcome.',
+                      ],
+                      [
+                        recipe
+                          ? `Every ingredient in this ${recipe.name} serves a clear purpose. I respect that kind of discipline.`
+                          : 'The stars look brightest when the night is quiet. I prefer places that understand that.',
+                        'Don’t worry about keeping me company. Just having a calm moment here is more than enough.',
+                      ],
+                    ]);
+                  } else {
+                    dialogueLines = [
+                      cust.thought ? `${cust.thought} — what a lovely little corner café.` : dishLine,
+                      dishLine,
+                    ];
+                  }
                   openDialogue({
                     speaker,
                     portrait: recipe ? (
@@ -1468,10 +1499,7 @@ export default function CafeViewport({ selectedTile, setSelectedTile }) {
                     ) : (
                       <GameIcon name="customize-pets" className="h-5 w-5" />
                     ),
-                    lines: [
-                      cust.thought ? `${cust.thought} — what a lovely little corner café.` : dishLine,
-                      dishLine,
-                    ],
+                    lines: dialogueLines,
                   });
                 }}
                 aria-label={`Chat with ${cust.name || 'customer'}`}
@@ -1662,60 +1690,118 @@ export default function CafeViewport({ selectedTile, setSelectedTile }) {
       </div>
 
       {!state.customizeOpen && (
-        <aside
-          data-tutorial="cafe-display-counter"
-          aria-label="Display Counter Stock"
-          className="cozy-float pointer-events-auto absolute right-4 top-20 z-30 w-[min(252px,calc(100vw-2rem))] rounded-[26px] p-3.5"
-        >
-          <h2 className="cozy-ruled flex items-center gap-1.5 pb-2 font-display text-xs font-bold text-espresso">
-            <ShoppingBasket className="h-4 w-4 text-sage-deep" />
-            <span>Display Counter</span>
-          </h2>
-          <div className="cozy-scroll mt-2 max-h-36 space-y-1.5 overflow-y-auto pr-0.5">
-            {state.recipes.filter((recipe) => recipe.unlocked).length === 0 ? (
-              <p className="rounded-2xl bg-slot px-3 py-2 text-[11px] font-bold text-taupe">
-                No café recipes unlocked yet.
-              </p>
-            ) : (
-              state.recipes
-                .filter((recipe) => recipe.unlocked)
-                .map((recipe) => {
-                  const quantity = counterStock[recipe.id] || state.cafeStock?.[recipe.id] || 0;
-                  const category =
-                    recipe.appliance === 'coffee_machine' || recipe.fantasyType === 'cauldron_brews'
-                      ? 'Coffee'
-                      : recipe.fantasyType === 'hearthcraft'
-                        ? 'Dish'
-                        : 'Pantry';
-                  return (
-                    <div
-                      key={recipe.id}
-                      className="flex items-center justify-between gap-2 rounded-full bg-cream px-2.5 py-1"
-                    >
-                      <span className="min-w-0 truncate text-[11px] font-bold text-espresso">
-                        <GameArtIcon type="recipe" id={recipe.id} className="inline h-4 w-4" /> {category} · {recipe.name}
-                      </span>
-                      {quantity > 0 ? (
-                        <span
-                          className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-extrabold tabular-nums ${
-                            quantity <= 2
-                              ? 'bg-honey text-espresso'
-                              : 'bg-sage-soft text-sage-deep'
-                          }`}
-                        >
-                          ×{quantity} · {recipe.unitPrice}g
+        <div className="pointer-events-none absolute right-4 top-20 z-30 flex max-h-[calc(100vh-190px)] w-[min(252px,calc(100vw-2rem))] flex-col gap-2.5">
+          <aside
+            data-tutorial="cafe-display-counter"
+            aria-label="Display Counter Stock"
+            className="cozy-float pointer-events-auto rounded-[26px] p-3.5"
+          >
+            <h2 className="cozy-ruled flex items-center gap-1.5 pb-2 font-display text-xs font-bold text-espresso">
+              <ShoppingBasket className="h-4 w-4 text-sage-deep" />
+              <span>Display Counter</span>
+            </h2>
+            <div className="cozy-scroll mt-2 max-h-36 space-y-1.5 overflow-y-auto pr-0.5">
+              {state.recipes.filter((recipe) => recipe.unlocked).length === 0 ? (
+                <p className="rounded-2xl bg-slot px-3 py-2 text-[11px] font-bold text-taupe">
+                  No café recipes unlocked yet.
+                </p>
+              ) : (
+                state.recipes
+                  .filter((recipe) => recipe.unlocked)
+                  .map((recipe) => {
+                    const quantity = counterStock[recipe.id] || state.cafeStock?.[recipe.id] || 0;
+                    const category =
+                      recipe.appliance === 'coffee_machine' || recipe.fantasyType === 'cauldron_brews'
+                        ? 'Coffee'
+                        : recipe.fantasyType === 'patisserie'
+                          ? 'Pastry'
+                          : recipe.fantasyType === 'hearthcraft'
+                            ? 'Dish'
+                            : 'Pantry';
+                    return (
+                      <div
+                        key={recipe.id}
+                        className="flex items-center justify-between gap-2 rounded-full bg-cream px-2.5 py-1"
+                      >
+                        <span className="min-w-0 truncate text-[11px] font-bold text-espresso">
+                          <GameArtIcon type="recipe" id={recipe.id} className="inline h-4 w-4" /> {category} · {recipe.name}
                         </span>
-                      ) : (
-                        <span className="shrink-0 rounded-full bg-coral-soft px-2 py-0.5 text-[10px] font-extrabold text-coral">
-                          Sold Out
+                        {quantity > 0 ? (
+                          <span
+                            className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-extrabold tabular-nums ${
+                              quantity <= 2
+                                ? 'bg-honey text-espresso'
+                                : 'bg-sage-soft text-sage-deep'
+                            }`}
+                          >
+                            ×{quantity} · {recipe.unitPrice}g
+                          </span>
+                        ) : (
+                          <span className="shrink-0 rounded-full bg-coral-soft px-2 py-0.5 text-[10px] font-extrabold text-coral">
+                            Sold Out
+                          </span>
+                        )}
+                      </div>
+                    );
+                  })
+              )}
+            </div>
+          </aside>
+
+          {workspaceAppliances.length > 0 && (
+            <section
+              aria-label="Cafe workspaces"
+              className="cozy-float pointer-events-auto rounded-[24px] p-3"
+            >
+              <h2 className="cozy-ruled pb-1.5 font-display text-xs font-bold text-espresso">
+                Workspaces
+              </h2>
+              <div className="cozy-scroll mt-2 flex max-h-28 flex-wrap gap-1.5 overflow-y-auto pr-0.5">
+                {workspaceAppliances.map(({ cell, row, col }) => {
+                  const slots = cell.applianceState.slots || [];
+                  const readyCount = slots.filter(
+                    (slot) => slot.recipeId && slot.completesAt && now >= slot.completesAt
+                  ).length;
+                  const cookingCount = slots.filter(
+                    (slot) => slot.recipeId && slot.completesAt && now < slot.completesAt
+                  ).length;
+                  const label = cell.objectType === 'coffee_machine'
+                    ? 'Brewer'
+                    : cell.objectType.charAt(0).toUpperCase() + cell.objectType.slice(1);
+                  const status = readyCount > 0
+                    ? String(readyCount) + ' ready'
+                    : cookingCount > 0
+                      ? 'Cooking'
+                      : 'Ready to use';
+                  return (
+                    <button
+                      key={String(row) + '-' + String(col)}
+                      type="button"
+                      onClick={() => setOpenAppliance({ row, col })}
+                      aria-label={'Open ' + label + ', ' + status}
+                      title={label + ' · ' + status}
+                      className="flex h-7 items-center gap-1.5 rounded-full bg-cream px-2.5 text-[11px] font-bold text-espresso transition hover:bg-honey-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9C7047]"
+                    >
+                      <span
+                        aria-hidden="true"
+                        className={'h-1.5 w-1.5 shrink-0 rounded-full ' + (readyCount ? 'bg-emerald-600' : cookingCount ? 'bg-amber-500' : 'bg-[#B9A58B]')}
+                      />
+                      <span>{label}</span>
+                      {readyCount > 0 && (
+                        <span className="rounded-full bg-emerald-100 px-1.5 text-[9px] leading-4 text-emerald-800">
+                          {readyCount}
                         </span>
                       )}
-                    </div>
+                      {cookingCount > 0 && readyCount === 0 && (
+                        <span className="sr-only">Cooking</span>
+                      )}
+                    </button>
                   );
-                })
-            )}
-          </div>
-        </aside>
+                })}
+              </div>
+            </section>
+          )}
+        </div>
       )}
 
       {/* Bottom-Center 4-Tool Manipulation Bar during Customization (centered in left workspace) */}

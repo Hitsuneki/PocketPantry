@@ -2,7 +2,7 @@ import { OVERWORK_STAT_MULTIPLIER } from './staffMechanics';
 
 /**
  * Waiter tray: number of distinct slots (one recipe per slot, grouped by
- * Coffee / Dish / Pantry category) and how many portions fit in each slot.
+ * Pastry / Coffee / Dish / Pantry category) and how many portions fit in each slot.
  * Both grow as the waiter levels up; Overworked debuff reduces tray capacity.
  */
 export function getWaiterCarryLimits(waiter) {

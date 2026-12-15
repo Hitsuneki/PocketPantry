@@ -128,6 +128,8 @@ export default function WorkstationLayout({ stationId }) {
   const BadgeIcon = STATION_BADGE_ICONS[theme.id] || Croissant;
   const arcCoords = theme.slotCount === 6 ? ARC_6 : ARC_4;
   const { accent, edgeArrow } = theme;
+  const recipeBookStartType =
+    stationId === 'cauldron' ? 'cauldron_brews' : stationId === 'bake' ? 'patisserie' : undefined;
   const allSlotsFull = slots.every(Boolean);
   const hasCustomFloor = Boolean(selectedBackground?.imageUrl);
 
@@ -541,7 +543,11 @@ export default function WorkstationLayout({ stationId }) {
       <ResultRevealCard result={result} accent={accent} onClose={dismissResult} />
 
       {/* Quick-Peek Recipe Book Modal */}
-      <IndexModal open={indexOpen} onClose={() => setIndexOpen(false)} />
+      <IndexModal
+        open={indexOpen}
+        onClose={() => setIndexOpen(false)}
+        initialTypeId={recipeBookStartType}
+      />
 
       {/* Batch Craft Modal for Already-Discovered Items */}
       <DiscoveredBatchModal

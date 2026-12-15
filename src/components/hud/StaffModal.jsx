@@ -80,7 +80,10 @@ export default function StaffModal({ onClose }) {
   const canAfford = state.player.gold >= upgradeCost;
   const effectiveTipsCap = getStaffTipsCap(selectedMember);
   const tipsPct = Math.min(100, Math.round(((selectedMember.tipsEarned || 0) / effectiveTipsCap) * 100));
-  const staminaPct = Math.min(100, Math.round((selectedMember.stamina / selectedMember.maxStamina) * 100));
+  const maxStam = Math.max(1, Number(selectedMember.maxStamina) || 100);
+  const currentStam = Math.max(0, Math.min(maxStam, Number(selectedMember.stamina ?? maxStam)));
+  const displayStamina = currentStam >= maxStam ? maxStam : Math.floor(currentStam);
+  const staminaPct = Math.max(0, Math.min(100, (currentStam / maxStam) * 100));
   const restRemainingMs = getRestRemainingMs(selectedMember, now);
   const restRemainingSec = Math.ceil(restRemainingMs / 1000);
   const restPreviewSec = Math.ceil(getStaffRestDurationMs(selectedMember) / 1000);
@@ -227,6 +230,23 @@ export default function StaffModal({ onClose }) {
                       <p className="truncate text-xs font-semibold text-taupe">
                         {member.role} · {member.hired ? `Lv.${member.level}` : `${member.hireCost}G to hire`}
                       </p>
+                      {member.hired && (() => {
+                        const mMax = Math.max(1, Number(member.maxStamina) || 100);
+                        const mCur = Math.max(0, Math.min(mMax, Number(member.stamina ?? mMax)));
+                        const mPct = Math.max(0, Math.min(100, (mCur / mMax) * 100));
+                        const barColor = member.overworked || mPct <= 15
+                          ? 'var(--color-coral)'
+                          : member.status === 'Resting'
+                            ? 'var(--color-sky-ink)'
+                            : mPct <= 45
+                              ? 'var(--color-honey)'
+                              : 'var(--color-sage-deep)';
+                        return (
+                          <div className="cozy-track mt-1.5 h-1.5" title={`Stamina: ${Math.floor(mCur)} / ${mMax}`}>
+                            <span style={{ width: `${mPct}%`, background: barColor }} />
+                          </div>
+                        );
+                      })()}
                     </div>
                     <div className="shrink-0">
                       {!member.hired ? (
@@ -365,18 +385,21 @@ export default function StaffModal({ onClose }) {
                     <span>Stamina</span>
                   </span>
                   <span className="tabular-nums text-espresso">
-                    {selectedMember.stamina} / {selectedMember.maxStamina}
+                    {displayStamina} / {maxStam}
                   </span>
                 </div>
                 <div className="cozy-track mt-2.5 h-2.5">
                   <span
                     style={{
                       width: `${staminaPct}%`,
-                      background: selectedMember.overworked
-                        ? 'var(--color-coral)'
-                        : selectedMember.status === 'Resting'
-                          ? 'var(--color-sky-ink)'
-                          : 'var(--color-sage-deep)',
+                      background:
+                        selectedMember.overworked || staminaPct <= 15
+                          ? 'var(--color-coral)'
+                          : selectedMember.status === 'Resting'
+                            ? 'var(--color-sky-ink)'
+                            : staminaPct <= 45
+                              ? 'var(--color-honey)'
+                              : 'var(--color-sage-deep)',
                     }}
                   />
                 </div>
@@ -423,7 +446,7 @@ export default function StaffModal({ onClose }) {
               {selectedMember.role === 'Waiter' && (
                 <SpecRow
                   label="Tray"
-                  value={`${getWaiterCarryLimits(selectedMember).slots} slots × ${getWaiterCarryLimits(selectedMember).perSlot} each${selectedMember.overworked ? ' (-50%)' : ' (Coffee / Dish / Pantry)'}`}
+                  value={`${getWaiterCarryLimits(selectedMember).slots} slots × ${getWaiterCarryLimits(selectedMember).perSlot} each${selectedMember.overworked ? ' (-50%)' : ' (Pastry / Coffee / Dish / Pantry)'}`}
                   accent={selectedMember.overworked ? 'text-coral' : 'text-amber-ink'}
                 />
               )}

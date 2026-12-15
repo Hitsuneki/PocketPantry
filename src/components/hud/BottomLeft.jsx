@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Plus } from 'lucide-react';
+import { ChevronDown, ChevronUp, Minus, Plus, Trash2 } from 'lucide-react';
 import { useGame } from '../../context/useGame';
 import { useTutorial } from '../../context/useTutorial';
 import IndexModal from '../stations/IndexModal';
@@ -46,6 +46,7 @@ export default function BottomLeft() {
     restockIngredient,
     moveIngredientStorage,
     compostSpoiledFood,
+    discardIngredient,
     setActiveMode,
     setAlchemySubView,
   } = useGame();
@@ -58,6 +59,8 @@ export default function BottomLeft() {
   const [search, setSearch] = useState('');
   const [sort, setSort] = useState('default');
   const [filterStockOnly, setFilterStockOnly] = useState(false);
+  const [discardAmount, setDiscardAmount] = useState(1);
+  const [showAmountPicker, setShowAmountPicker] = useState(false);
 
   const { capacities, usage } = storageInfo;
   const spoiledItems = useMemo(() => state.inventory?.spoiled || [], [state.inventory?.spoiled]);
@@ -110,7 +113,18 @@ export default function BottomLeft() {
     let list = [];
 
     if (invTab === 'ingredients') {
-      list = (state.inventory?.ingredients || [])
+      const spoiledList = spoiledItems
+        .filter((sp) => matchesQuery(sp.name, 'spoiled rotten'))
+        .map((sp) => ({
+          key: `spoiled:${sp.id}`,
+          kind: 'spoiled',
+          id: sp.id,
+          name: sp.name,
+          icon: sp.icon,
+          qty: sp.qty || 1,
+          raw: sp,
+        }));
+      const freshList = (state.inventory?.ingredients || [])
         .filter((item) => (!filterStockOnly || (item.qty || 0) > 0) && matchesQuery(item.name, item.category))
         .map((item) => ({
           key: `ing:${item.id}`,
@@ -121,6 +135,7 @@ export default function BottomLeft() {
           qty: item.qty || 0,
           raw: item,
         }));
+      list = [...spoiledList, ...freshList];
     } else if (invTab === 'storage') {
       const matchesStorage = (st) => {
         if (storageView === 'satchel') return !st || st === 'satchel';
@@ -544,24 +559,150 @@ export default function BottomLeft() {
             setInvTab(next);
             setSelectedKey(null);
             setFilterStockOnly(false);
+            setDiscardAmount(1);
+            setShowAmountPicker(false);
           }}
           toolbar={storageToolbar}
           spotlight={buildSpotlight(activeItem)}
           footer={
-            <CozyDrawerControls
-              sortOptions={SORT_OPTIONS}
-              sort={sort}
-              onSortChange={setSort}
-              search={search}
-              onSearchChange={setSearch}
-              filterActive={filterStockOnly}
-              onFilterClick={() => setFilterStockOnly((v) => !v)}
-              filterLabel={
-                invTab === 'storage'
-                  ? 'Toggle perishables only'
-                  : 'Toggle in-stock items only'
-              }
-            />
+            <div className="space-y-2">
+              {(invTab === 'ingredients' || invTab === 'storage') && (() => {
+                const isDiscardable =
+                  Boolean(activeItem) &&
+                  (activeItem.kind === 'spoiled' ||
+                    ((activeItem.kind === 'ingredient' || activeItem.kind === 'storage') &&
+                      (activeItem.qty || 0) > 0));
+                const isSpoiledTarget = activeItem?.kind === 'spoiled';
+                const maxDiscardQty = isDiscardable ? Math.max(1, Number(activeItem.qty) || 1) : 0;
+                const effectiveDiscardQty = isDiscardable
+                  ? Math.min(maxDiscardQty, Math.max(1, discardAmount))
+                  : 1;
+
+                return (
+                  <div className="space-y-1.5">
+                    {showAmountPicker && isDiscardable && (
+                      <div className="flex items-center justify-between gap-1.5 rounded-2xl bg-cream-light px-2.5 py-1.5 shadow-sm">
+                        <span className="text-[11px] font-extrabold text-taupe">Amount</span>
+                        <div className="flex items-center gap-1">
+                          <button
+                            type="button"
+                            disabled={effectiveDiscardQty <= 1}
+                            onClick={() => setDiscardAmount(Math.max(1, effectiveDiscardQty - 1))}
+                            aria-label="Decrease throw away amount"
+                            className="flex h-7 w-7 items-center justify-center rounded-full bg-slot text-espresso transition hover:bg-slot-ring disabled:opacity-40"
+                          >
+                            <Minus className="h-3.5 w-3.5" />
+                          </button>
+                          <input
+                            type="number"
+                            min={1}
+                            max={maxDiscardQty}
+                            value={effectiveDiscardQty}
+                            aria-label="Throw away amount"
+                            onChange={(e) => {
+                              const parsed = parseInt(e.target.value, 10);
+                              if (Number.isNaN(parsed)) {
+                                setDiscardAmount(1);
+                              } else {
+                                setDiscardAmount(Math.min(maxDiscardQty, Math.max(1, parsed)));
+                              }
+                            }}
+                            className="h-7 w-12 rounded-full bg-cream text-center text-xs font-black tabular-nums text-espresso outline-none ring-1 ring-dotted-line focus:ring-coral"
+                          />
+                          <button
+                            type="button"
+                            disabled={effectiveDiscardQty >= maxDiscardQty}
+                            onClick={() =>
+                              setDiscardAmount(Math.min(maxDiscardQty, effectiveDiscardQty + 1))
+                            }
+                            aria-label="Increase throw away amount"
+                            className="flex h-7 w-7 items-center justify-center rounded-full bg-slot text-espresso transition hover:bg-slot-ring disabled:opacity-40"
+                          >
+                            <Plus className="h-3.5 w-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            disabled={effectiveDiscardQty >= maxDiscardQty}
+                            onClick={() => setDiscardAmount(maxDiscardQty)}
+                            className="rounded-full bg-coral-soft px-2 py-1 text-[10px] font-extrabold text-coral transition hover:bg-coral hover:text-white disabled:opacity-40"
+                          >
+                            All ({maxDiscardQty})
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        disabled={!isDiscardable}
+                        onClick={() => {
+                          if (!isDiscardable || !activeItem) return;
+                          discardIngredient(activeItem.id, {
+                            isSpoiled: isSpoiledTarget,
+                            quantity: effectiveDiscardQty,
+                          });
+                          setDiscardAmount(1);
+                        }}
+                        title={
+                          isDiscardable
+                            ? `Throw away ${effectiveDiscardQty}× ${activeItem.name}`
+                            : 'Select an ingredient in stock to throw away'
+                        }
+                        className={`cozy-pill min-w-0 flex-1 py-2.5 text-xs ${
+                          isDiscardable ? 'cozy-pill-coral' : 'cozy-pill-soft opacity-60'
+                        }`}
+                      >
+                        <Trash2 className="h-4 w-4 shrink-0" />
+                        <span className="truncate">
+                          {!isDiscardable
+                            ? 'Throw Away'
+                            : `Throw Away ×${effectiveDiscardQty} ${activeItem.name}`}
+                        </span>
+                      </button>
+                      <button
+                        type="button"
+                        disabled={!isDiscardable}
+                        aria-expanded={showAmountPicker && isDiscardable}
+                        onClick={() => setShowAmountPicker((open) => !open)}
+                        title={
+                          isDiscardable
+                            ? `Pick amount to throw away (1–${maxDiscardQty})`
+                            : 'Select an ingredient in stock to pick amount'
+                        }
+                        className={`cozy-pill shrink-0 px-3 py-2.5 text-xs tabular-nums ${
+                          showAmountPicker && isDiscardable
+                            ? 'cozy-pill-dark'
+                            : isDiscardable
+                              ? 'cozy-pill-soft'
+                              : 'cozy-pill-soft opacity-60'
+                        }`}
+                      >
+                        <span>×{effectiveDiscardQty}</span>
+                        {showAmountPicker && isDiscardable ? (
+                          <ChevronDown className="h-3.5 w-3.5" />
+                        ) : (
+                          <ChevronUp className="h-3.5 w-3.5" />
+                        )}
+                      </button>
+                    </div>
+                  </div>
+                );
+              })()}
+              <CozyDrawerControls
+                sortOptions={SORT_OPTIONS}
+                sort={sort}
+                onSortChange={setSort}
+                search={search}
+                onSearchChange={setSearch}
+                filterActive={filterStockOnly}
+                onFilterClick={() => setFilterStockOnly((v) => !v)}
+                filterLabel={
+                  invTab === 'storage'
+                    ? 'Toggle perishables only'
+                    : 'Toggle in-stock items only'
+                }
+              />
+            </div>
           }
         >
           {slotItems.length === 0 ? (
@@ -585,7 +726,10 @@ export default function BottomLeft() {
                   <CozySlot
                     key={entry.key}
                     selected={isSelected}
-                    onClick={() => setSelectedKey(entry.key)}
+                    onClick={() => {
+                      setSelectedKey(entry.key);
+                      setDiscardAmount(1);
+                    }}
                     qty={entry.qty}
                     label={`${entry.name} (${entry.qty})`}
                     dim={!isSpoiled && entry.qty === 0}
