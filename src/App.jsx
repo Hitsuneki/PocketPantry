@@ -390,6 +390,28 @@ export default function App() {
           ) === 1);
       if (response.game?.stateSnapshot) {
         const migrated = migrateSavedState(response.game.stateSnapshot);
+        const grid = migrated.grid.map((row) => row.map((cell) => ({ ...cell })));
+        for (const tile of response.game.tiles || []) {
+          const row = Number(tile.row_index);
+          const col = Number(tile.col_index);
+          const cell = grid[row]?.[col];
+          if (!cell) continue;
+
+          const objectType = tile.object_type || null;
+          const sameObject = cell.objectType === objectType;
+          grid[row][col] = {
+            ...cell,
+            floorSwatch: tile.floor_swatch || cell.floorSwatch,
+            objectType,
+            facing: sameObject ? cell.facing || tile.facing || 'S' : tile.facing || 'S',
+            ...(!sameObject && {
+              applianceState: null,
+              counterState: null,
+              theme_id: null,
+              variant_id: null,
+            }),
+          };
+        }
         const serverGarden = mergeServerGardenData(response.game.garden);
         const serverStains = (Array.isArray(response.game.stains) && response.game.stains.length > 0
           ? response.game.stains.map((s) => ({
@@ -401,6 +423,7 @@ export default function App() {
           : migrated.sparkles).filter((stain) => !['sp_1', 'sp_2'].includes(stain.id));
         setInitialGameState({
           ...migrated,
+          grid,
           player: {
             ...migrated.player,
             ...(response.game.profile?.platinum_coins !== undefined

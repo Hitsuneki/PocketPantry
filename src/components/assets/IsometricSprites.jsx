@@ -809,7 +809,7 @@ export function CustomerCritterSprite({ critterId = 'squirrel', isSeated = false
         height="74"
         alt=""
         draggable="false"
-        className={`shrink-0 object-contain overflow-visible ${isSeated ? '' : 'animate-float-slow'}`}
+        className={`h-[74px] w-[64px] shrink-0 object-contain overflow-visible ${isSeated ? '' : 'animate-float-slow'}`}
       />
     );
   }

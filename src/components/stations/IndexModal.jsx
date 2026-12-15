@@ -92,14 +92,14 @@ function SpecRow({ label, value, accent }) {
   );
 }
 
-export default function IndexModal({ open = true, onClose }) {
+export default function IndexModal({ open = true, onClose, initialTypeId = 'patisserie' }) {
   if (!open) return null;
-  return <IndexModalContent onClose={onClose} />;
+  return <IndexModalContent onClose={onClose} initialTypeId={initialTypeId} />;
 }
 
-function IndexModalContent({ onClose }) {
+function IndexModalContent({ onClose, initialTypeId }) {
   const { state, isAdmin } = useGame();
-  const [activeTypeId, setActiveTypeId] = useState('patisserie');
+  const [activeTypeId, setActiveTypeId] = useState(initialTypeId);
   const [activeCategory, setActiveCategory] = useState('ALL');
   const [whimOnly, setWhimOnly] = useState(false);
   const [search, setSearch] = useState('');

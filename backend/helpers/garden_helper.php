@@ -6,19 +6,19 @@ const GARDEN_TOTEM_ROW = 10;
 const GARDEN_TOTEM_COL = 10;
 
 const GARDEN_SEED_CATALOG = [
-    'seed_honeyberry' => ['ingredientId' => 'honeyberry', 'growSeconds' => 30, 'requiresCold' => 1],
-    'seed_wheat' => ['ingredientId' => 'golden_wheat', 'growSeconds' => 25, 'requiresCold' => 0],
-    'seed_mint' => ['ingredientId' => 'starlight_mint', 'growSeconds' => 35, 'requiresCold' => 1],
-    'seed_starflower' => ['ingredientId' => 'starflower', 'growSeconds' => 40, 'requiresCold' => 0],
-    'seed_mooncap' => ['ingredientId' => 'mooncap', 'growSeconds' => 40, 'requiresCold' => 1],
-    'seed_sunstone' => ['ingredientId' => 'sunstone_fruit', 'growSeconds' => 45, 'requiresCold' => 1],
-    'seed_glowcap' => ['ingredientId' => 'glowcap_mushroom', 'growSeconds' => 45, 'requiresCold' => 1],
-    'seed_lavender' => ['ingredientId' => 'whisper_lavender', 'growSeconds' => 35, 'requiresCold' => 0],
-    'seed_ember_thyme' => ['ingredientId' => 'ember_thyme', 'growSeconds' => 30, 'requiresCold' => 0],
-    'seed_whisper_sage' => ['ingredientId' => 'whisper_sage', 'growSeconds' => 35, 'requiresCold' => 0],
-    'seed_bramble_fig' => ['ingredientId' => 'bramble_fig', 'growSeconds' => 40, 'requiresCold' => 1],
-    'seed_frost_petal' => ['ingredientId' => 'frost_petal', 'growSeconds' => 45, 'requiresCold' => 1],
-    'seed_velvet_morel' => ['ingredientId' => 'velvet_morel', 'growSeconds' => 40, 'requiresCold' => 0],
+    'seed_honeyberry' => ['ingredientId' => 'honeyberry', 'growSeconds' => 36, 'requiresCold' => 1],
+    'seed_wheat' => ['ingredientId' => 'golden_wheat', 'growSeconds' => 30, 'requiresCold' => 0],
+    'seed_mint' => ['ingredientId' => 'starlight_mint', 'growSeconds' => 42, 'requiresCold' => 1],
+    'seed_starflower' => ['ingredientId' => 'starflower', 'growSeconds' => 48, 'requiresCold' => 0],
+    'seed_mooncap' => ['ingredientId' => 'mooncap', 'growSeconds' => 48, 'requiresCold' => 1],
+    'seed_sunstone' => ['ingredientId' => 'sunstone_fruit', 'growSeconds' => 54, 'requiresCold' => 1],
+    'seed_glowcap' => ['ingredientId' => 'glowcap_mushroom', 'growSeconds' => 54, 'requiresCold' => 1],
+    'seed_lavender' => ['ingredientId' => 'whisper_lavender', 'growSeconds' => 42, 'requiresCold' => 0],
+    'seed_ember_thyme' => ['ingredientId' => 'ember_thyme', 'growSeconds' => 36, 'requiresCold' => 0],
+    'seed_whisper_sage' => ['ingredientId' => 'whisper_sage', 'growSeconds' => 42, 'requiresCold' => 0],
+    'seed_bramble_fig' => ['ingredientId' => 'bramble_fig', 'growSeconds' => 48, 'requiresCold' => 1],
+    'seed_frost_petal' => ['ingredientId' => 'frost_petal', 'growSeconds' => 54, 'requiresCold' => 1],
+    'seed_velvet_morel' => ['ingredientId' => 'velvet_morel', 'growSeconds' => 48, 'requiresCold' => 0],
 ];
 
 function deterministicGrassVariant(int $userId, int $row, int $col): int

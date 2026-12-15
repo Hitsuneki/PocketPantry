@@ -493,10 +493,16 @@ export function getStaffAssetUrl(role, staffId) {
 }
 
 export function getCustomerAssetUrl(critterId) {
-  if (critterId === 'still_in_love') {
+  if (critterId === 'squirrel') {
+    return publicAssetUrl('cafe', 'staffs', 'Haru Urara.svg');
+  }
+  if (critterId === 'doe' || critterId === 'hedgehog') {
+    return publicAssetUrl('cafe', 'staffs', 'Admire vega.svg');
+  }
+  if (critterId === 'fox' || critterId === 'still_in_love') {
     return publicAssetUrl('cafe', 'staffs', 'StillInLove.svg');
   }
-  if (critterId === 'oguri_cap') {
+  if (critterId === 'owl' || critterId === 'oguri_cap') {
     return publicAssetUrl('cafe', 'staffs', 'OguriCap.svg');
   }
   return null;

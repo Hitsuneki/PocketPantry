@@ -132,11 +132,11 @@ export const INVENTORY_ITEMS = {
   ],
   spoiled: [],
   seeds: [
-    { id: 'seed_honeyberry', name: 'Honeyberry Sprout', icon: '🌱', qty: 5, note: 'A sweet, hardy berry for the garden.', ingredientId: 'honeyberry', growSeconds: 30 },
-    { id: 'seed_wheat', name: 'Cloud-Wheat Seed', icon: '🌾', qty: 6, note: 'Golden grain ready for a sunny plot.', ingredientId: 'golden_wheat', growSeconds: 25 },
-    { id: 'seed_mint', name: 'Starlight Mint Cutting', icon: '🪴', qty: 4, note: 'A fragrant herb that glimmers at dusk.', ingredientId: 'starlight_mint', growSeconds: 35 },
-    { id: 'seed_ember_thyme', name: 'Ember-Thyme Sprig', icon: '🌱', qty: 2, note: 'Copper savory herb for Hearthcraft pots.', ingredientId: 'ember_thyme', growSeconds: 30 },
-    { id: 'seed_mooncap', name: 'Mooncap Spore', icon: '🍄', qty: 2, note: 'Velvety forest mushroom spore.', ingredientId: 'mooncap', growSeconds: 40 },
+    { id: 'seed_honeyberry', name: 'Honeyberry Sprout', icon: '🌱', qty: 5, note: 'A sweet, hardy berry for the garden.', ingredientId: 'honeyberry', growSeconds: 36 },
+    { id: 'seed_wheat', name: 'Cloud-Wheat Seed', icon: '🌾', qty: 6, note: 'Golden grain ready for a sunny plot.', ingredientId: 'golden_wheat', growSeconds: 30 },
+    { id: 'seed_mint', name: 'Starlight Mint Cutting', icon: '🪴', qty: 4, note: 'A fragrant herb that glimmers at dusk.', ingredientId: 'starlight_mint', growSeconds: 42 },
+    { id: 'seed_ember_thyme', name: 'Ember-Thyme Sprig', icon: '🌱', qty: 2, note: 'Copper savory herb for Hearthcraft pots.', ingredientId: 'ember_thyme', growSeconds: 36 },
+    { id: 'seed_mooncap', name: 'Mooncap Spore', icon: '🍄', qty: 2, note: 'Velvety forest mushroom spore.', ingredientId: 'mooncap', growSeconds: 48 },
   ],
   runes: [
     { id: 'rune_hearth', name: 'Rune of Gentle Flame', icon: '🔥', qty: 3, note: 'Inscribes steady amber heat across Bakery Ovens and Cast-Iron Stoves.' },
@@ -190,12 +190,11 @@ export const PETS_CATALOG = [
 ];
 
 export const CUSTOMER_CRITTERS = [
-  { id: 'squirrel', name: 'Pipkin Squirrel', fur: '#D97706', accent: '#FEF3C7', ear: 'round' },
-  { id: 'owl', name: 'Barnaby Owl', fur: '#78716C', accent: '#FFFBEB', ear: 'tuft' },
-  { id: 'hedgehog', name: 'Hazel Hedgehog', fur: '#92400E', accent: '#FDE68A', ear: 'round' },
-  { id: 'fox', name: 'Milo Fox', fur: '#EA580C', accent: '#FFFBEB', ear: 'pointed' },
-  { id: 'doe', name: 'Clover Doe', fur: '#B45309', accent: '#FEF3C7', ear: 'long' },
-  { id: 'still_in_love', name: 'Still in Love', fur: '#FEE7D8', accent: '#68331F', ear: 'custom' },
+  { id: 'squirrel', name: 'Haru Urara', fur: '#D97706', accent: '#FEF3C7', ear: 'round' },
+  { id: 'owl', name: 'Oguri Cap', fur: '#78716C', accent: '#FFFBEB', ear: 'tuft' },
+  { id: 'hedgehog', name: 'Admire vega', fur: '#92400E', accent: '#FDE68A', ear: 'custom' },
+  { id: 'fox', name: 'Still In Love', fur: '#FEE7D8', accent: '#68331F', ear: 'custom' },
+  { id: 'doe', name: 'Admire Vega', fur: '#B45309', accent: '#FEF3C7', ear: 'long' },
   { id: 'oguri_cap', name: 'Oguri Cap', fur: '#E5E5E5', accent: '#6B7280', ear: 'custom' },
 ];
 

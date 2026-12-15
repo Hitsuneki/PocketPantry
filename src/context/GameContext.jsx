@@ -48,6 +48,9 @@ import { GameContext } from './useGame';
 import { api } from '../services/api';
 
 const CHAIR_FACING_ORDER = ['N', 'W', 'S', 'E'];
+const PRIORITY_CUSTOMER_ORDER = ['fox', 'doe', 'oguri_cap']; // Still In Love -> Admire Vega -> Oguri Cap
+const PASSIVE_CAFE_INCOME_GOLD_PER_MINUTE = 50;
+const PASSIVE_CAFE_INCOME_INTERVAL_MS = 60_000;
 const STORAGE_KEY = 'pocket_pantry_milestone1_v1';
 const WILD_FORAGE_COOLDOWN_MS = 60_000;
 const HARVEST_CROPS = Object.fromEntries(
@@ -532,7 +535,10 @@ export function migrateSavedState(parsed) {
       ...savedInventory,
       ingredients: cleanedIngredients,
       spoiled: recoveredSpoiled,
-      seeds: mergeSavedItems(initial.inventory.seeds, savedInventory.seeds),
+      seeds: mergeSavedItems(initial.inventory.seeds, savedInventory.seeds).map((seed) => {
+        const catalogSeed = EXTRA_SEEDS_CATALOG[seed.id];
+        return catalogSeed ? { ...seed, growSeconds: catalogSeed.growSeconds } : seed;
+      }),
       runes: mergeSavedItems(initial.inventory.runes, savedInventory.runes),
     },
     recipes: initial.recipes.map((recipe) => {
@@ -605,17 +611,22 @@ export function migrateSavedState(parsed) {
         const maxStamina = Math.round(baseStamina * (1 + (level - 1) * 0.01));
         const baseTipsCap = member.baseTipsCap || member.tipsCap || 500;
         const tipsCap = getStaffTipsCap({ ...member, baseTipsCap, level });
+        const stamina = Math.max(0, Math.min(maxStamina, Number(member.stamina ?? maxStamina)));
+        const workedMs = Math.max(0, Number(member.workedMs) || 0);
         return {
           ...member,
           level,
           baseStamina,
           maxStamina,
-          stamina: Math.max(0, Math.min(maxStamina, Number(member.stamina ?? maxStamina))),
+          stamina,
           baseTipsCap,
           tipsCap,
           tipsEarned: Math.max(0, Math.min(tipsCap, Number(member.tipsEarned) || 0)),
-          workedMs: Math.max(0, Number(member.workedMs) || 0),
-          overworked: Boolean(member.overworked),
+          workedMs,
+          overworked: Boolean(member.overworked) && (
+            workedMs >= getOverworkThresholdMs({ level }) ||
+            stamina <= Math.round(maxStamina * OVERWORK_STAMINA_RATIO)
+          ),
           restStartedAt: member.restStartedAt || null,
           restEndsAt: member.restEndsAt || null,
           restStartStamina: member.restStartStamina ?? null,
@@ -637,7 +648,21 @@ export function migrateSavedState(parsed) {
         ? savedMarket.bottomShelf
         : createInitialMarketState().bottomShelf,
     },
-    customers: Array.isArray(parsed.customers) ? parsed.customers : [],
+    customers: Array.isArray(parsed.customers)
+      ? parsed.customers.map((customer) => (
+        customer.critterId === 'squirrel' && customer.name === 'Pipkin Squirrel'
+          ? { ...customer, name: 'Haru Urara' }
+          : customer.critterId === 'doe' && customer.name === 'Clover Doe'
+          ? { ...customer, name: 'Admire Vega' }
+          : customer.critterId === 'hedgehog' && customer.name === 'Hazel Hedgehog'
+            ? { ...customer, name: 'Admire vega' }
+            : customer.critterId === 'fox' && customer.name === 'Milo Fox'
+              ? { ...customer, name: 'Still In Love' }
+              : customer.critterId === 'owl' && customer.name === 'Barnaby Owl'
+                ? { ...customer, name: 'Oguri Cap' }
+                : customer
+      ))
+      : [],
     tasks: Object.fromEntries(
       Object.entries(initial.tasks).map(([tab, defaults]) => {
         const savedById = new Map((savedTasks[tab] || []).map((task) => [task.id, task]));
@@ -831,7 +856,7 @@ function processCustomerPurchaseInState(gameState, customerId, purchasedAt) {
       recipe: gameState.recipes.find((item) => item.id === recipeId),
       quantity,
     }))
-    .filter(({ recipe }) => recipe);
+    .filter(({ recipe }) => recipe && gameState.firstDiscoveries?.[recipe.id]);
 
   if (availableDishes.length === 0) {
     if (guest.thought === 'Browsing...') return { state: gameState, purchase: null };
@@ -945,9 +970,14 @@ function processCustomerPurchaseInState(gameState, customerId, purchasedAt) {
   };
 }
 
-function getCustomerPurchaseDetails(guest, recipes) {
+function getCustomerPurchaseDetails(guest, recipes, firstDiscoveries = {}) {
   if (guest.purchase?.items?.length) {
-    const base = guest.purchase.items.reduce(
+    const items = guest.purchase.items.filter((item) => firstDiscoveries[item.recipeId]);
+    if (items.length === 0) {
+      return { gold: 0, xp: 0, rep: 0, units: 0, items: [], comboBonusGold: 0, isCombo: false };
+    }
+
+    const base = items.reduce(
       (totals, item) => {
         const recipe = recipes.find((entry) => entry.id === item.recipeId);
         const quantity = Math.max(0, item.quantity || 0);
@@ -960,16 +990,22 @@ function getCustomerPurchaseDetails(guest, recipes) {
       },
       { gold: 0, xp: 0, rep: 0, units: 0 }
     );
+    const isCombo =
+      Boolean(guest.purchase.isCombo) && items.length === guest.purchase.items.length;
+    const comboBonusGold = isCombo ? guest.purchase.comboBonusGold || 0 : 0;
     return {
       ...base,
-      gold: base.gold + (guest.purchase.comboBonusGold || 0),
-      comboBonusGold: guest.purchase.comboBonusGold || 0,
-      isCombo: Boolean(guest.purchase.isCombo),
+      gold: base.gold + comboBonusGold,
+      items,
+      comboBonusGold,
+      isCombo,
     };
   }
 
   const legacyRecipe = recipes.find(
-    (recipe) => recipe.id === (guest.servedRecipeId || guest.orderRecipeId)
+    (recipe) =>
+      recipe.id === (guest.servedRecipeId || guest.orderRecipeId) &&
+      firstDiscoveries[recipe.id]
   );
   return legacyRecipe
     ? {
@@ -977,8 +1013,11 @@ function getCustomerPurchaseDetails(guest, recipes) {
         xp: legacyRecipe.xpPerUnit || 1,
         rep: legacyRecipe.repPerUnit || 1,
         units: 1,
+        items: [{ recipeId: legacyRecipe.id, quantity: 1, unitPrice: legacyRecipe.unitPrice || 1 }],
+        comboBonusGold: 0,
+        isCombo: false,
       }
-    : { gold: 0, xp: 0, rep: 0, units: 0 };
+    : { gold: 0, xp: 0, rep: 0, units: 0, items: [], comboBonusGold: 0, isCombo: false };
 }
 
 function getMenuVarietyRep(purchase, recentCafeSales = []) {
@@ -1342,17 +1381,49 @@ function getFoodCategory(recipe) {
   if (recipe?.appliance === 'coffee_machine' || recipe?.fantasyType === 'cauldron_brews') {
     return 'coffee';
   }
+  if (recipe?.fantasyType === 'patisserie') return 'pastry';
   return recipe?.fantasyType === 'hearthcraft' ? 'dish' : 'pantry';
 }
 
-const FOOD_CATEGORY_ORDER = ['coffee', 'dish', 'pantry'];
+const FOOD_CATEGORY_ORDER = ['pastry', 'coffee', 'dish', 'pantry'];
 
 function sortFoodSlots(slots) {
-  return [...slots].sort(
+  const groupedSlots = new Map(FOOD_CATEGORY_ORDER.map((category) => [category, []]));
+  const otherSlots = [];
+  for (const slot of slots) {
+    const categorySlots = groupedSlots.get(slot.category);
+    if (categorySlots) categorySlots.push(slot);
+    else otherSlots.push(slot);
+  }
+
+  for (const categorySlots of groupedSlots.values()) {
+    categorySlots.sort((a, b) => String(a.recipeId).localeCompare(String(b.recipeId)));
+  }
+  otherSlots.sort(
     (a, b) =>
-      FOOD_CATEGORY_ORDER.indexOf(a.category) - FOOD_CATEGORY_ORDER.indexOf(b.category) ||
+      String(a.category).localeCompare(String(b.category)) ||
       String(a.recipeId).localeCompare(String(b.recipeId))
   );
+
+  const sortedSlots = [];
+  // Round-robin categories so brewed drinks cannot fill the tray before pastries.
+  let hasMoreSlots = true;
+  while (hasMoreSlots) {
+    hasMoreSlots = false;
+    for (const category of FOOD_CATEGORY_ORDER) {
+      const nextSlot = groupedSlots.get(category).shift();
+      if (nextSlot) {
+        sortedSlots.push(nextSlot);
+        hasMoreSlots = true;
+      }
+    }
+  }
+  return [...sortedSlots, ...otherSlots];
+}
+
+function normalizeFoodSlot(slot, recipes) {
+  const recipe = recipes.find((entry) => entry.id === slot.recipeId);
+  return recipe ? { ...slot, category: getFoodCategory(recipe) } : slot;
 }
 
 const OPPOSITE_FACING = { N: 'S', S: 'N', E: 'W', W: 'E' };
@@ -1491,6 +1562,7 @@ function getPersistentGameState(state) {
   return {
     ...state,
     customers: [],
+    customerSpawnSeq: 0,
     floatingPopups: [],
     lastCookResult: null,
     lastApothecaryResult: null,
@@ -1576,6 +1648,7 @@ export function GameProvider({ children, initialState, isAdmin = false, hasDevAc
   const lastPollinatorWaterAtRef = useRef(0);
   const lastPersistedStateRef = useRef('');
   const simTickRef = useRef(0);
+  const passiveCafeIncomeElapsedMsRef = useRef(0);
 
   const pushToast = useCallback((message, tone = 'amber') => {
     setToast({ id: Date.now(), message, tone });
@@ -1659,6 +1732,33 @@ export function GameProvider({ children, initialState, isAdmin = false, hasDevAc
     return () => clearInterval(interval);
   }, []);
 
+  useEffect(() => {
+    if (state.cafeOpen === false) return undefined;
+
+    let lastAccruedAt = Date.now();
+    const interval = setInterval(() => {
+      const nowTs = Date.now();
+      passiveCafeIncomeElapsedMsRef.current += nowTs - lastAccruedAt;
+      lastAccruedAt = nowTs;
+
+      const earnedMinutes = Math.floor(
+        passiveCafeIncomeElapsedMsRef.current / PASSIVE_CAFE_INCOME_INTERVAL_MS
+      );
+      if (earnedMinutes === 0) return;
+
+      passiveCafeIncomeElapsedMsRef.current -= earnedMinutes * PASSIVE_CAFE_INCOME_INTERVAL_MS;
+      setState((prev) => ({
+        ...prev,
+        player: {
+          ...prev.player,
+          gold: prev.player.gold + earnedMinutes * PASSIVE_CAFE_INCOME_GOLD_PER_MINUTE,
+        },
+      }));
+    }, 1000);
+
+    return () => clearInterval(interval);
+  }, [state.cafeOpen]);
+
   // Unified Café Simulation & Market Restock Tick (every 1.5s)
   useEffect(() => {
     const simInterval = setInterval(() => {
@@ -1675,6 +1775,7 @@ export function GameProvider({ children, initialState, isAdmin = false, hasDevAc
         let nextGardenTiles = prev.gardenTiles || {};
         let nextRoster = prev.staffRoster;
         let nextCustomers = [...(prev.customers || [])];
+        let nextCustomerSpawnSeq = Number(prev.customerSpawnSeq) || 0;
         let nextPopups = (prev.floatingPopups || []).filter((p) => p.expiresAt > tickNow);
         let nextMarket = prev.market;
 
@@ -1755,8 +1856,8 @@ export function GameProvider({ children, initialState, isAdmin = false, hasDevAc
         const addStaffTips = (staffId, tipAmount, nextStatus) => {
           nextRoster = nextRoster.map((m) => {
             if (m.id !== staffId) return m;
-            const nextStamina = Math.max(0, (m.stamina ?? m.maxStamina ?? 100) - 2);
             const maxStam = m.maxStamina || 100;
+            const nextStamina = +Math.max(0, (m.stamina ?? maxStam) - 2).toFixed(2);
             const hitLowStamina = nextStamina <= Math.round(maxStam * OVERWORK_STAMINA_RATIO);
             const updated = applyStaffXpAndLevel(
               {
@@ -1811,15 +1912,19 @@ export function GameProvider({ children, initialState, isAdmin = false, hasDevAc
           if (isCafeOpen && assignedStaffIds.includes(member.id) && member.status !== 'Resting') {
             const nextWorkedMs = (member.workedMs || 0) + SIM_TICK_MS;
             const maxStam = member.maxStamina || 100;
+            const thresholdMs = getOverworkThresholdMs(member);
+            const passiveDrain = (maxStam * SIM_TICK_MS) / Math.max(SIM_TICK_MS, thresholdMs);
+            const nextStamina = +Math.max(0, (member.stamina ?? maxStam) - passiveDrain).toFixed(2);
             const becameOverworked =
               !member.overworked &&
-              (nextWorkedMs >= getOverworkThresholdMs(member) ||
-                (member.stamina ?? maxStam) <= Math.round(maxStam * OVERWORK_STAMINA_RATIO));
+              (nextWorkedMs >= thresholdMs ||
+                nextStamina <= Math.round(maxStam * OVERWORK_STAMINA_RATIO));
             if (becameOverworked && member.tile) {
               addPopup(member.tile.row, member.tile.col, `${member.name.split(' ')[0]} is Overworked!`, 'rose');
             }
             return {
               ...member,
+              stamina: nextStamina,
               workedMs: nextWorkedMs,
               overworked: Boolean(member.overworked || becameOverworked),
             };
@@ -2121,7 +2226,11 @@ export function GameProvider({ children, initialState, isAdmin = false, hasDevAc
             );
             if (freeChairs.length > 0) {
               const chosenChair = freeChairs[Math.floor(Math.random() * freeChairs.length)];
-              const critter = CUSTOMER_CRITTERS[Math.floor(Math.random() * CUSTOMER_CRITTERS.length)];
+              const priorityId = PRIORITY_CUSTOMER_ORDER[nextCustomerSpawnSeq];
+              const critter =
+                (priorityId && CUSTOMER_CRITTERS.find((c) => c.id === priorityId)) ||
+                CUSTOMER_CRITTERS[Math.floor(Math.random() * CUSTOMER_CRITTERS.length)];
+              nextCustomerSpawnSeq += 1;
               nextCustomers.push({
                 id: `cust_${tickNow}_${Math.random().toString(36).slice(2, 6)}`,
                 critterId: critter.id,
@@ -2457,7 +2566,9 @@ export function GameProvider({ children, initialState, isAdmin = false, hasDevAc
 
           activeWaiters.forEach((waiter, waiterIdx) => {
             let waiterLiveTile = waiter.tile || { row: 3, col: 4 };
-            let waiterCarrySlots = (waiter.carrySlots || []).map((slot) => ({ ...slot }));
+            let waiterCarrySlots = (waiter.carrySlots || []).map((slot) =>
+              normalizeFoodSlot(slot, prev.recipes)
+            );
             const { slots: carryLimit, perSlot: perSlotLimit } = getWaiterCarryLimits(waiter);
             const canTakeFromSlot = (slot) => {
               if (slot.quantity <= 0) return false;
@@ -2590,7 +2701,9 @@ export function GameProvider({ children, initialState, isAdmin = false, hasDevAc
                       waiterLiveTile.col === loadableCounter.col);
                 }
                 if (atCounter) {
-                  const foodSlots = [...(nextGrid[loadableCounter.counterRow][loadableCounter.counterCol].counterState?.foodSlots || [])];
+                  const foodSlots = (
+                    nextGrid[loadableCounter.counterRow][loadableCounter.counterCol].counterState?.foodSlots || []
+                  ).map((slot) => normalizeFoodSlot(slot, prev.recipes));
                   const remainingSlots = [];
                   for (const slot of foodSlots) {
                     if (!canTakeFromSlot(slot)) {
@@ -2729,13 +2842,12 @@ export function GameProvider({ children, initialState, isAdmin = false, hasDevAc
 
                 // Transaction finished processing — claim payment now!
                 playSfx('collection', prev.settings);
-                const purchase = getCustomerPurchaseDetails(jobGuest, prev.recipes);
-                const varietyRep = getMenuVarietyRep(
-                  jobGuest.purchase || {
-                    items: [{ recipeId: jobGuest.servedRecipeId || jobGuest.orderRecipeId }],
-                  },
-                  nextCafeSales
+                const purchase = getCustomerPurchaseDetails(
+                  jobGuest,
+                  prev.recipes,
+                  prev.firstDiscoveries
                 );
+                const varietyRep = getMenuVarietyRep(purchase, nextCafeSales);
                 nextCafeSales = varietyRep.recentCafeSales;
                 const cashierStats = getStaffEffectiveStats(cashier);
                 const earnedGold = Math.round(
@@ -2743,7 +2855,7 @@ export function GameProvider({ children, initialState, isAdmin = false, hasDevAc
                 );
                 const whimTrack = trackChefsWhimSale(
                   nextChefsWhim,
-                  jobGuest.purchase?.items,
+                  purchase.items,
                   prev.recipes
                 );
                 nextChefsWhim = whimTrack.chefsWhim;
@@ -2937,6 +3049,7 @@ export function GameProvider({ children, initialState, isAdmin = false, hasDevAc
           chefsWhim: nextChefsWhim,
           staffRoster: nextRoster,
           customers: nextCustomers,
+          customerSpawnSeq: nextCustomerSpawnSeq,
           floatingPopups: nextPopups,
           market: nextMarket,
         };
@@ -3283,12 +3396,14 @@ export function GameProvider({ children, initialState, isAdmin = false, hasDevAc
       );
 
       playSfx('rotate', prev.settings);
+      api.post('/cafe/save_tile.php', { action: 'rotate', row, col, facing: nextFacing })
+        .catch((error) => pushToast(error.message || 'Could not save furniture rotation.', 'rose'));
       return {
         ...prev,
         grid: nextGrid,
       };
     });
-  }, []);
+  }, [pushToast]);
 
   const setFloorSwatch = useCallback((row, col, swatchId) => {
     setState((prev) => {
@@ -3758,7 +3873,9 @@ export function GameProvider({ children, initialState, isAdmin = false, hasDevAc
               capacity: m.capacity + (member.hired ? 1 : 0),
               baseStamina,
               maxStamina,
-              stamina: maxStamina,
+              stamina: member.hired
+                ? Math.max(0, Math.min(maxStamina, Number(m.stamina ?? maxStamina)))
+                : maxStamina,
               baseTipsCap,
               tipsCap,
               restStartedAt: null,
@@ -3925,6 +4042,7 @@ export function GameProvider({ children, initialState, isAdmin = false, hasDevAc
       return {
         ...prev,
         cafeOpen: nextOpen,
+        ...(nextOpen ? { customerSpawnSeq: 0 } : {}),
       };
     });
   }, [pushToast]);
@@ -4023,13 +4141,12 @@ export function GameProvider({ children, initialState, isAdmin = false, hasDevAc
           pushToast('Missing Counter — checkout disabled!', 'rose');
           return prev;
         }
-        const purchase = getCustomerPurchaseDetails(guest, prev.recipes);
-        const varietyRep = getMenuVarietyRep(
-          guest.purchase || {
-            items: [{ recipeId: guest.servedRecipeId || guest.orderRecipeId }],
-          },
-          prev.recentCafeSales
+        const purchase = getCustomerPurchaseDetails(
+          guest,
+          prev.recipes,
+          prev.firstDiscoveries
         );
+        const varietyRep = getMenuVarietyRep(purchase, prev.recentCafeSales);
         const pet = prev.pets.find((p) => p.id === prev.equippedPetId);
         const petGoldPct = pet?.bonusType === 'gold' ? pet.bonusPct : 0;
         const petRepMult = pet?.bonusType === 'rep' ? 1 + pet.bonusPct / 100 : 1;
@@ -4045,7 +4162,7 @@ export function GameProvider({ children, initialState, isAdmin = false, hasDevAc
         );
 
         const earnedGold = Math.round(purchase.gold * (1 + (petGoldPct + cashierGoldPct) / 100));
-        const whimTrack = trackChefsWhimSale(prev.chefsWhim, guest.purchase?.items, prev.recipes);
+        const whimTrack = trackChefsWhimSale(prev.chefsWhim, purchase.items, prev.recipes);
         const ecoStatus = getGardenEcosystemStatus(prev.gardenTiles, prev.inventory?.seeds, checkoutTime);
         const spatial = getCafeSpatialBonuses(prev);
         const harmonyMult = 1 + (spatial.themeHarmony.repBonusPct || 0) / 100;
@@ -5261,6 +5378,70 @@ export function GameProvider({ children, initialState, isAdmin = false, hasDevAc
     });
   }, [pushToast]);
 
+  const discardIngredient = useCallback(
+    (itemId, { isSpoiled = false, quantity = 1 } = {}) => {
+      setState((prev) => {
+        if (isSpoiled) {
+          const target = (prev.inventory?.spoiled || []).find((entry) => entry.id === itemId);
+          if (!target) return prev;
+          const currentQty = Math.max(1, Number(target.qty) || 1);
+          const removeQty =
+            quantity === 'all'
+              ? currentQty
+              : Math.min(currentQty, Math.max(1, Math.floor(Number(quantity) || 1)));
+          const remaining = Math.max(0, currentQty - removeQty);
+          playSfx('pop', prev.settings);
+          pushToast(`Threw away ${removeQty}× ${target.name}.`, 'amber');
+          return {
+            ...prev,
+            inventory: {
+              ...prev.inventory,
+              spoiled: remaining === 0
+                ? (prev.inventory.spoiled || []).filter((entry) => entry.id !== itemId)
+                : (prev.inventory.spoiled || []).map((entry) =>
+                    entry.id === itemId ? { ...entry, qty: remaining } : entry
+                  ),
+            },
+          };
+        }
+
+        const target = (prev.inventory?.ingredients || []).find((entry) => entry.id === itemId);
+        if (!target || (target.qty || 0) <= 0) {
+          playSfx('error', prev.settings);
+          pushToast('No stock left to throw away!', 'rose');
+          return prev;
+        }
+
+        const removeQty =
+          quantity === 'all'
+            ? target.qty
+            : Math.min(target.qty, Math.max(1, Math.floor(Number(quantity) || 1)));
+        const remaining = Math.max(0, target.qty - removeQty);
+
+        playSfx('pop', prev.settings);
+        pushToast(`Threw away ${removeQty}× ${target.name}.`, 'amber');
+
+        return {
+          ...prev,
+          inventory: {
+            ...prev.inventory,
+            ingredients: (prev.inventory.ingredients || []).map((entry) =>
+              entry.id === itemId
+                ? {
+                    ...entry,
+                    qty: remaining,
+                    freshness: remaining === 0 ? 100 : entry.freshness,
+                    expiresAt: remaining === 0 ? null : entry.expiresAt,
+                  }
+                : entry
+            ),
+          },
+        };
+      });
+    },
+    [pushToast]
+  );
+
   const restockIngredient = useCallback(
     (ingId) => {
       setState((prev) => {
@@ -6090,6 +6271,7 @@ export function GameProvider({ children, initialState, isAdmin = false, hasDevAc
     unlockRecipe,
     moveIngredientStorage,
     compostSpoiledFood,
+    discardIngredient,
     restockIngredient,
     setActiveMode,
     setKitchenSubView,
