@@ -30,9 +30,20 @@ import {
 } from '../data/gardenCatalog';
 import { CUSTOMIZATION_THEMES, FLOOR_SWATCHES, THEMED_PLACEABLE_ITEMS, WALL_SWATCHES } from '../data/cafeCustomizationCatalog';
 import { COOK_RECIPES, sortItemIds } from '../data/recipes';
-import { evaluateCafeSeating, getAdjacentTile, isChairValid } from '../utils/seatingValidator';
+import { evaluateCafeSeating, getAdjacentTile, getConnectedTableDeliverySpots, isChairValid } from '../utils/seatingValidator';
 import { playSfx } from '../utils/soundFx';
 import { getWaiterCarryLimits } from '../utils/staffCarry';
+import {
+  CASHIER_PROCESS_TICKS,
+  OVERWORK_STAMINA_RATIO,
+  SIM_TICK_MS,
+  getOverworkThresholdMs,
+  getStaffEffectiveStats,
+  getStaffIncentiveAmount,
+  getStaffRestDurationMs,
+  getStaffTipsCap,
+  getStaminaRecoveryCost,
+} from '../utils/staffMechanics';
 import { GameContext } from './useGame';
 import { api } from '../services/api';
 
@@ -418,12 +429,16 @@ function applyStaffXpAndLevel(member, addedXp) {
     level += 1;
   }
   const maxStamina = Math.round(baseStamina * (1 + (level - 1) * 0.01));
+  const baseTipsCap = member.baseTipsCap || member.tipsCap || 500;
+  const tipsCap = getStaffTipsCap({ ...member, baseTipsCap, level });
   return {
     ...member,
     level,
     staffXp,
     baseStamina,
     maxStamina,
+    baseTipsCap,
+    tipsCap,
     stamina: Math.min(maxStamina, member.stamina ?? maxStamina),
   };
 }
@@ -568,19 +583,43 @@ export function migrateSavedState(parsed) {
             ])
           )
         : {},
+    cafeOpen: parsed.cafeOpen !== false,
     staffRoster: (savedRoster
       ? initial.staffRoster.map((def) => {
           const found = savedRoster.find((s) => s.id === def.id);
-          return found ? { ...def, ...found } : def;
+          return found
+            ? {
+                ...def,
+                ...found,
+                name:
+                  ['staff_pip', 'staff_sage', 'staff_oatmeal', 'staff_maple'].includes(def.id)
+                    ? def.name
+                    : found.name || def.name,
+                baseTipsCap: def.baseTipsCap || def.tipsCap || 500,
+              }
+            : def;
         })
       : initial.staffRoster).map((member) => {
         const level = Math.min(MAX_STAFF_LEVEL, Math.max(1, Number(member.level) || 1));
         const baseStamina = member.baseStamina || 100;
+        const maxStamina = Math.round(baseStamina * (1 + (level - 1) * 0.01));
+        const baseTipsCap = member.baseTipsCap || member.tipsCap || 500;
+        const tipsCap = getStaffTipsCap({ ...member, baseTipsCap, level });
         return {
           ...member,
           level,
           baseStamina,
-          maxStamina: Math.round(baseStamina * (1 + (level - 1) * 0.01)),
+          maxStamina,
+          stamina: Math.max(0, Math.min(maxStamina, Number(member.stamina ?? maxStamina))),
+          baseTipsCap,
+          tipsCap,
+          tipsEarned: Math.max(0, Math.min(tipsCap, Number(member.tipsEarned) || 0)),
+          workedMs: Math.max(0, Number(member.workedMs) || 0),
+          overworked: Boolean(member.overworked),
+          restStartedAt: member.restStartedAt || null,
+          restEndsAt: member.restEndsAt || null,
+          restStartStamina: member.restStartStamina ?? null,
+          checkoutJob: null,
         };
       }),
     staffSlots: {
@@ -1160,6 +1199,79 @@ function findNextBfsStep(
   return bestFallback || { row: fromRow, col: fromCol, arrived: false };
 }
 
+/**
+ * Shortest-path BFS from (fromRow, fromCol) to ANY walkable goal tile in goalSpots.
+ * Used for connected-table waiter delivery so waiters route to the nearest
+ * accessible side of any table in a connected group without getting stuck.
+ */
+function findNextBfsStepToAnyTarget(grid, fromRow, fromCol, goalSpots = []) {
+  if (!isValidCafeCoord(fromRow, fromCol) || goalSpots.length === 0) {
+    return { row: fromRow, col: fromCol, arrived: false, reachable: false, distance: Infinity, spot: null };
+  }
+
+  const goalByKey = new Map();
+  for (const spot of goalSpots) {
+    if (isWalkableCafeTile(grid, spot.row, spot.col)) {
+      goalByKey.set(`${spot.row},${spot.col}`, spot);
+    }
+  }
+  if (goalByKey.size === 0) {
+    return { row: fromRow, col: fromCol, arrived: false, reachable: false, distance: Infinity, spot: null };
+  }
+
+  const startKey = `${fromRow},${fromCol}`;
+  if (goalByKey.has(startKey)) {
+    return {
+      row: fromRow,
+      col: fromCol,
+      arrived: true,
+      reachable: true,
+      distance: 0,
+      spot: goalByKey.get(startKey),
+    };
+  }
+
+  const visited = new Set([startKey]);
+  const firstStep = new Map();
+  const queue = [{ row: fromRow, col: fromCol, dist: 0 }];
+
+  while (queue.length > 0) {
+    const curr = queue.shift();
+    for (const [dr, dc] of ORTHO_WALK_DIRS) {
+      const nr = curr.row + dr;
+      const nc = curr.col + dc;
+      if (!isWalkableCafeTile(grid, nr, nc)) continue;
+      const nKey = `${nr},${nc}`;
+      if (visited.has(nKey)) continue;
+
+      visited.add(nKey);
+      const initialMove =
+        curr.row === fromRow && curr.col === fromCol
+          ? { row: nr, col: nc }
+          : firstStep.get(`${curr.row},${curr.col}`);
+      firstStep.set(nKey, initialMove);
+
+      if (goalByKey.has(nKey)) {
+        const nextCell = initialMove || { row: nr, col: nc };
+        const nextKey = `${nextCell.row},${nextCell.col}`;
+        const arrivedSpot = goalByKey.get(nextKey) || null;
+        return {
+          row: nextCell.row,
+          col: nextCell.col,
+          arrived: Boolean(arrivedSpot),
+          reachable: true,
+          distance: curr.dist + 1,
+          spot: arrivedSpot || goalByKey.get(nKey),
+        };
+      }
+
+      queue.push({ row: nr, col: nc, dist: curr.dist + 1 });
+    }
+  }
+
+  return { row: fromRow, col: fromCol, arrived: false, reachable: false, distance: Infinity, spot: null };
+}
+
 const APPLIANCE_FACING_CYCLE = ['N', 'E', 'S', 'W'];
 
 /**
@@ -1463,6 +1575,7 @@ export function GameProvider({ children, initialState, isAdmin = false, hasDevAc
   const lastGardenSyncAtRef = useRef(0);
   const lastPollinatorWaterAtRef = useRef(0);
   const lastPersistedStateRef = useRef('');
+  const simTickRef = useRef(0);
 
   const pushToast = useCallback((message, tone = 'amber') => {
     setToast({ id: Date.now(), message, tone });
@@ -1550,7 +1663,9 @@ export function GameProvider({ children, initialState, isAdmin = false, hasDevAc
   useEffect(() => {
     const simInterval = setInterval(() => {
       const tickNow = Date.now();
+      const simTick = ++simTickRef.current;
       setState((prev) => {
+        const isCafeOpen = prev.cafeOpen !== false;
         let nextGrid = prev.grid;
         let nextPlayer = prev.player;
         let nextSparkles = prev.sparkles;
@@ -1638,21 +1753,80 @@ export function GameProvider({ children, initialState, isAdmin = false, hasDevAc
         };
 
         const addStaffTips = (staffId, tipAmount, nextStatus) => {
-          nextRoster = nextRoster.map((m) =>
-            m.id === staffId
-              ? applyStaffXpAndLevel(
-                  {
-                    ...m,
-                    status: nextStatus,
-                    tasksCompleted: m.tasksCompleted + 1,
-                    tipsEarned: Math.min(m.tipsCap, m.tipsEarned + tipAmount),
-                    stamina: Math.max(15, m.stamina - 2),
-                  },
-                  12
-                )
-              : m
-          );
+          nextRoster = nextRoster.map((m) => {
+            if (m.id !== staffId) return m;
+            const nextStamina = Math.max(0, (m.stamina ?? m.maxStamina ?? 100) - 2);
+            const maxStam = m.maxStamina || 100;
+            const hitLowStamina = nextStamina <= Math.round(maxStam * OVERWORK_STAMINA_RATIO);
+            const updated = applyStaffXpAndLevel(
+              {
+                ...m,
+                status: nextStatus,
+                tasksCompleted: m.tasksCompleted + 1,
+                stamina: nextStamina,
+                overworked: Boolean(m.overworked || hitLowStamina),
+              },
+              12
+            );
+            const dynamicCap = getStaffTipsCap(updated);
+            return {
+              ...updated,
+              tipsCap: dynamicCap,
+              tipsEarned: Math.min(dynamicCap, (updated.tipsEarned || 0) + Math.max(0, tipAmount)),
+            };
+          });
         };
+
+        const canStaffMoveThisTick = (member) => !member?.overworked || simTick % 2 === 0;
+
+        // 0) Advance Staff Rest Countdowns & Overwork Fatigue
+        const assignedStaffIds = getAssignedStaffIds(prev.staffSlots || {});
+        nextRoster = nextRoster.map((member) => {
+          if (!member.hired) return member;
+          if (member.status === 'Resting' && member.restEndsAt) {
+            if (tickNow >= member.restEndsAt) {
+              return {
+                ...member,
+                stamina: member.maxStamina,
+                overworked: false,
+                workedMs: 0,
+                restStartedAt: null,
+                restEndsAt: null,
+                restStartStamina: null,
+                checkoutJob: null,
+                status: assignedStaffIds.includes(member.id) ? 'Working' : 'Ready',
+              };
+            }
+            const startAt = member.restStartedAt || (member.restEndsAt - getStaffRestDurationMs(member));
+            const duration = Math.max(1000, member.restEndsAt - startAt);
+            const progress = Math.max(0, Math.min(1, (tickNow - startAt) / duration));
+            const startStamina = member.restStartStamina ?? member.stamina ?? 0;
+            const recoveredStamina = Math.round(startStamina + (member.maxStamina - startStamina) * progress);
+            return {
+              ...member,
+              stamina: Math.max(member.stamina ?? 0, Math.min(member.maxStamina, recoveredStamina)),
+            };
+          }
+
+          if (isCafeOpen && assignedStaffIds.includes(member.id) && member.status !== 'Resting') {
+            const nextWorkedMs = (member.workedMs || 0) + SIM_TICK_MS;
+            const maxStam = member.maxStamina || 100;
+            const becameOverworked =
+              !member.overworked &&
+              (nextWorkedMs >= getOverworkThresholdMs(member) ||
+                (member.stamina ?? maxStam) <= Math.round(maxStam * OVERWORK_STAMINA_RATIO));
+            if (becameOverworked && member.tile) {
+              addPopup(member.tile.row, member.tile.col, `${member.name.split(' ')[0]} is Overworked!`, 'rose');
+            }
+            return {
+              ...member,
+              workedMs: nextWorkedMs,
+              overworked: Boolean(member.overworked || becameOverworked),
+            };
+          }
+
+          return member;
+        });
 
         const moveStaffMember = (staffId, nextTile, nextStatus) => {
           nextRoster = nextRoster.map((m) =>
@@ -1675,6 +1849,19 @@ export function GameProvider({ children, initialState, isAdmin = false, hasDevAc
         const setStaffCounterTarget = (staffId, counterTarget) => {
           nextRoster = nextRoster.map((m) =>
             m.id === staffId ? { ...m, counterTarget } : m
+          );
+        };
+
+        const setStaffCheckoutJob = (staffId, checkoutJob, nextStatus, nextTile) => {
+          nextRoster = nextRoster.map((m) =>
+            m.id === staffId
+              ? {
+                  ...m,
+                  checkoutJob,
+                  status: nextStatus ?? m.status,
+                  tile: nextTile || m.tile,
+                }
+              : m
           );
         };
 
@@ -1763,6 +1950,17 @@ export function GameProvider({ children, initialState, isAdmin = false, hasDevAc
           }
 
           if (cust.state === 'entering') {
+            if (!isCafeOpen) {
+              if (prev.exitPos) {
+                updatedCustomers.push({
+                  ...cust,
+                  state: 'leaving',
+                  leavingAt: tickNow,
+                  thought: 'Closed — see you soon!',
+                });
+              }
+              continue;
+            }
             const stillValid = isChairValid(nextGrid, cust.seatRow, cust.seatCol);
             if (!stillValid) continue;
             const nextPos = findNextBfsStep(
@@ -1799,6 +1997,17 @@ export function GameProvider({ children, initialState, isAdmin = false, hasDevAc
           }
 
           if (cust.state === 'seated') {
+            if (!isCafeOpen) {
+              if (prev.exitPos) {
+                updatedCustomers.push({
+                  ...cust,
+                  state: 'leaving',
+                  leavingAt: tickNow,
+                  thought: 'Closed — see you soon!',
+                });
+              }
+              continue;
+            }
             if (!isChairValid(nextGrid, cust.seatRow, cust.seatCol)) continue;
             updatedCustomers.push(cust);
             continue;
@@ -1902,9 +2111,9 @@ export function GameProvider({ children, initialState, isAdmin = false, hasDevAc
         }
         nextCustomers = updatedCustomers;
 
-        // 4) Spawn New Forest Critter Customers (only when Entrance & Exit placed)
+        // 4) Spawn New Forest Critter Customers (only when Café is Open and Entrance & Exit placed)
         const maxGuests = Math.min(validChairs.length, 6);
-        if (spatial.entranceReady && nextCustomers.length < maxGuests) {
+        if (isCafeOpen && spatial.entranceReady && nextCustomers.length < maxGuests) {
           const spawnChance = Math.min(0.65, 0.22 + validChairs.length * 0.06 + nextPlayer.reputation * 0.003);
           if (Math.random() < spawnChance) {
             const freeChairs = validChairs.filter(
@@ -1941,7 +2150,7 @@ export function GameProvider({ children, initialState, isAdmin = false, hasDevAc
         const petXpPct = equippedPet?.bonusType === 'xp' ? equippedPet.bonusPct : 0;
         const walkCadence = Math.floor(tickNow / 1500) % 2 === 0;
 
-        // 5a) Maid walks one tile per tick, then sweeps only while standing on the stain.
+        // 5a) Maid walks one tile per tick (half speed if overworked), then sweeps only while standing on the stain.
         // A sweep takes several ticks, so the crumb stays until she finishes.
         const MAID_SWEEP_TICKS = 3;
         if (activeMaids.length > 0) {
@@ -1956,6 +2165,7 @@ export function GameProvider({ children, initialState, isAdmin = false, hasDevAc
 
           activeMaids.forEach((maid, maidIdx) => {
             const currTile = maid.tile || { row: 4, col: 5 };
+            const maidStats = getStaffEffectiveStats(maid);
             const onStain = (stain) => stain && currTile.row === stain.row && currTile.col === stain.col;
             const activeSweep = maid.sweepJob?.stainId
               ? nextSparkles.find((stain) => stain.id === maid.sweepJob.stainId)
@@ -1976,11 +2186,11 @@ export function GameProvider({ children, initialState, isAdmin = false, hasDevAc
                 col: activeSweep.col,
                 stainKey: activeSweep.id,
               }).catch(() => {});
-              const gainedGold = (maid.cleanGold || 12) + (maid.level - 1) * 3;
-              const gainedRep = Math.max(1, Math.round(((maid.cleanRep || 2) + (maid.level - 1)) * petRepMult));
+              const gainedGold = maidStats.cleanGold;
+              const gainedRep = Math.max(1, Math.round(maidStats.cleanRep * petRepMult));
               nextPlayer = applyProgression(nextPlayer, gainedGold, 5, gainedRep);
               nextStats = { ...nextStats, sparklesCleaned: nextStats.sparklesCleaned + 1 };
-              addStaffTips(maid.id, 4 + maid.level, 'Cleaning');
+              addStaffTips(maid.id, getStaffIncentiveAmount(maid), 'Cleaning');
               addPopup(activeSweep.row, activeSweep.col, `+${gainedGold}G +${gainedRep} Rep!`, 'emerald');
               updateMaid(maid.id, currTile, 'Cleaning', null);
               return;
@@ -1992,7 +2202,11 @@ export function GameProvider({ children, initialState, isAdmin = false, hasDevAc
                 isWalkableCafeTile(nextGrid, stain.row, stain.col)
             );
             if (availableStains.length === 0) {
-              if (walkCadence) {
+              if (!isCafeOpen) {
+                updateMaid(maid.id, currTile, 'Idle', null);
+                return;
+              }
+              if (walkCadence && canStaffMoveThisTick(maid)) {
                 const patrolTarget = pickPatrolWaypoint(nextGrid, maidIdx, tickNow, 3);
                 if (patrolTarget) {
                   const step = findNextBfsStep(
@@ -2019,6 +2233,11 @@ export function GameProvider({ children, initialState, isAdmin = false, hasDevAc
 
             if (onStain(targetStain)) {
               updateMaid(maid.id, currTile, 'Sweeping', { stainId: targetStain.id, ticks: 1 });
+              return;
+            }
+
+            if (!canStaffMoveThisTick(maid)) {
+              updateMaid(maid.id, currTile, 'Walking', null);
               return;
             }
 
@@ -2062,6 +2281,8 @@ export function GameProvider({ children, initialState, isAdmin = false, hasDevAc
           !!stand && tile.row === stand.row && tile.col === stand.col;
         const slotIsReady = (slot) => slot.recipeId && slot.completesAt && tickNow >= slot.completesAt;
         const slotIsCooking = (slot) => slot.recipeId && slot.completesAt && tickNow < slot.completesAt;
+        const claimedReadyAppliances = new Set();
+        const claimedHomeAppliances = new Set();
 
         activeChefs.forEach((chef) => {
           const currentTile = chef.tile || { row: 1, col: 5 };
@@ -2087,6 +2308,10 @@ export function GameProvider({ children, initialState, isAdmin = false, hasDevAc
             const atCounter =
               currentTile.row === counterSpot.row && currentTile.col === counterSpot.col;
             if (!atCounter) {
+              if (!canStaffMoveThisTick(chef)) {
+                moveStaffMember(chef.id, currentTile, 'Delivering Food');
+                return;
+              }
               const step = findNextBfsStep(
                 nextGrid,
                 currentTile.row,
@@ -2117,7 +2342,7 @@ export function GameProvider({ children, initialState, isAdmin = false, hasDevAc
             }
             setStaffCarrySlots(chef.id, []);
             setStaffCounterTarget(chef.id, null);
-            addStaffTips(chef.id, 4 + chef.level, 'Stocking Counter');
+            addStaffTips(chef.id, getStaffIncentiveAmount(chef), 'Stocking Counter');
             nextStats = {
               ...nextStats,
               dishesStocked: (nextStats.dishesStocked || 0) + carrySlots.length,
@@ -2126,14 +2351,22 @@ export function GameProvider({ children, initialState, isAdmin = false, hasDevAc
             return;
           }
 
-          const readyStation = listApplianceStations(
+          const readyStations = listApplianceStations(
             nextGrid,
             currentTile.row,
             currentTile.col,
             (cell) => cell.applianceState.slots.some(slotIsReady)
-          )[0];
+          );
+          const readyStation =
+            readyStations.find((st) => !claimedReadyAppliances.has(`${st.row},${st.col}`)) ||
+            readyStations[0];
           if (readyStation) {
+            claimedReadyAppliances.add(`${readyStation.row},${readyStation.col}`);
             if (!chefIsOnStand(currentTile, readyStation.stand)) {
+              if (!canStaffMoveThisTick(chef)) {
+                moveStaffMember(chef.id, currentTile, 'Walking to Appliance');
+                return;
+              }
               const step = findNextBfsStep(
                 nextGrid,
                 currentTile.row,
@@ -2178,18 +2411,33 @@ export function GameProvider({ children, initialState, isAdmin = false, hasDevAc
             return;
           }
 
-          const cookingStation = listApplianceStations(
+          if (!isCafeOpen) {
+            moveStaffMember(chef.id, currentTile, 'Idle');
+            return;
+          }
+
+          const cookingStations = listApplianceStations(
             nextGrid,
             currentTile.row,
             currentTile.col,
             (cell) => cell.applianceState.slots.some(slotIsCooking)
-          )[0];
+          );
+          const allStations = listApplianceStations(nextGrid, currentTile.row, currentTile.col);
+          const cookingStation =
+            cookingStations.find((st) => !claimedHomeAppliances.has(`${st.row},${st.col}`)) ||
+            cookingStations[0];
           const homeStation =
             cookingStation ||
-            listApplianceStations(nextGrid, currentTile.row, currentTile.col)[0];
+            allStations.find((st) => !claimedHomeAppliances.has(`${st.row},${st.col}`)) ||
+            allStations[0];
           if (!homeStation) return;
+          claimedHomeAppliances.add(`${homeStation.row},${homeStation.col}`);
           if (chefIsOnStand(currentTile, homeStation.stand)) {
             moveStaffMember(chef.id, currentTile, cookingStation ? 'Cooking' : 'Prepping');
+            return;
+          }
+          if (!canStaffMoveThisTick(chef)) {
+            moveStaffMember(chef.id, currentTile, 'Walking to Appliance');
             return;
           }
           const step = findNextBfsStep(
@@ -2202,255 +2450,478 @@ export function GameProvider({ children, initialState, isAdmin = false, hasDevAc
           moveStaffMember(chef.id, { row: step.row, col: step.col }, 'Walking to Appliance');
         });
 
-        // 5c) Waiter carries distinct recipe slots from counters to seated guests.
-        let waiterLiveTile = activeWaiters[0]?.tile || { row: 3, col: 4 };
+        // 5c) Waiters (including Bonus Shift) carry distinct recipe slots from counters
+        // to seated guests, delivering onto ANY accessible side of a connected table group.
         if (activeWaiters.length > 0) {
-          const waiter = activeWaiters[0];
-          let waiterCarrySlots = (waiter.carrySlots || []).map((slot) => ({ ...slot }));
-          const { slots: carryLimit, perSlot: perSlotLimit } = getWaiterCarryLimits(waiter);
-          const canTakeFromSlot = (slot) => {
-            if (slot.quantity <= 0) return false;
-            const carried = waiterCarrySlots.find(
-              (item) => item.category === slot.category && item.recipeId === slot.recipeId
-            );
-            return carried ? carried.quantity < perSlotLimit : waiterCarrySlots.length < carryLimit;
-          };
-          const seatedGuests = nextCustomers.filter((customer) => customer.state === 'seated');
-          const nearestGuest = waiterCarrySlots.length > 0
-            ? [...seatedGuests].sort(
-                (a, b) =>
-                  manhattanDist(waiterLiveTile.row, waiterLiveTile.col, a.seatRow, a.seatCol) -
-                  manhattanDist(waiterLiveTile.row, waiterLiveTile.col, b.seatRow, b.seatCol)
-              )[0]
-            : null;
+          const claimedGuestIds = new Set();
 
-          if (nearestGuest) {
-            // Serve onto the guest's table (the tile the chair faces), not the chair itself.
-            const seatCell = nextGrid[nearestGuest.seatRow]?.[nearestGuest.seatCol];
-            const tableTile =
-              getAdjacentTile(nearestGuest.seatRow, nearestGuest.seatCol, seatCell?.facing) ||
-              { row: nearestGuest.seatRow, col: nearestGuest.seatCol };
-            const step = findNextBfsStep(
-              nextGrid,
-              waiterLiveTile.row,
-              waiterLiveTile.col,
-              tableTile.row,
-              tableTile.col,
-              { stopAdjacent: true }
-            );
-            waiterLiveTile = { row: step.row, col: step.col };
-            const waiterAdjacent =
-              step.arrived ||
-              manhattanDist(waiterLiveTile.row, waiterLiveTile.col, tableTile.row, tableTile.col) <= 1;
-            moveStaffMember(waiter.id, waiterLiveTile, waiterAdjacent ? 'Serving' : 'Walking to Table');
+          activeWaiters.forEach((waiter, waiterIdx) => {
+            let waiterLiveTile = waiter.tile || { row: 3, col: 4 };
+            let waiterCarrySlots = (waiter.carrySlots || []).map((slot) => ({ ...slot }));
+            const { slots: carryLimit, perSlot: perSlotLimit } = getWaiterCarryLimits(waiter);
+            const canTakeFromSlot = (slot) => {
+              if (slot.quantity <= 0) return false;
+              const carried = waiterCarrySlots.find(
+                (item) => item.category === slot.category && item.recipeId === slot.recipeId
+              );
+              return carried ? carried.quantity < perSlotLimit : waiterCarrySlots.length < carryLimit;
+            };
 
-            if (waiterAdjacent) {
-              const carriedStock = Object.fromEntries(
-                waiterCarrySlots.map((slot) => [slot.recipeId, slot.quantity])
-              );
-              const purchaseResult = processCustomerPurchaseInState(
-                {
-                  ...prev,
-                  grid: nextGrid,
-                  cafeStock: carriedStock,
-                  customers: nextCustomers,
-                },
-                nearestGuest.id,
-                tickNow
-              );
-              nextCustomers = purchaseResult.state.customers;
-              if (purchaseResult.purchase) {
-                waiterCarrySlots = sortFoodSlots(
-                  Object.entries(purchaseResult.state.cafeStock || {})
-                    .filter(([, quantity]) => quantity > 0)
-                    .map(([recipeId, quantity]) => {
-                      const recipe = prev.recipes.find((entry) => entry.id === recipeId);
-                      return { category: getFoodCategory(recipe), recipeId, quantity };
-                    })
-                );
-                setStaffCarrySlots(waiter.id, waiterCarrySlots);
-                const purchasedItem = purchaseResult.purchase.items[0];
-                const recipe = prev.recipes.find((item) => item.id === purchasedItem.recipeId);
-                nextStats = {
-                  ...nextStats,
-                  dishesServed: (nextStats.dishesServed || 0) + purchaseResult.purchase.unitsBought,
-                  unitsSold: (nextStats.unitsSold || 0) + purchaseResult.purchase.unitsBought,
-                };
-                addStaffTips(waiter.id, (waiter.tipBonus || 6) + (waiter.level - 1) * 2, 'Serving');
-                addPopup(
-                  tableTile.row,
-                  tableTile.col,
-                  `Delivered ${purchaseResult.purchase.unitsBought} ${recipe?.name || 'treat'}!`,
-                  'amber'
-                );
-              }
-            }
-          } else {
-            const loadableCounter = findNearestCounterNorthTile(
-              nextGrid,
-              waiterLiveTile.row,
-              waiterLiveTile.col,
-              (counter) =>
-                (counter.counterState?.foodSlots || []).some(canTakeFromSlot)
+            const seatedGuests = nextCustomers.filter(
+              (customer) => customer.state === 'seated' && !claimedGuestIds.has(customer.id)
             );
-            if (loadableCounter) {
-              const step = findNextBfsStep(
-                nextGrid,
-                waiterLiveTile.row,
-                waiterLiveTile.col,
-                loadableCounter.row,
-                loadableCounter.col
-              );
-              waiterLiveTile = { row: step.row, col: step.col };
-              const atCounter =
-                step.arrived ||
-                (waiterLiveTile.row === loadableCounter.row && waiterLiveTile.col === loadableCounter.col);
-              if (atCounter) {
-                const foodSlots = [...(nextGrid[loadableCounter.counterRow][loadableCounter.counterCol].counterState?.foodSlots || [])];
-                const remainingSlots = [];
-                for (const slot of foodSlots) {
-                  if (!canTakeFromSlot(slot)) {
-                    if (slot.quantity > 0) remainingSlots.push(slot);
-                    continue;
-                  }
-                  // One recipe per tray slot: never mix types (or categories) in a slot.
-                  let carried = waiterCarrySlots.find(
-                    (item) => item.category === slot.category && item.recipeId === slot.recipeId
-                  );
-                  if (!carried) {
-                    carried = { category: slot.category, recipeId: slot.recipeId, quantity: 0 };
-                    waiterCarrySlots.push(carried);
-                  }
-                  const taken = Math.min(slot.quantity, perSlotLimit - carried.quantity);
-                  carried.quantity += taken;
-                  if (slot.quantity - taken > 0) {
-                    remainingSlots.push({ ...slot, quantity: slot.quantity - taken });
-                  }
-                }
-                waiterCarrySlots = sortFoodSlots(waiterCarrySlots);
-                nextGrid = setCounterFoodSlots(
+
+            // Evaluate reachable delivery routes across connected tables for every unclaimed seated guest
+            let chosenDelivery = null;
+            if (waiterCarrySlots.length > 0 && seatedGuests.length > 0) {
+              for (const guest of seatedGuests) {
+                const seatCell = nextGrid[guest.seatRow]?.[guest.seatCol];
+                const directTableTile =
+                  getAdjacentTile(guest.seatRow, guest.seatCol, seatCell?.facing) ||
+                  { row: guest.seatRow, col: guest.seatCol };
+                const connectedDelivery = getConnectedTableDeliverySpots(
                   nextGrid,
-                  loadableCounter.counterRow,
-                  loadableCounter.counterCol,
-                  remainingSlots
+                  directTableTile.row,
+                  directTableTile.col
                 );
-                setStaffCarrySlots(waiter.id, waiterCarrySlots);
-                moveStaffMember(waiter.id, waiterLiveTile, 'Collecting Food');
-              } else {
-                moveStaffMember(waiter.id, waiterLiveTile, 'Walking to Counter');
-              }
-            } else if (walkCadence) {
-              const patrolTarget = pickPatrolWaypoint(nextGrid, 1, tickNow, 11);
-              if (patrolTarget) {
-                const step = findNextBfsStep(
+                const bfs = findNextBfsStepToAnyTarget(
                   nextGrid,
                   waiterLiveTile.row,
                   waiterLiveTile.col,
-                  patrolTarget.row,
-                  patrolTarget.col
+                  connectedDelivery.spots
                 );
-                waiterLiveTile = { row: step.row, col: step.col };
-                moveStaffMember(waiter.id, waiterLiveTile, 'Working');
+                if (!bfs.reachable) continue;
+                if (!chosenDelivery || bfs.distance < chosenDelivery.bfs.distance) {
+                  chosenDelivery = {
+                    guest,
+                    directTableTile,
+                    bfs,
+                  };
+                }
               }
             }
-          }
-          setStaffCarrySlots(waiter.id, waiterCarrySlots);
+
+            if (chosenDelivery) {
+              claimedGuestIds.add(chosenDelivery.guest.id);
+              const alreadyAtConnectedTable = chosenDelivery.bfs.distance === 0;
+              let waiterAdjacent = alreadyAtConnectedTable;
+
+              if (!alreadyAtConnectedTable) {
+                if (canStaffMoveThisTick(waiter)) {
+                  waiterLiveTile = { row: chosenDelivery.bfs.row, col: chosenDelivery.bfs.col };
+                  waiterAdjacent = chosenDelivery.bfs.arrived;
+                }
+              }
+
+              moveStaffMember(waiter.id, waiterLiveTile, waiterAdjacent ? 'Serving' : 'Walking to Table');
+
+              if (waiterAdjacent) {
+                const carriedStock = Object.fromEntries(
+                  waiterCarrySlots.map((slot) => [slot.recipeId, slot.quantity])
+                );
+                const purchaseResult = processCustomerPurchaseInState(
+                  {
+                    ...prev,
+                    grid: nextGrid,
+                    cafeStock: carriedStock,
+                    customers: nextCustomers,
+                  },
+                  chosenDelivery.guest.id,
+                  tickNow
+                );
+                nextCustomers = purchaseResult.state.customers;
+                if (purchaseResult.purchase) {
+                  waiterCarrySlots = sortFoodSlots(
+                    Object.entries(purchaseResult.state.cafeStock || {})
+                      .filter(([, quantity]) => quantity > 0)
+                      .map(([recipeId, quantity]) => {
+                        const recipe = prev.recipes.find((entry) => entry.id === recipeId);
+                        return { category: getFoodCategory(recipe), recipeId, quantity };
+                      })
+                  );
+                  setStaffCarrySlots(waiter.id, waiterCarrySlots);
+                  const purchasedItem = purchaseResult.purchase.items[0];
+                  const recipe = prev.recipes.find((item) => item.id === purchasedItem.recipeId);
+                  nextStats = {
+                    ...nextStats,
+                    dishesServed: (nextStats.dishesServed || 0) + purchaseResult.purchase.unitsBought,
+                    unitsSold: (nextStats.unitsSold || 0) + purchaseResult.purchase.unitsBought,
+                  };
+                  addStaffTips(
+                    waiter.id,
+                    getStaffIncentiveAmount(waiter, { isCombo: purchaseResult.purchase.isCombo }),
+                    'Serving'
+                  );
+                  const popupRow = chosenDelivery.bfs.spot?.tableRow ?? chosenDelivery.directTableTile.row;
+                  const popupCol = chosenDelivery.bfs.spot?.tableCol ?? chosenDelivery.directTableTile.col;
+                  addPopup(
+                    popupRow,
+                    popupCol,
+                    `Delivered ${purchaseResult.purchase.unitsBought} ${recipe?.name || 'treat'}!`,
+                    'amber'
+                  );
+                }
+              }
+            } else {
+              const loadableCounter = findNearestCounterNorthTile(
+                nextGrid,
+                waiterLiveTile.row,
+                waiterLiveTile.col,
+                (counter) =>
+                  (counter.counterState?.foodSlots || []).some(canTakeFromSlot)
+              );
+              if (loadableCounter) {
+                const alreadyAtCounter =
+                  waiterLiveTile.row === loadableCounter.row &&
+                  waiterLiveTile.col === loadableCounter.col;
+                let atCounter = alreadyAtCounter;
+                if (!alreadyAtCounter && canStaffMoveThisTick(waiter)) {
+                  const step = findNextBfsStep(
+                    nextGrid,
+                    waiterLiveTile.row,
+                    waiterLiveTile.col,
+                    loadableCounter.row,
+                    loadableCounter.col
+                  );
+                  waiterLiveTile = { row: step.row, col: step.col };
+                  atCounter =
+                    step.arrived ||
+                    (waiterLiveTile.row === loadableCounter.row &&
+                      waiterLiveTile.col === loadableCounter.col);
+                }
+                if (atCounter) {
+                  const foodSlots = [...(nextGrid[loadableCounter.counterRow][loadableCounter.counterCol].counterState?.foodSlots || [])];
+                  const remainingSlots = [];
+                  for (const slot of foodSlots) {
+                    if (!canTakeFromSlot(slot)) {
+                      if (slot.quantity > 0) remainingSlots.push(slot);
+                      continue;
+                    }
+                    // One recipe per tray slot: never mix types (or categories) in a slot.
+                    let carried = waiterCarrySlots.find(
+                      (item) => item.category === slot.category && item.recipeId === slot.recipeId
+                    );
+                    if (!carried) {
+                      carried = { category: slot.category, recipeId: slot.recipeId, quantity: 0 };
+                      waiterCarrySlots.push(carried);
+                    }
+                    const taken = Math.min(slot.quantity, perSlotLimit - carried.quantity);
+                    carried.quantity += taken;
+                    if (slot.quantity - taken > 0) {
+                      remainingSlots.push({ ...slot, quantity: slot.quantity - taken });
+                    }
+                  }
+                  waiterCarrySlots = sortFoodSlots(waiterCarrySlots);
+                  nextGrid = setCounterFoodSlots(
+                    nextGrid,
+                    loadableCounter.counterRow,
+                    loadableCounter.counterCol,
+                    remainingSlots
+                  );
+                  setStaffCarrySlots(waiter.id, waiterCarrySlots);
+                  moveStaffMember(waiter.id, waiterLiveTile, 'Collecting Food');
+                } else {
+                  moveStaffMember(waiter.id, waiterLiveTile, 'Walking to Counter');
+                }
+              } else if (!isCafeOpen) {
+                moveStaffMember(waiter.id, waiterLiveTile, 'Idle');
+              } else if (walkCadence && canStaffMoveThisTick(waiter)) {
+                const patrolTarget = pickPatrolWaypoint(nextGrid, waiterIdx + 1, tickNow, 11);
+                if (patrolTarget) {
+                  const step = findNextBfsStep(
+                    nextGrid,
+                    waiterLiveTile.row,
+                    waiterLiveTile.col,
+                    patrolTarget.row,
+                    patrolTarget.col
+                  );
+                  waiterLiveTile = { row: step.row, col: step.col };
+                  moveStaffMember(waiter.id, waiterLiveTile, 'Working');
+                }
+              }
+            }
+            setStaffCarrySlots(waiter.id, waiterCarrySlots);
+          });
         }
 
-        // 5d) Cashier Walk-to-Counter & Auto-Checkout
+        // 5d) Cashiers (including Bonus Shift): Must be standing IN their assigned
+        // counter station tile BEFORE entering the Processing state, then process
+        // the transaction over several ticks rather than claiming payment instantly.
         let nextChefsWhim = getDailyChefsWhim(prev.recipes, prev.chefsWhim);
         if (counterCount > 0 && activeCashiers.length > 0) {
-          const cashier = activeCashiers[0];
-          const currCashierTile = cashier.tile || { row: 2, col: 4 };
-          const payingGuest = nextCustomers.find((c) => c.state === 'paying');
-          const payingGuestSpot = payingGuest
-            ? listCounterServiceTiles(nextGrid, 'north').find(
-                (spot) => spot.row === payingGuest.row && spot.col === payingGuest.col
-              )
-            : null;
+          const northSpots = listCounterServiceTiles(nextGrid, 'north');
+          const claimedPayingGuestIds = new Set();
+          const claimedStationKeys = new Set();
+
+          // Reserve guests & stations already mid-processing by another cashier
+          activeCashiers.forEach((cashier) => {
+            const job = cashier.checkoutJob;
+            if (!job?.customerId) return;
+            const tile = cashier.tile || { row: 2, col: 4 };
+            const station = getCounterSouthTile(nextGrid, job.counterRow, job.counterCol);
+            const guest = nextCustomers.find((c) => c.id === job.customerId && c.state === 'paying');
+            const guestSpot = guest
+              ? northSpots.find(
+                  (s) =>
+                    s.row === guest.row &&
+                    s.col === guest.col &&
+                    s.counterRow === job.counterRow &&
+                    s.counterCol === job.counterCol
+                )
+              : null;
+            if (
+              station &&
+              guest &&
+              guestSpot &&
+              tile.row === station.row &&
+              tile.col === station.col
+            ) {
+              claimedPayingGuestIds.add(guest.id);
+              claimedStationKeys.add(`${station.row},${station.col}`);
+            }
+          });
+
           const guestCounterTiles = new Set(
             nextCustomers
               .filter((c) => c.state === 'paying' || c.state === 'queuing_counter')
               .map((c) => (c.state === 'paying' ? `${c.row},${c.col}` : `${c.targetRow},${c.targetCol}`))
           );
-          // During checkout, serve from the south tile directly opposite that guest.
-          const counterCell = payingGuestSpot
-            ? getCounterSouthTile(nextGrid, payingGuestSpot.counterRow, payingGuestSpot.counterCol)
-            : findNearestCounterSouthTile(
+
+          activeCashiers.forEach((cashier) => {
+            const currCashierTile = cashier.tile || { row: 2, col: 4 };
+            const activeJob = cashier.checkoutJob;
+
+            // 1) Continue active processing transaction while stationed at assigned counter
+            if (activeJob?.customerId) {
+              const station = getCounterSouthTile(nextGrid, activeJob.counterRow, activeJob.counterCol);
+              const jobGuest = nextCustomers.find(
+                (c) => c.id === activeJob.customerId && c.state === 'paying'
+              );
+              const jobGuestSpot = jobGuest
+                ? northSpots.find(
+                    (s) =>
+                      s.row === jobGuest.row &&
+                      s.col === jobGuest.col &&
+                      s.counterRow === activeJob.counterRow &&
+                      s.counterCol === activeJob.counterCol
+                  )
+                : null;
+              const stillAtStation = Boolean(
+                station &&
+                  currCashierTile.row === station.row &&
+                  currCashierTile.col === station.col
+              );
+
+              if (stillAtStation && jobGuest && jobGuestSpot) {
+                const totalTicks =
+                  activeJob.totalTicks ||
+                  (cashier.overworked ? CASHIER_PROCESS_TICKS + 1 : CASHIER_PROCESS_TICKS);
+                const nextTicks = (activeJob.ticks || 0) + 1;
+                if (nextTicks < totalTicks) {
+                  setStaffCheckoutJob(
+                    cashier.id,
+                    { ...activeJob, ticks: nextTicks, totalTicks },
+                    'Processing',
+                    currCashierTile
+                  );
+                  return;
+                }
+
+                // Transaction finished processing — claim payment now!
+                playSfx('collection', prev.settings);
+                const purchase = getCustomerPurchaseDetails(jobGuest, prev.recipes);
+                const varietyRep = getMenuVarietyRep(
+                  jobGuest.purchase || {
+                    items: [{ recipeId: jobGuest.servedRecipeId || jobGuest.orderRecipeId }],
+                  },
+                  nextCafeSales
+                );
+                nextCafeSales = varietyRep.recentCafeSales;
+                const cashierStats = getStaffEffectiveStats(cashier);
+                const earnedGold = Math.round(
+                  purchase.gold * (1 + (petGoldPct + cashierStats.goldBonusPct) / 100)
+                );
+                const whimTrack = trackChefsWhimSale(
+                  nextChefsWhim,
+                  jobGuest.purchase?.items,
+                  prev.recipes
+                );
+                nextChefsWhim = whimTrack.chefsWhim;
+                const harmonyMult = 1 + (spatial.themeHarmony.repBonusPct || 0) / 100;
+                const earnedRep =
+                  Math.round(purchase.rep * varietyRep.multiplier * petRepMult * harmonyMult) +
+                  whimTrack.trioBonusRep +
+                  ecoStatus.farmFreshRepBonus;
+                const earnedXp = Math.round(purchase.xp * (1 + petXpPct / 100));
+
+                nextPlayer = applyProgression(nextPlayer, earnedGold, earnedXp, earnedRep);
+                nextCustomers = prev.exitPos
+                  ? nextCustomers.map((c) =>
+                      c.id === jobGuest.id
+                        ? { ...c, state: 'leaving', leavingAt: tickNow, thought: 'Bye-bye!' }
+                        : c
+                    )
+                  : nextCustomers.filter((c) => c.id !== jobGuest.id);
+                setStaffCheckoutJob(cashier.id, null, 'Checking Out', currCashierTile);
+                addStaffTips(
+                  cashier.id,
+                  getStaffIncentiveAmount(cashier, { isCombo: purchase.isCombo }),
+                  'Checking Out'
+                );
+                addPopup(
+                  station.counterRow,
+                  station.counterCol,
+                  purchase.isCombo
+                    ? `+${earnedGold}G (+20% Combo Tip!)`
+                    : `+${earnedGold}G · ${purchase.units} treats`,
+                  'emerald'
+                );
+                if (whimTrack.trioBonusRep > 0) {
+                  addPopup(
+                    station.counterRow,
+                    station.counterCol,
+                    "Chef's Whim Trio! +25 Rep",
+                    'violet'
+                  );
+                }
+                return;
+              }
+
+              // Stale checkout job (guest manually checked out or counter moved)
+              setStaffCheckoutJob(cashier.id, null, 'Ready', currCashierTile);
+            }
+
+            // 2) Find an unclaimed paying guest whose counter has an unclaimed south station
+            let targetAssignment = null;
+            for (const guest of nextCustomers) {
+              if (guest.state !== 'paying' || claimedPayingGuestIds.has(guest.id)) continue;
+              const guestSpot = northSpots.find(
+                (spot) => spot.row === guest.row && spot.col === guest.col
+              );
+              if (!guestSpot) continue;
+              const station = getCounterSouthTile(nextGrid, guestSpot.counterRow, guestSpot.counterCol);
+              if (!station) continue;
+              const stationKey = `${station.row},${station.col}`;
+              if (claimedStationKeys.has(stationKey)) continue;
+              const dist = manhattanDist(
+                currCashierTile.row,
+                currCashierTile.col,
+                station.row,
+                station.col
+              );
+              if (!targetAssignment || dist < targetAssignment.dist) {
+                targetAssignment = { guest, station, stationKey, dist };
+              }
+            }
+
+            if (targetAssignment) {
+              claimedPayingGuestIds.add(targetAssignment.guest.id);
+              claimedStationKeys.add(targetAssignment.stationKey);
+              const { guest, station } = targetAssignment;
+              const alreadyAtStation =
+                currCashierTile.row === station.row && currCashierTile.col === station.col;
+
+              if (alreadyAtStation) {
+                // Must be in the assigned station BEFORE entering Processing state
+                const totalTicks = cashier.overworked
+                  ? CASHIER_PROCESS_TICKS + 1
+                  : CASHIER_PROCESS_TICKS;
+                setStaffCheckoutJob(
+                  cashier.id,
+                  {
+                    customerId: guest.id,
+                    counterRow: station.counterRow,
+                    counterCol: station.counterCol,
+                    ticks: 1,
+                    totalTicks,
+                  },
+                  'Processing',
+                  currCashierTile
+                );
+                return;
+              }
+
+              if (!canStaffMoveThisTick(cashier)) {
+                setStaffCheckoutJob(cashier.id, null, 'Walking to Station', currCashierTile);
+                return;
+              }
+
+              const step = findNextBfsStep(
+                nextGrid,
+                currCashierTile.row,
+                currCashierTile.col,
+                station.row,
+                station.col
+              );
+              const nextTile = { row: step.row, col: step.col };
+              const arrivedAtStation = nextTile.row === station.row && nextTile.col === station.col;
+              // Arriving at station sets 'At Station'; Processing begins on the next tick while stationed.
+              setStaffCheckoutJob(
+                cashier.id,
+                null,
+                arrivedAtStation ? 'At Station' : 'Walking to Station',
+                nextTile
+              );
+              return;
+            }
+
+            // 3) No paying guest waiting: stand by at an unclaimed counter south station
+            const idleStation =
+              findNearestCounterSouthTile(
                 nextGrid,
                 currCashierTile.row,
                 currCashierTile.col,
                 (_counter, r, c) => {
                   const stand = getCounterSouthTile(nextGrid, r, c);
-                  return stand ? !guestCounterTiles.has(`${stand.row},${stand.col}`) : false;
+                  if (!stand) return false;
+                  const sKey = `${stand.row},${stand.col}`;
+                  return !claimedStationKeys.has(sKey) && !guestCounterTiles.has(sKey);
                 }
-              ) || findNearestCounterSouthTile(nextGrid, currCashierTile.row, currCashierTile.col);
-          let cashierAtCounter = false;
-          if (counterCell) {
+              ) ||
+              findNearestCounterSouthTile(
+                nextGrid,
+                currCashierTile.row,
+                currCashierTile.col,
+                (_counter, r, c) => {
+                  const stand = getCounterSouthTile(nextGrid, r, c);
+                  return stand ? !claimedStationKeys.has(`${stand.row},${stand.col}`) : false;
+                }
+              );
+
+            if (!idleStation) {
+              setStaffCheckoutJob(cashier.id, null, isCafeOpen ? 'Ready' : 'Idle', currCashierTile);
+              return;
+            }
+
+            claimedStationKeys.add(`${idleStation.row},${idleStation.col}`);
+            const atIdleStation =
+              currCashierTile.row === idleStation.row && currCashierTile.col === idleStation.col;
+            if (atIdleStation) {
+              setStaffCheckoutJob(cashier.id, null, isCafeOpen ? 'Ready' : 'Idle', currCashierTile);
+              return;
+            }
+
+            if (!canStaffMoveThisTick(cashier)) {
+              setStaffCheckoutJob(cashier.id, null, 'Walking to Station', currCashierTile);
+              return;
+            }
+
             const step = findNextBfsStep(
               nextGrid,
               currCashierTile.row,
               currCashierTile.col,
-              counterCell.row,
-              counterCell.col
+              idleStation.row,
+              idleStation.col
             );
-            const cashierLiveTile = { row: step.row, col: step.col };
-            cashierAtCounter =
-              step.arrived ||
-              (cashierLiveTile.row === counterCell.row && cashierLiveTile.col === counterCell.col);
-            moveStaffMember(
+            const nextTile = { row: step.row, col: step.col };
+            const reached = nextTile.row === idleStation.row && nextTile.col === idleStation.col;
+            setStaffCheckoutJob(
               cashier.id,
-              cashierLiveTile,
-              cashierAtCounter ? 'Working' : 'Walking'
+              null,
+              reached ? (isCafeOpen ? 'Ready' : 'Idle') : 'Walking to Station',
+              nextTile
             );
-          }
-
-          const cashierAtPayingCounter = Boolean(
-            payingGuest &&
-              payingGuestSpot &&
-              cashierAtCounter &&
-              counterCell?.counterRow === payingGuestSpot.counterRow &&
-              counterCell?.counterCol === payingGuestSpot.counterCol
-          );
-          if (payingGuest && cashierAtPayingCounter) {
-            playSfx('collection', prev.settings);
-            const purchase = getCustomerPurchaseDetails(payingGuest, prev.recipes);
-            const varietyRep = getMenuVarietyRep(
-              payingGuest.purchase || {
-                items: [{ recipeId: payingGuest.servedRecipeId || payingGuest.orderRecipeId }],
-              },
-              nextCafeSales
-            );
-            nextCafeSales = varietyRep.recentCafeSales;
-            const cashierGoldPct = (cashier.goldBonusPct || 12) + (cashier.level - 1) * 6;
-            const earnedGold = Math.round(purchase.gold * (1 + (petGoldPct + cashierGoldPct) / 100));
-            const whimTrack = trackChefsWhimSale(nextChefsWhim, payingGuest.purchase?.items, prev.recipes);
-            nextChefsWhim = whimTrack.chefsWhim;
-            const harmonyMult = 1 + (spatial.themeHarmony.repBonusPct || 0) / 100;
-            const earnedRep = Math.round(purchase.rep * varietyRep.multiplier * petRepMult * harmonyMult) + whimTrack.trioBonusRep + ecoStatus.farmFreshRepBonus;
-            const earnedXp = Math.round(purchase.xp * (1 + petXpPct / 100));
-
-            nextPlayer = applyProgression(nextPlayer, earnedGold, earnedXp, earnedRep);
-            nextCustomers = prev.exitPos
-              ? nextCustomers.map((c) =>
-                  c.id === payingGuest.id
-                    ? { ...c, state: 'leaving', leavingAt: tickNow, thought: 'Bye-bye!' }
-                    : c
-                )
-              : nextCustomers.filter((c) => c.id !== payingGuest.id);
-            addStaffTips(cashier.id, 6 + cashier.level * 2, 'Checking Out');
-            addPopup(
-              counterCell.counterRow,
-              counterCell.counterCol,
-              purchase.isCombo
-                ? `+${earnedGold}G (+20% Combo Tip!)`
-                : `+${earnedGold}G · ${purchase.units} treats`,
-              'emerald'
-            );
-            if (whimTrack.trioBonusRep > 0) {
-              addPopup(counterCell.counterRow, counterCell.counterCol, "Chef's Whim Trio! +25 Rep", 'violet');
-            }
-          }
+          });
         }
 
         return {
@@ -2483,18 +2954,30 @@ export function GameProvider({ children, initialState, isAdmin = false, hasDevAc
     const activeMaids = getActiveStaffForRole(state.staffRoster || [], state.staffSlots || {}, 'Maid');
     const activeWaiters = getActiveStaffForRole(state.staffRoster || [], state.staffSlots || {}, 'Waiter');
     const activeChefs = getActiveStaffForRole(state.staffRoster || [], state.staffSlots || {}, 'Chef');
-    const cashier = activeCashiers[0] || null;
-    const maid = activeMaids[0] || null;
 
+    const cashierGoldBonus = activeCashiers.reduce(
+      (sum, c) => sum + getStaffEffectiveStats(c).goldBonusPct,
+      0
+    );
     const goldBonusPct =
-      (equippedPet?.bonusType === 'gold' ? equippedPet.bonusPct : 0) +
-      (cashier ? (cashier.goldBonusPct || 12) + (cashier.level - 1) * 6 : 0);
+      (equippedPet?.bonusType === 'gold' ? equippedPet.bonusPct : 0) + cashierGoldBonus;
 
     const repBonusPct = equippedPet?.bonusType === 'rep' ? equippedPet.bonusPct : 0;
     const xpBonusPct = equippedPet?.bonusType === 'xp' ? equippedPet.bonusPct : 0;
-    const speedBonusPct = cashier
-      ? Math.min(50, (cashier.speedBonusPct || 15) + (cashier.level - 1) * 5)
-      : 0;
+    const speedBonusPct = Math.min(
+      50,
+      activeCashiers.reduce((sum, c) => sum + getStaffEffectiveStats(c).speedBonusPct, 0)
+    );
+    const cookSpeedBonusPct = Math.min(
+      30,
+      +activeChefs.reduce((sum, c) => sum + getStaffEffectiveStats(c).cookBonusPct, 0).toFixed(1)
+    );
+    const maidRepPerSparkle = activeMaids.reduce(
+      (best, m) => Math.max(best, getStaffEffectiveStats(m).cleanRep),
+      0
+    );
+    const overworkedCount = [...activeCashiers, ...activeMaids, ...activeWaiters, ...activeChefs]
+      .filter((m) => m.overworked).length;
 
     return {
       equippedPet,
@@ -2502,11 +2985,13 @@ export function GameProvider({ children, initialState, isAdmin = false, hasDevAc
       repBonusPct,
       xpBonusPct,
       speedBonusPct,
+      cookSpeedBonusPct,
+      overworkedCount,
       hasActiveMaid: activeMaids.length > 0,
       hasActiveCashier: activeCashiers.length > 0,
       hasActiveWaiter: activeWaiters.length > 0,
       hasActiveChef: activeChefs.length > 0,
-      maidRepPerSparkle: maid ? (maid.cleanRep || 2) + (maid.level - 1) : 0,
+      maidRepPerSparkle,
       satchelCount: countSatchelItems(state.inventory),
     };
   }, [state.pets, state.equippedPetId, state.staffRoster, state.staffSlots, state.inventory]);
@@ -3043,10 +3528,10 @@ export function GameProvider({ children, initialState, isAdmin = false, hasDevAc
           prev.staffSlots || {},
           'Chef'
         );
-        const chef = activeChefs[0];
-        const speedPct = chef
-          ? Math.min(30, (chef.cookBonusPct || 2) + (chef.level - 1) * 0.5)
-          : 0;
+        const speedPct = Math.min(
+          30,
+          activeChefs.reduce((sum, c) => sum + getStaffEffectiveStats(c).cookBonusPct, 0)
+        );
         const effectiveDurationMs = Math.max(
           3000,
           Math.round(recipe.durationSec * 1000 * (1 - speedPct / 100))
@@ -3080,22 +3565,7 @@ export function GameProvider({ children, initialState, isAdmin = false, hasDevAc
 
         playSfx('appliance-process', prev.settings);
 
-        const nextRoster = chef
-          ? (prev.staffRoster || []).map((m) =>
-              m.id === chef.id
-                ? applyStaffXpAndLevel(
-                    {
-                      ...m,
-                      status: 'Working',
-                      tasksCompleted: m.tasksCompleted + 1,
-                      tipsEarned: Math.min(m.tipsCap, m.tipsEarned + 4),
-                      stamina: Math.max(15, m.stamina - 2),
-                    },
-                    12
-                  )
-                : m
-            )
-          : prev.staffRoster;
+        const nextRoster = prev.staffRoster;
 
         return {
           ...prev,
@@ -3273,21 +3743,29 @@ export function GameProvider({ children, initialState, isAdmin = false, hasDevAc
         return {
           ...prev,
           player: { ...prev.player, gold: prev.player.gold - cost },
-          staffRoster: prev.staffRoster.map((m) =>
-            m.id === staffId
-              ? {
-                  ...m,
-                  hired: true,
-                  level: nextLevel,
-                  staffXp: (m.staffXp || 0) + (member.hired ? 25 : 0),
-                  status: shouldAutoAssign ? 'Working' : m.status,
-                  capacity: m.capacity + (member.hired ? 1 : 0),
-                  baseStamina: m.baseStamina || m.maxStamina || 100,
-                  maxStamina: Math.round((m.baseStamina || m.maxStamina || 100) * (1 + (nextLevel - 1) * 0.01)),
-                  stamina: Math.round((m.baseStamina || m.maxStamina || 100) * (1 + (nextLevel - 1) * 0.01)),
-                }
-              : m
-          ),
+          staffRoster: prev.staffRoster.map((m) => {
+            if (m.id !== staffId) return m;
+            const baseStamina = m.baseStamina || m.maxStamina || 100;
+            const maxStamina = Math.round(baseStamina * (1 + (nextLevel - 1) * 0.01));
+            const baseTipsCap = m.baseTipsCap || m.tipsCap || 500;
+            const tipsCap = getStaffTipsCap({ ...m, baseTipsCap, level: nextLevel });
+            return {
+              ...m,
+              hired: true,
+              level: nextLevel,
+              staffXp: (m.staffXp || 0) + (member.hired ? 25 : 0),
+              status: shouldAutoAssign ? 'Working' : member.hired ? m.status : 'Ready',
+              capacity: m.capacity + (member.hired ? 1 : 0),
+              baseStamina,
+              maxStamina,
+              stamina: maxStamina,
+              baseTipsCap,
+              tipsCap,
+              restStartedAt: null,
+              restEndsAt: null,
+              restStartStamina: null,
+            };
+          }),
           staffSlots: shouldAutoAssign
             ? { ...prev.staffSlots, [roleSlotKey]: staffId }
             : prev.staffSlots,
@@ -3322,7 +3800,16 @@ export function GameProvider({ children, initialState, isAdmin = false, hasDevAc
           ...prev,
           staffSlots: nextSlots,
           staffRoster: prev.staffRoster.map((m) =>
-            m.id === staffId ? { ...m, status: 'Working' } : m
+            m.id === staffId
+              ? {
+                  ...m,
+                  status: 'Working',
+                  restStartedAt: null,
+                  restEndsAt: null,
+                  restStartStamina: null,
+                  checkoutJob: null,
+                }
+              : m
           ),
         };
       });
@@ -3332,25 +3819,50 @@ export function GameProvider({ children, initialState, isAdmin = false, hasDevAc
 
   const toggleStaffRest = useCallback(
     (staffId) => {
+      const actionNow = Date.now();
       setState((prev) => {
         const member = (prev.staffRoster || []).find((m) => m.id === staffId);
         if (!member || !member.hired) return prev;
         const isResting = member.status === 'Resting';
         playSfx('pop', prev.settings);
-        pushToast(
-          isResting
-            ? `${member.name} is back on shift!`
-            : `${member.name} is taking a cozy break.`,
-          'amber'
-        );
+
+        if (isResting) {
+          pushToast(
+            `${member.name} woke up early (${Math.round(member.stamina)}/${member.maxStamina} stamina).`,
+            'amber'
+          );
+          return {
+            ...prev,
+            staffRoster: prev.staffRoster.map((m) =>
+              m.id === staffId
+                ? {
+                    ...m,
+                    status: 'Working',
+                    restStartedAt: null,
+                    restEndsAt: null,
+                    restStartStamina: null,
+                    checkoutJob: null,
+                  }
+                : m
+            ),
+          };
+        }
+
+        const restDurationMs = getStaffRestDurationMs(member);
+        const seconds = Math.ceil(restDurationMs / 1000);
+        pushToast(`${member.name} sent to rest (${seconds}s countdown).`, 'amber');
         return {
           ...prev,
           staffRoster: prev.staffRoster.map((m) =>
             m.id === staffId
               ? {
                   ...m,
-                  status: isResting ? 'Working' : 'Resting',
-                  stamina: isResting ? m.maxStamina : Math.min(m.maxStamina, m.stamina + 30),
+                  status: 'Resting',
+                  restStartedAt: actionNow,
+                  restEndsAt: actionNow + restDurationMs,
+                  restStartStamina: m.stamina,
+                  checkoutJob: null,
+                  sweepJob: null,
                 }
               : m
           ),
@@ -3365,18 +3877,57 @@ export function GameProvider({ children, initialState, isAdmin = false, hasDevAc
       setState((prev) => {
         const member = (prev.staffRoster || []).find((m) => m.id === staffId);
         if (!member || !member.hired) return prev;
+        const cost = getStaminaRecoveryCost(member);
+        if (cost <= 0) {
+          pushToast(`${member.name} is already rested and at full stamina!`, 'amber');
+          return prev;
+        }
+        if (prev.player.gold < cost) {
+          playSfx('error', prev.settings);
+          pushToast(`Need ${cost} Gold to recover ${member.name}'s stamina!`, 'rose');
+          return prev;
+        }
         playSfx('sparkle', prev.settings);
-        pushToast(`${member.name} recovered full stamina!`, 'emerald');
+        pushToast(`${member.name} recovered full stamina (-${cost}G)!`, 'emerald');
         return {
           ...prev,
+          player: { ...prev.player, gold: prev.player.gold - cost },
           staffRoster: prev.staffRoster.map((m) =>
-            m.id === staffId ? { ...m, stamina: m.maxStamina, status: 'Working' } : m
+            m.id === staffId
+              ? {
+                  ...m,
+                  stamina: m.maxStamina,
+                  overworked: false,
+                  workedMs: 0,
+                  restStartedAt: null,
+                  restEndsAt: null,
+                  restStartStamina: null,
+                  status: 'Working',
+                }
+              : m
           ),
         };
       });
     },
     [pushToast]
   );
+
+  const toggleCafeOpen = useCallback(() => {
+    setState((prev) => {
+      const nextOpen = prev.cafeOpen === false;
+      playSfx('pop', prev.settings);
+      pushToast(
+        nextOpen
+          ? 'Café is now OPEN — welcoming woodland guests!'
+          : 'Café is now CLOSED — no new guests will enter while staff rest.',
+        nextOpen ? 'emerald' : 'amber'
+      );
+      return {
+        ...prev,
+        cafeOpen: nextOpen,
+      };
+    });
+  }, [pushToast]);
 
   const collectStaffTips = useCallback(
     (staffId) => {
@@ -3483,14 +4034,15 @@ export function GameProvider({ children, initialState, isAdmin = false, hasDevAc
         const petGoldPct = pet?.bonusType === 'gold' ? pet.bonusPct : 0;
         const petRepMult = pet?.bonusType === 'rep' ? 1 + pet.bonusPct / 100 : 1;
         const petXpPct = pet?.bonusType === 'xp' ? pet.bonusPct : 0;
-        const cashier = getActiveStaffForRole(
+        const activeCashiers = getActiveStaffForRole(
           prev.staffRoster || [],
           prev.staffSlots || {},
           'Cashier'
-        )[0];
-        const cashierGoldPct = cashier
-          ? (cashier.goldBonusPct || 12) + (cashier.level - 1) * 6
-          : 0;
+        );
+        const cashierGoldPct = activeCashiers.reduce(
+          (sum, c) => sum + getStaffEffectiveStats(c).goldBonusPct,
+          0
+        );
 
         const earnedGold = Math.round(purchase.gold * (1 + (petGoldPct + cashierGoldPct) / 100));
         const whimTrack = trackChefsWhimSale(prev.chefsWhim, guest.purchase?.items, prev.recipes);
@@ -3523,6 +4075,11 @@ export function GameProvider({ children, initialState, isAdmin = false, hasDevAc
                   : c
               )
             : prev.customers.filter((c) => c.id !== customerId),
+          staffRoster: (prev.staffRoster || []).map((m) =>
+            m.checkoutJob?.customerId === customerId
+              ? { ...m, checkoutJob: null, status: 'Ready' }
+              : m
+          ),
           floatingPopups: [
             ...(prev.floatingPopups || []).slice(-6),
             {
@@ -5507,6 +6064,7 @@ export function GameProvider({ children, initialState, isAdmin = false, hasDevAc
     recoverStaffStamina,
     collectStaffTips,
     unlockBonusStaffSlot,
+    toggleCafeOpen,
     buyMarketItem,
     refreshMarket,
     instantRestockMarketSlot,

@@ -484,6 +484,20 @@ export const STAFF_TEXTURES = {
   Chef: publicAssetUrl('cafe', 'staffs', 'The chef.svg'),
 };
 
-export function getStaffAssetUrl(role) {
-  return STAFF_TEXTURES[role] || null;
+const STAFF_MEMBER_TEXTURES = {
+  staff_maple: publicAssetUrl('cafe', 'staffs', 'ManhattanCafe.svg'),
+};
+
+export function getStaffAssetUrl(role, staffId) {
+  return STAFF_MEMBER_TEXTURES[staffId] || STAFF_TEXTURES[role] || null;
+}
+
+export function getCustomerAssetUrl(critterId) {
+  if (critterId === 'still_in_love') {
+    return publicAssetUrl('cafe', 'staffs', 'StillInLove.svg');
+  }
+  if (critterId === 'oguri_cap') {
+    return publicAssetUrl('cafe', 'staffs', 'OguriCap.svg');
+  }
+  return null;
 }

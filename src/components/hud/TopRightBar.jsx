@@ -21,6 +21,7 @@ import { playSfx } from '../../utils/soundFx';
 export default function TopRightBar({ onOpenMarket, onOpenStaff, onLogout, customizationMode = false }) {
   const {
     state,
+    bonuses,
     isAdmin,
     updateSettings,
     resetDemoState,
@@ -61,6 +62,7 @@ export default function TopRightBar({ onOpenMarket, onOpenStaff, onLogout, custo
     (m) => !m.deleted && (!m.read || (m.gift && !m.giftClaimed))
   ).length;
   const tipsReady = (state.staffRoster || []).some((m) => m.tipsEarned > 0);
+  const staffOverworked = (bonuses?.overworkedCount || 0) > 0;
 
   const exitCustomization = () => {
     saveGameState()
@@ -103,10 +105,12 @@ export default function TopRightBar({ onOpenMarket, onOpenStaff, onLogout, custo
             >
               <GameIcon name="staff" className="h-5 w-5" />
               <span className="hidden font-display text-xs font-bold sm:inline">Staff</span>
-              {tipsReady && (
+              {(staffOverworked || tipsReady) && (
                 <span
-                  aria-label="Tips ready"
-                  className="absolute -right-0.5 -top-0.5 h-3.5 w-3.5 rounded-full bg-honey ring-2 ring-cream-light"
+                  aria-label={staffOverworked ? 'Staff overworked' : 'Tips ready'}
+                  className={`absolute -right-0.5 -top-0.5 h-3.5 w-3.5 rounded-full ring-2 ring-cream-light ${
+                    staffOverworked ? 'bg-coral' : 'bg-honey'
+                  }`}
                 />
               )}
             </button>

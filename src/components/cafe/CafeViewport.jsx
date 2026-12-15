@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Check,
+  DoorClosed,
+  DoorOpen,
   MousePointer,
   Move,
   RotateCcw,
@@ -74,6 +76,7 @@ export default function CafeViewport({ selectedTile, setSelectedTile }) {
     restoreCafeLayout,
     cleanSparkle,
     checkoutCustomer,
+    toggleCafeOpen,
     toggleWallCutaway,
     rotateBrushFacing,
     setSelectedTool,
@@ -871,6 +874,26 @@ export default function CafeViewport({ selectedTile, setSelectedTile }) {
       ) : (
         <div className="pointer-events-none absolute left-1/2 top-4 z-30 flex -translate-x-1/2 flex-col items-center gap-1.5 xl:top-14">
           <div className="pointer-events-auto flex flex-wrap items-center justify-center gap-2">
+            <button
+              type="button"
+              onClick={toggleCafeOpen}
+              aria-pressed={state.cafeOpen !== false}
+              title={
+                state.cafeOpen !== false
+                  ? 'Café is open — click to close so staff can rest or you can focus on other tasks'
+                  : 'Café is closed — click to reopen for woodland guests'
+              }
+              className={`cozy-pill px-3.5 py-1.5 text-xs ${
+                state.cafeOpen !== false ? 'cozy-pill-sage' : 'cozy-pill-dark'
+              }`}
+            >
+              {state.cafeOpen !== false ? (
+                <DoorOpen className="h-4 w-4" />
+              ) : (
+                <DoorClosed className="h-4 w-4" />
+              )}
+              <span>{state.cafeOpen !== false ? 'Café Open' : 'Café Closed'}</span>
+            </button>
             <div className="cozy-float flex items-center gap-2 rounded-full px-3.5 py-1.5">
               <Users className="h-4 w-4 text-sage-deep" />
               <span className="font-display text-xs font-bold text-espresso sm:text-sm">
@@ -882,6 +905,11 @@ export default function CafeViewport({ selectedTile, setSelectedTile }) {
                 </span>
               )}
             </div>
+            {state.cafeOpen === false && (
+              <div className="rounded-full bg-honey-soft px-3.5 py-1.5 text-xs font-extrabold text-espresso">
+                Closed — Staff Can Rest
+              </div>
+            )}
             {counterCount === 0 && (
               <div className="rounded-full bg-coral px-3.5 py-1.5 text-xs font-extrabold text-white">
                 Missing Counter — Checkout Disabled!
@@ -1471,30 +1499,33 @@ export default function CafeViewport({ selectedTile, setSelectedTile }) {
                 </div>
               )}
 
-              {cust.state === 'paying' && (
-                <div className="pointer-events-none absolute -top-7 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-honey-soft px-2.5 py-0.5 text-[10px] font-extrabold text-espresso">
-                  {counterCount === 0
-                    ? 'No Counter! Place a Counter'
-                    : bonuses.hasActiveCashier
-                      ? 'Waiting for cashier…'
-                      : 'Ready to pay'}
-                </div>
-              )}
-
-              {/* Manual checkout stays available while the cashier is away or off shift. */}
-              {isPaying && (
-                <button
-                  type="button"
-                  onClick={() => counterCount > 0 && checkoutCustomer(cust.id)}
-                  disabled={counterCount === 0}
-                  className={`absolute -top-7 left-1/2 flex -translate-x-1/2 animate-bounce items-center gap-1 whitespace-nowrap rounded-full px-3 py-1 text-[10px] font-extrabold shadow-md ${
-                    counterCount === 0 ? 'cursor-not-allowed bg-coral text-white' : 'bg-honey text-espresso hover:bg-honey-soft'
-                  }`}
-                >
-                  <GameIcon name="gold" className="h-3 w-3" />
-                  <span>Collect!</span>
-                </button>
-              )}
+              {(() => {
+                if (!isPaying) return null;
+                const processingCashier = activeShiftStaff.find(
+                  (m) => m.role === 'Cashier' && m.checkoutJob?.customerId === cust.id
+                );
+                if (processingCashier?.checkoutJob) {
+                  const { ticks = 1, totalTicks = 3 } = processingCashier.checkoutJob;
+                  return (
+                    <div className="pointer-events-none absolute -top-8 left-1/2 flex -translate-x-1/2 items-center gap-1 whitespace-nowrap rounded-full bg-sky-soft px-2.5 py-0.5 text-[10px] font-extrabold tabular-nums text-sky-ink shadow-sm">
+                      <span>Processing… {ticks}/{totalTicks}</span>
+                    </div>
+                  );
+                }
+                return (
+                  <button
+                    type="button"
+                    onClick={() => counterCount > 0 && checkoutCustomer(cust.id)}
+                    disabled={counterCount === 0}
+                    className={`absolute -top-8 left-1/2 flex -translate-x-1/2 animate-bounce items-center gap-1 whitespace-nowrap rounded-full px-3 py-1 text-[10px] font-extrabold shadow-md ${
+                      counterCount === 0 ? 'cursor-not-allowed bg-coral text-white' : 'bg-honey text-espresso hover:bg-honey-soft'
+                    }`}
+                  >
+                    <GameIcon name="gold" className="h-3 w-3" />
+                    <span>{counterCount === 0 ? 'No Counter!' : 'Collect!'}</span>
+                  </button>
+                );
+              })()}
             </div>
           );
         })}
@@ -1520,7 +1551,7 @@ export default function CafeViewport({ selectedTile, setSelectedTile }) {
           return (
             <div
               key={member.id}
-              className={`absolute transition-[left,top] duration-[1400ms] ease-linear ${floorCutaway ? 'pointer-events-none opacity-20' : 'opacity-100'}`}
+              className={`absolute transition-[left,top] ${member.overworked ? 'duration-[2200ms]' : 'duration-[1400ms]'} ease-linear ${floorCutaway ? 'pointer-events-none opacity-20' : 'opacity-100'}`}
               style={{
                 left: `${pos.x}px`,
                 top: `${pos.y + TILE_H / 2}px`,
@@ -1536,9 +1567,11 @@ export default function CafeViewport({ selectedTile, setSelectedTile }) {
                     speaker: member.name || member.role,
                     portrait: <GameIcon name="customize-staff" className="h-5 w-5" />,
                     lines: [
-                      `On ${member.role} duty! My stamina is at ${Math.round(member.stamina)}/${member.maxStamina}.`,
+                      member.overworked
+                        ? `Whew… I'm overworked! My speed and bonuses are halved (${Math.round(member.stamina)}/${member.maxStamina} stamina). Could I rest soon?`
+                        : `On ${member.role} duty! My stamina is at ${Math.round(member.stamina)}/${member.maxStamina}.`,
                       member.tipsEarned > 0
-                        ? `By the way, I tucked ${member.tipsEarned} Gold in tips into the Staff ledger for you!`
+                        ? `By the way, I tucked ${member.tipsEarned} Gold in incentives into the Staff ledger for you!`
                         : 'Keeping the pastry trays warm and the tables tidy for our guests!',
                     ],
                   });
@@ -1547,7 +1580,7 @@ export default function CafeViewport({ selectedTile, setSelectedTile }) {
                 title={`Chat with ${member.name || member.role}`}
                 className="block cursor-pointer border-0 bg-transparent p-0 transition hover:scale-105"
               >
-                <StaffSprite role={member.role} fur={member.fur} />
+                <StaffSprite role={member.role} fur={member.fur} staffId={member.id} />
               </button>
               {(member.carrySlots || []).length > 0 && (
                 <div className="pointer-events-none absolute -top-5 left-1/2 flex -translate-x-1/2 gap-0.5 whitespace-nowrap rounded-full bg-honey-soft px-1.5 py-0.5 shadow-sm">
@@ -1562,12 +1595,50 @@ export default function CafeViewport({ selectedTile, setSelectedTile }) {
                   ))}
                 </div>
               )}
-              <div className="cozy-float pointer-events-none -mt-1 whitespace-nowrap rounded-full px-2 py-0.5 text-center text-[9px] font-extrabold text-espresso">
-                {member.role} · {member.status}
-              </div>
+              {!['Chef', 'Cashier'].includes(member.role) && (
+                <div
+                  className={`pointer-events-none -mt-1 whitespace-nowrap rounded-full px-2 py-0.5 text-center text-[9px] font-extrabold ${
+                    member.overworked
+                      ? 'bg-coral text-white shadow-sm'
+                      : 'cozy-float text-espresso'
+                  }`}
+                >
+                  {member.role} · {member.overworked ? 'Overworked' : member.status}
+                </div>
+              )}
             </div>
           );
         })}
+
+        {!state.customizeOpen &&
+          activeShiftStaff
+            .filter((member) => member.role === 'Chef' || member.role === 'Cashier')
+            .map((member) => {
+              const pos = getTileScreenPos(member.tile.row, member.tile.col);
+              const processingLabel =
+                member.role === 'Cashier' && member.checkoutJob
+                  ? `processing (${member.checkoutJob.ticks || 1}/${member.checkoutJob.totalTicks || 3})`
+                  : (member.status || 'Working').toLowerCase();
+              return (
+                <div
+                  key={`${member.id}-status`}
+                  className={`pointer-events-none absolute whitespace-nowrap rounded-full border px-2.5 py-1 text-[10px] font-extrabold shadow-md ${
+                    member.overworked
+                      ? 'border-coral bg-coral text-white'
+                      : 'border-[#D9C8A8] bg-[#FFF9EC] text-[#563D2D]'
+                  }`}
+                  style={{
+                    left: `${pos.x}px`,
+                    top: `${pos.y - 48}px`,
+                    transform: 'translate(-50%, -100%)',
+                    zIndex: 950,
+                  }}
+                >
+                  {member.role} {processingLabel}
+                  {member.overworked ? ' · Overworked' : ''}
+                </div>
+              );
+            })}
 
         {/* 9. Floating Incentive Popups (+Gold +Rep!) */}
         {!state.customizeOpen && (state.floatingPopups || [])

@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import {
+  AlertTriangle,
   ArrowUpCircle,
   BedDouble,
+  Clock,
   Lock,
   Sparkles,
   UserCheck,
@@ -10,6 +12,15 @@ import {
 } from 'lucide-react';
 import { useGame } from '../../context/useGame';
 import { getWaiterCarryLimits } from '../../utils/staffCarry';
+import {
+  TIPS_CAP_PER_LEVEL,
+  getOverworkThresholdMs,
+  getRestRemainingMs,
+  getStaffEffectiveStats,
+  getStaffRestDurationMs,
+  getStaffTipsCap,
+  getStaminaRecoveryCost,
+} from '../../utils/staffMechanics';
 import { StaffPortrait } from '../assets/IsometricSprites';
 import GameIcon from '../assets/GameIcon';
 import CozyModal from '../ui/CozyModal';
@@ -42,6 +53,7 @@ function SpecRow({ label, value, accent }) {
 export default function StaffModal({ onClose }) {
   const {
     state,
+    now,
     upgradeStaffMember,
     assignStaffSlot,
     toggleStaffRest,
@@ -66,10 +78,20 @@ export default function StaffModal({ onClose }) {
     ? selectedMember.upgradeBaseCost + (selectedMember.level - 1) * 75
     : selectedMember.hireCost;
   const canAfford = state.player.gold >= upgradeCost;
-  const tipsPct = Math.min(100, Math.round((selectedMember.tipsEarned / selectedMember.tipsCap) * 100));
+  const effectiveTipsCap = getStaffTipsCap(selectedMember);
+  const tipsPct = Math.min(100, Math.round(((selectedMember.tipsEarned || 0) / effectiveTipsCap) * 100));
   const staminaPct = Math.min(100, Math.round((selectedMember.stamina / selectedMember.maxStamina) * 100));
-  const needsStaminaRecovery =
-    selectedMember.stamina < selectedMember.maxStamina || selectedMember.status === 'Resting';
+  const restRemainingMs = getRestRemainingMs(selectedMember, now);
+  const restRemainingSec = Math.ceil(restRemainingMs / 1000);
+  const restPreviewSec = Math.ceil(getStaffRestDurationMs(selectedMember) / 1000);
+  const recoveryCost = getStaminaRecoveryCost(selectedMember);
+  const needsStaminaRecovery = recoveryCost > 0;
+  const canAffordRecovery = needsStaminaRecovery && state.player.gold >= recoveryCost;
+  const effectiveStats = getStaffEffectiveStats(selectedMember);
+  const overworkPct = Math.min(
+    100,
+    Math.round(((selectedMember.workedMs || 0) / getOverworkThresholdMs(selectedMember)) * 100)
+  );
 
   return (
     <CozyModal
@@ -154,7 +176,11 @@ export default function StaffModal({ onClose }) {
                       {member && (
                         <span
                           className={`absolute bottom-0 right-0 h-3 w-3 rounded-full ring-2 ring-cream-light ${
-                            member.status === 'Resting' ? 'bg-sky-ink' : 'bg-sage-deep'
+                            member.status === 'Resting'
+                              ? 'bg-sky-ink'
+                              : member.overworked
+                                ? 'bg-coral'
+                                : 'bg-sage-deep'
                           }`}
                         />
                       )}
@@ -207,16 +233,22 @@ export default function StaffModal({ onClose }) {
                         <span className="rounded-full bg-honey-soft px-2.5 py-0.5 text-[11px] font-extrabold text-espresso">
                           Hire
                         </span>
+                      ) : member.status === 'Resting' ? (
+                        <span className="rounded-full bg-sky-soft px-2.5 py-0.5 text-[11px] font-extrabold tabular-nums text-sky-ink">
+                          {getRestRemainingMs(member, now) > 0
+                            ? `Rest ${Math.ceil(getRestRemainingMs(member, now) / 1000)}s`
+                            : 'Resting'}
+                        </span>
+                      ) : member.overworked ? (
+                        <span className="rounded-full bg-coral-soft px-2.5 py-0.5 text-[11px] font-extrabold text-coral">
+                          Overworked
+                        </span>
                       ) : member.tipsEarned > 0 ? (
                         <span
-                          title={`${member.tipsEarned}G tips ready`}
+                          title={`${member.tipsEarned}G incentives ready`}
                           className="rounded-full bg-honey px-2.5 py-0.5 text-[11px] font-extrabold tabular-nums text-espresso"
                         >
                           +{member.tipsEarned}G
-                        </span>
-                      ) : member.status === 'Resting' ? (
-                        <span className="rounded-full bg-sky-soft px-2.5 py-0.5 text-[11px] font-extrabold text-sky-ink">
-                          Resting
                         </span>
                       ) : onShift ? (
                         <span
@@ -255,6 +287,18 @@ export default function StaffModal({ onClose }) {
                   <span className="text-xs font-bold text-taupe">
                     {selectedMember.species} · #{selectedMember.code}
                   </span>
+                  {selectedMember.overworked && (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-coral px-2.5 py-0.5 text-[10px] font-extrabold text-white">
+                      <AlertTriangle className="h-3 w-3" />
+                      Overworked
+                    </span>
+                  )}
+                  {selectedMember.status === 'Resting' && restRemainingSec > 0 && (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-sky-soft px-2.5 py-0.5 text-[10px] font-extrabold tabular-nums text-sky-ink">
+                      <Clock className="h-3 w-3" />
+                      Resting · {restRemainingSec}s
+                    </span>
+                  )}
                 </div>
                 <h2 className="mt-1 font-display text-2xl font-bold leading-tight text-espresso sm:text-[28px]">
                   {selectedMember.name}
@@ -272,6 +316,19 @@ export default function StaffModal({ onClose }) {
               {selectedMember.description}
             </p>
 
+            {/* Overwork Debuff Alert */}
+            {selectedMember.hired && selectedMember.overworked && (
+              <div className="mt-5 flex items-start gap-2.5 rounded-2xl bg-coral-soft/85 px-4 py-3 text-xs font-bold text-espresso">
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-coral" />
+                <div>
+                  <p className="font-extrabold text-coral">Overworked Debuff Active</p>
+                  <p className="mt-0.5 text-ink-soft">
+                    Movement speed and stat bonuses are reduced by 50%. Send to rest until the countdown finishes or pay to recover stamina.
+                  </p>
+                </div>
+              </div>
+            )}
+
             {/* Clean Progress Bars (Tips & Stamina) */}
             <div className="cozy-ruled grid gap-6 py-6 sm:grid-cols-2">
               <div>
@@ -281,12 +338,15 @@ export default function StaffModal({ onClose }) {
                     <span>Tips Jar</span>
                   </span>
                   <span className="tabular-nums text-amber-ink">
-                    {selectedMember.tipsEarned} / {selectedMember.tipsCap}G
+                    {selectedMember.tipsEarned} / {effectiveTipsCap}G
                   </span>
                 </div>
                 <div className="cozy-track mt-2.5 h-2.5">
                   <span style={{ width: `${tipsPct}%` }} />
                 </div>
+                <p className="mt-2 text-[11px] font-bold text-taupe">
+                  Incentives only · +{TIPS_CAP_PER_LEVEL}G max cap per level
+                </p>
                 {selectedMember.tipsEarned > 0 && (
                   <button
                     type="button"
@@ -312,12 +372,20 @@ export default function StaffModal({ onClose }) {
                   <span
                     style={{
                       width: `${staminaPct}%`,
-                      background: 'var(--color-sage-deep)',
+                      background: selectedMember.overworked
+                        ? 'var(--color-coral)'
+                        : selectedMember.status === 'Resting'
+                          ? 'var(--color-sky-ink)'
+                          : 'var(--color-sage-deep)',
                     }}
                   />
                 </div>
                 <p className="mt-2 text-[11px] font-bold text-sage-deep">
-                  +{Math.max(0, selectedMember.level - 1)}% Endurance
+                  {selectedMember.status === 'Resting' && restRemainingSec > 0
+                    ? `Recovering via rest · ${restRemainingSec}s remaining`
+                    : selectedMember.overworked
+                      ? 'Exhausted · Rest or Recover Stamina'
+                      : `+${Math.max(0, selectedMember.level - 1)}% Endurance${assignedSlotKey ? ` · Shift fatigue ${overworkPct}%` : ''}`}
                 </p>
               </div>
             </div>
@@ -338,18 +406,32 @@ export default function StaffModal({ onClose }) {
                 label="Workload"
                 value={`Capacity ${selectedMember.capacity} · ${selectedMember.tasksCompleted} tasks done`}
               />
+              {selectedMember.role === 'Maid' && (
+                <SpecRow
+                  label="Clean Bonus"
+                  value={`+${effectiveStats.cleanGold}G · +${effectiveStats.cleanRep} Rep${selectedMember.overworked ? ' (-50%)' : ''}`}
+                  accent={selectedMember.overworked ? 'text-coral' : 'text-amber-ink'}
+                />
+              )}
+              {selectedMember.role === 'Cashier' && (
+                <SpecRow
+                  label="Register Bonus"
+                  value={`+${effectiveStats.goldBonusPct}% Gold · -${effectiveStats.speedBonusPct}% Speed${selectedMember.overworked ? ' (-50%)' : ''}`}
+                  accent={selectedMember.overworked ? 'text-coral' : 'text-amber-ink'}
+                />
+              )}
               {selectedMember.role === 'Waiter' && (
                 <SpecRow
                   label="Tray"
-                  value={`${getWaiterCarryLimits(selectedMember).slots} slots × ${getWaiterCarryLimits(selectedMember).perSlot} each (Coffee / Dish / Pantry)`}
-                  accent="text-amber-ink"
+                  value={`${getWaiterCarryLimits(selectedMember).slots} slots × ${getWaiterCarryLimits(selectedMember).perSlot} each${selectedMember.overworked ? ' (-50%)' : ' (Coffee / Dish / Pantry)'}`}
+                  accent={selectedMember.overworked ? 'text-coral' : 'text-amber-ink'}
                 />
               )}
               {selectedMember.role === 'Chef' && (
                 <SpecRow
                   label="Cook Speed Bonus"
-                  value={`-${(2 + (selectedMember.level - 1) * 0.5).toFixed(1)}%`}
-                  accent="text-amber-ink"
+                  value={`-${effectiveStats.cookBonusPct.toFixed(1)}%${selectedMember.overworked ? ' (-50%)' : ''}`}
+                  accent={selectedMember.overworked ? 'text-coral' : 'text-amber-ink'}
                 />
               )}
             </div>
@@ -422,19 +504,35 @@ export default function StaffModal({ onClose }) {
                     >
                       <BedDouble className="h-4 w-4" />
                       <span>
-                        {selectedMember.status === 'Resting' ? 'Wake Up' : 'Send to Rest'}
+                        {selectedMember.status === 'Resting'
+                          ? restRemainingSec > 0
+                            ? `Wake Up (${restRemainingSec}s)`
+                            : 'Wake Up'
+                          : `Send to Rest · ${restPreviewSec}s`}
                       </span>
                     </button>
 
                     <button
                       type="button"
+                      disabled={!canAffordRecovery}
+                      title={
+                        !needsStaminaRecovery
+                          ? 'Already at full stamina'
+                          : !canAffordRecovery
+                            ? `Need ${recoveryCost} Gold for instant stamina recovery`
+                            : `Instantly restore full stamina and clear overwork for ${recoveryCost}G`
+                      }
                       onClick={() => recoverStaffStamina(selectedMember.id)}
                       className={`cozy-pill py-2.5 text-xs ${
-                        needsStaminaRecovery ? 'cozy-pill-dark' : 'cozy-pill-soft'
+                        canAffordRecovery ? 'cozy-pill-dark' : 'cozy-pill-soft'
                       }`}
                     >
                       <Zap className="h-4 w-4" />
-                      <span>Recover Stamina</span>
+                      <span>
+                        {needsStaminaRecovery
+                          ? `Recover Stamina · ${recoveryCost}G`
+                          : 'Full Stamina'}
+                      </span>
                     </button>
                   </div>
 
