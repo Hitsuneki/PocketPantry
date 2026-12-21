@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="44" height="176" viewBox="0 0 42 176">
+  <title>Pocket Pantry right isometric wall segment</title>
+  <desc>Matches IsoWallSegment side right: a 42 by 168 pixel wall face in a 42 by 176 viewBox, rendered at 44 by 176 pixels. The face is seven 21 pixel courses high.</desc>
+  <g id="wall-face">
+    <polygon id="plaster" points="0,0 42,21 42,168 0,147" fill="#FFF1F2" stroke="#881337" stroke-width="1.2"/>
+    <g id="wall-courses" stroke="#881337" stroke-width="1" stroke-opacity="0.16">
+      <path d="M0 0 42 21M0 21 42 42M0 42 42 63M0 63 42 84M0 84 42 105M0 105 42 126M0 126 42 147"/>
+    </g>
+    <polygon id="wainscot" points="0,94.5 42,115.5 42,168 0,147" fill="#E11D48" stroke="#881337" stroke-width="1.2"/>
+    <polygon id="top-trim" points="0,0 42,21 42,27 0,6" fill="#881337"/>
+    <line id="wainscot-rail" x1="0" y1="94.5" x2="42" y2="115.5" stroke="#881337" stroke-width="3"/>
+  </g>
+  <g id="construction-guides" fill="none" stroke="#2563EB" stroke-width="0.7" stroke-dasharray="2 2" opacity="0.6">
+    <path d="M0 0 42 21M0 21 42 42M0 42 42 63M0 63 42 84M0 84 42 105M0 105 42 126M0 126 42 147M0 147 42 168"/>
+  </g>
+</svg>

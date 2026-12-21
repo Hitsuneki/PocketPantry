@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Sparkles, X } from 'lucide-react';
-import { GameProvider, clearLegacyGameState, mergeServerGardenData, migrateSavedState } from './context/GameContext';
+import { GameProvider, clearLegacyGameState, migrateSavedState } from './context/GameContext';
 import { useGame } from './context/useGame';
 import ProfileCard from './components/hud/ProfileCard';
 import TopRightBar from './components/hud/TopRightBar';
@@ -17,7 +17,8 @@ import RuneAltarView from './components/stations/RuneAltarView';
 import StaffModal from './components/hud/StaffModal';
 import MarketModal from './components/hud/MarketModal';
 import AuthScreen from './components/auth/AuthScreen';
-import { api } from './services/api';
+import { getCurrentSessionUser, loadGameData } from './services/gameApi';
+import { isSupabaseConfigured, supabase } from './services/supabaseClient';
 import { createInitialGameState } from './data/seedData';
 import DevCheatPanel from './components/dev/DevCheatPanel';
 import GameIcon from './components/assets/GameIcon';
@@ -341,12 +342,23 @@ export default function App() {
   const [initialTutorial, setInitialTutorial] = useState(null);
   const [authError, setAuthError] = useState('');
 
-  const checkSession = async () => {
-    setAuthState('checking');
-    setAuthError('');
-    let meResponse;
+  const loadAuthenticatedSession = async ({ resetState = false } = {}) => {
+    if (resetState) {
+      setAuthState('checking');
+      setAuthError('');
+    }
+
+    if (!isSupabaseConfigured) {
+      setAuthUser(null);
+      setInitialGameState(null);
+      setInitialTutorial(null);
+      setAuthState('unauthenticated');
+      return;
+    }
+
+    let user;
     try {
-      meResponse = await api.get('/auth/me.php');
+      user = await getCurrentSessionUser();
     } catch {
       setAuthUser(null);
       setInitialGameState(null);
@@ -355,7 +367,7 @@ export default function App() {
       return;
     }
 
-    if (!meResponse?.user) {
+    if (!user) {
       setAuthUser(null);
       setInitialGameState(null);
       setInitialTutorial(null);
@@ -363,228 +375,57 @@ export default function App() {
       return;
     }
 
-    setAuthUser(meResponse.user);
+    setAuthUser(user);
     try {
-      const response = await api.get('/state/load_game.php');
-      const tutorialMeta = response?.game?.tutorial || {
-        tutorial_completed:
-          response?.tutorial_completed ?? meResponse?.user?.tutorial_completed ?? true,
-        tutorial_skipped:
-          response?.tutorial_skipped ?? meResponse?.user?.tutorial_skipped ?? false,
-        tutorial_step:
-          response?.tutorial_step ?? meResponse?.user?.tutorial_step ?? 'welcome_macro',
-      };
-      setInitialTutorial(tutorialMeta);
-      const serverIsAdmin =
-        meResponse?.user?.role === 'admin' || Boolean(meResponse?.user?.isAdmin);
-      const serverHasDevAccess =
-        serverIsAdmin ||
-        Number(meResponse?.user?.is_dev ?? response.game?.profile?.is_dev ?? 0) === 1;
+      const game = await loadGameData(user.id);
+      setInitialTutorial(game.tutorial);
+
+      const serverIsAdmin = user.role === 'admin' || Boolean(user.isAdmin);
+      const serverHasDevAccess = serverIsAdmin || Number(user.is_dev ?? 0) === 1;
       const serverDevUnlocksActive =
         serverIsAdmin ||
         (serverHasDevAccess &&
-          Number(
-            response.game?.profile?.dev_unlocks_active ??
-              meResponse?.user?.dev_unlocks_active ??
-              0
-          ) === 1);
-      if (response.game?.stateSnapshot) {
-        const migrated = migrateSavedState(response.game.stateSnapshot);
-        const grid = migrated.grid.map((row) => row.map((cell) => ({ ...cell })));
-        for (const tile of response.game.tiles || []) {
-          const row = Number(tile.row_index);
-          const col = Number(tile.col_index);
-          const cell = grid[row]?.[col];
-          if (!cell) continue;
+          Boolean(game.profile?.dev_unlocks_active ?? Number(user.dev_unlocks_active ?? 0) === 1));
 
-          const objectType = tile.object_type || null;
-          const sameObject = cell.objectType === objectType;
-          grid[row][col] = {
-            ...cell,
-            floorSwatch: tile.floor_swatch || cell.floorSwatch,
-            objectType,
-            facing: sameObject ? cell.facing || tile.facing || 'S' : tile.facing || 'S',
-            ...(!sameObject && {
-              applianceState: null,
-              counterState: null,
-              theme_id: null,
-              variant_id: null,
-            }),
-          };
-        }
-        const serverGarden = mergeServerGardenData(response.game.garden);
-        const serverStains = (Array.isArray(response.game.stains) && response.game.stains.length > 0
-          ? response.game.stains.map((s) => ({
-              id: s.stain_key,
-              row: Number(s.row_idx),
-              col: Number(s.col_idx),
-              stainVariant: Number(s.stain_variant ?? 0),
-            }))
-          : migrated.sparkles).filter((stain) => !['sp_1', 'sp_2'].includes(stain.id));
+      if (game.stateSnapshot) {
+        const migrated = migrateSavedState(game.stateSnapshot);
         setInitialGameState({
           ...migrated,
-          grid,
           player: {
             ...migrated.player,
-            ...(response.game.profile?.platinum_coins !== undefined
-              ? { platinumCoins: Number(response.game.profile.platinum_coins) || 0 }
-              : {}),
+            name: game.profile?.cafe_name || migrated.player.name,
+            level: Number(game.profile?.level ?? migrated.player.level) || 1,
+            xp: Number(game.profile?.xp ?? migrated.player.xp) || 0,
+            gold: Number(game.profile?.gold ?? migrated.player.gold) || 0,
+            platinumCoins: Number(game.profile?.platinum_coins ?? migrated.player.platinumCoins) || 0,
+            reputation: Number(game.profile?.reputation ?? migrated.player.reputation) || 0,
           },
           unlockedThemes:
-            Array.isArray(response.game.unlockedThemes) && response.game.unlockedThemes.length > 0
-              ? response.game.unlockedThemes
+            Array.isArray(game.unlockedThemes) && game.unlockedThemes.length > 0
+              ? game.unlockedThemes
               : migrated.unlockedThemes,
-          taskBoardBonuses: Array.isArray(response.game.taskBoardBonuses)
-            ? response.game.taskBoardBonuses
+          taskBoardBonuses: Array.isArray(game.taskBoardBonuses)
+            ? game.taskBoardBonuses
             : migrated.taskBoardBonuses,
-          devUnlocksActive: serverDevUnlocksActive,
-          ...(serverGarden
-            ? {
-                ...serverGarden,
-                gardenTiles:
-                  Object.keys(serverGarden.gardenTiles).length > 0
-                    ? serverGarden.gardenTiles
-                    : migrated.gardenTiles,
-              }
-            : {}),
-          entrancePos:
-            response.game.entrancePos !== undefined
-              ? response.game.entrancePos
-              : migrated.entrancePos,
-          exitPos:
-            response.game.exitPos !== undefined
-              ? response.game.exitPos
-              : migrated.exitPos,
-          sparkles: serverStains,
-        });
-      } else if (response.game) {
-        // Brand-new or snapshot-less server account: ALWAYS boot from a clean starter state
-        // (never pull another account's localStorage state into a fresh café).
-        const starter = createInitialGameState();
-        const serverTiles = Array.isArray(response.game.tiles) ? response.game.tiles : [];
-        const tiles =
-          serverTiles.length > 0
-            ? Array.from({ length: starter.grid.length }, (_, r) =>
-                Array.from({ length: starter.grid[r].length }, (__, c) => ({
-                  floorSwatch: 'honey_oak',
-                  objectType: null,
-                  facing: 'S',
-                  applianceState: null,
-                }))
-              )
-            : starter.grid.map((row) => row.map((cell) => ({ ...cell })));
-        for (const tile of serverTiles) {
-          const row = Number(tile.row_index);
-          const col = Number(tile.col_index);
-          if (tiles[row]?.[col]) {
-            tiles[row][col] = {
-              ...tiles[row][col],
-              floorSwatch: tile.floor_swatch || 'honey_oak',
-              objectType: tile.object_type || null,
-              facing: tile.facing || 'S',
-            };
-          }
-        }
-        const stock = { ...(starter.cafeStock || {}) };
-        for (const entry of response.game.shelfStock || []) {
-          const recipe = starter.recipes.find((item) => item.id === entry.recipe_id);
-          if (recipe) stock[entry.recipe_id] = Number(entry.quantity) || 0;
-        }
-        const inventory = structuredClone(starter.inventory);
-        for (const entry of response.game.inventoryItems || []) {
-          if (entry.category === 'seed') {
-            const seed = inventory.seeds.find((candidate) => candidate.id === entry.item_id);
-            if (seed) seed.qty = Number(entry.quantity) || 0;
-            continue;
-          }
-          const item = inventory.ingredients.find((candidate) => candidate.id === entry.item_id);
-          if (item) {
-            item.qty = Number(entry.quantity) || 0;
-            item.storage =
-              entry.storage_type === 'refrigerator'
-                ? 'fridge'
-                : entry.storage_type === 'pantry_crate'
-                  ? 'pantry'
-                  : entry.storage_type || 'satchel';
-            item.requiresCold = Boolean(entry.requires_cold);
-            item.freshness = Number(entry.freshness ?? 100);
-            item.expiresAt = entry.expires_at ? new Date(entry.expires_at).getTime() : null;
-          }
-        }
-        const staffRoster = starter.staffRoster.map((member) => {
-          const saved = (response.game.staff || []).find((entry) => entry.staff_id === member.id.replace('staff_', '') || entry.staff_id === member.id);
-          if (!saved) return member;
-          const level = Math.min(30, Math.max(1, Number(saved.level) || 1));
-          return {
-            ...member,
-            level,
-            hired: Boolean(Number(saved.hired)),
-            status: saved.status || member.status,
-            stamina: Number(saved.stamina) || 100,
-            maxStamina: Number(saved.max_stamina) || 100,
-          };
-        });
-        const applianceGroups = new Map();
-        for (const row of response.game.appliances || []) {
-          const key = `${row.row_index},${row.col_index}`;
-          if (!applianceGroups.has(key)) {
-            applianceGroups.set(key, {
-              level: Number(row.level) || 1,
-              slots: Array.from({ length: Math.max(2, Number(row.level) + 1) }, () => ({
-                recipeId: null,
-                startedAt: null,
-                completesAt: null,
-              })),
-            });
-          }
-          if (row.slot_index !== null && row.slot_index !== undefined) {
-            const slots = applianceGroups.get(key).slots;
-            const slotIndex = Number(row.slot_index);
-            while (slots.length <= slotIndex) {
-              slots.push({ recipeId: null, startedAt: null, completesAt: null });
-            }
-            slots[slotIndex] = {
-              recipeId: row.recipe_id || null,
-              startedAt: row.started_at ? new Date(`${row.started_at.replace(' ', 'T')}Z`).getTime() : null,
-              completesAt: row.completes_at ? new Date(`${row.completes_at.replace(' ', 'T')}Z`).getTime() : null,
-            };
-          }
-        }
-        for (const [key, applianceState] of applianceGroups) {
-          const [row, col] = key.split(',').map(Number);
-          if (tiles[row]?.[col]) {
-            tiles[row][col] = {
-              ...tiles[row][col],
-              objectType: (response.game.appliances || []).find(
-                (item) => Number(item.row_index) === row && Number(item.col_index) === col
-              )?.appliance_type || tiles[row][col].objectType,
-              applianceState,
-            };
-          }
-        }
-        setInitialGameState({
-          ...starter,
-          grid: tiles,
-          wallSwatch: response.game.wallSwatch || starter.wallSwatch,
-          inventory,
-          cafeStock: stock,
-          staffRoster,
-          player: {
-            ...starter.player,
-            name: response.game.profile.display_name || starter.player.name,
-            level: Number(response.game.profile.level) || 1,
-            xp: Number(response.game.profile.xp) || 0,
-            xpToNext: Number(response.game.profile.xp_to_next) || 100,
-            gold: Number(response.game.profile.gold) || 0,
-            platinumCoins: Number(response.game.profile.platinum_coins) || 0,
-            reputation: Number(response.game.profile.reputation) || 0,
-          },
-          unlockedThemes: response.game.unlockedThemes || ['cozy_cartoon'],
-          taskBoardBonuses: response.game.taskBoardBonuses || [],
           devUnlocksActive: serverDevUnlocksActive,
         });
       } else {
-        setInitialGameState(response.state || null);
+        const starter = createInitialGameState();
+        setInitialGameState({
+          ...starter,
+          player: {
+            ...starter.player,
+            name: game.profile?.cafe_name || starter.player.name,
+            level: Number(game.profile?.level) || 1,
+            xp: Number(game.profile?.xp) || 0,
+            gold: Number(game.profile?.gold) || 0,
+            platinumCoins: Number(game.profile?.platinum_coins) || 0,
+            reputation: Number(game.profile?.reputation) || 0,
+          },
+          unlockedThemes: game.unlockedThemes || ['cozy_cartoon'],
+          taskBoardBonuses: game.taskBoardBonuses || [],
+          devUnlocksActive: serverDevUnlocksActive,
+        });
       }
       setAuthState('authenticated');
     } catch (caught) {
@@ -593,8 +434,33 @@ export default function App() {
     }
   };
 
+  const checkSession = () => loadAuthenticatedSession({ resetState: true });
+
   useEffect(() => {
-    checkSession();
+    let active = true;
+    Promise.resolve().then(() => {
+      if (active) loadAuthenticatedSession({ resetState: false });
+    });
+    if (!supabase) {
+      return () => {
+        active = false;
+      };
+    }
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((event) => {
+      if (event === 'SIGNED_OUT') {
+        clearLegacyGameState();
+        setAuthUser(null);
+        setInitialTutorial(null);
+        setInitialGameState(null);
+        setAuthState('unauthenticated');
+      }
+    });
+    return () => {
+      active = false;
+      subscription.unsubscribe();
+    };
   }, []);
 
   const isAdmin = authUser?.role === 'admin' || Boolean(authUser?.isAdmin);

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { api } from '../services/api';
+import { updateTutorialRpc } from '../services/gameApi';
 import { TUTORIAL_STEPS, getTutorialStepIndex } from '../data/tutorialSteps';
 import { TutorialContext } from './useTutorial';
 import { useGame } from './useGame';
@@ -67,7 +67,7 @@ export function TutorialProvider({ initialTutorial, children }) {
       advancingRef.current = true;
       setIsSubmitting(true);
       try {
-        const res = await api.post('/player/tutorial.php', { action });
+        const res = await updateTutorialRpc(action);
         setCompleted(true);
         if (res?.bonus_awarded) {
           applyTutorialBonus?.(res.gold, res.bonus_gold || 150);
@@ -99,10 +99,7 @@ export function TutorialProvider({ initialTutorial, children }) {
       const nextStepObj = TUTORIAL_STEPS[targetIndex];
       setStepIndex(targetIndex);
       try {
-        await api.post('/player/tutorial.php', {
-          action,
-          step: nextStepObj.id,
-        });
+        await updateTutorialRpc(action, nextStepObj.id);
       } catch {
         // Optimistic progression; next transition or reload will resync
       }
@@ -138,7 +135,7 @@ export function TutorialProvider({ initialTutorial, children }) {
     advancingRef.current = true;
     setIsSubmitting(true);
     try {
-      await api.post('/player/tutorial.php', { action: 'restart' });
+      await updateTutorialRpc('restart');
       if (state.customizeOpen) toggleCustomize(false);
       setActiveMode('Cafe');
       setDynamicTargetState(null);

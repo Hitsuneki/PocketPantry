@@ -45,7 +45,13 @@ import {
   getStaminaRecoveryCost,
 } from '../utils/staffMechanics';
 import { GameContext } from './useGame';
-import { api } from '../services/api';
+import {
+  buyThemeRpc,
+  claimBoardBonusRpc,
+  devCheatRpc,
+  devSetGoldRpc,
+  saveGameStateRpc,
+} from '../services/gameApi';
 
 const CHAIR_FACING_ORDER = ['N', 'W', 'S', 'E'];
 const PRIORITY_CUSTOMER_ORDER = ['fox', 'doe', 'oguri_cap']; // Still In Love -> Admire Vega -> Oguri Cap
@@ -1664,11 +1670,7 @@ export function GameProvider({ children, initialState, isAdmin = false, hasDevAc
   }, []);
 
   const saveGameState = useCallback((keepalive = false, gameState = state) => {
-    return api.post(
-      '/state/save_game.php',
-      { state: getPersistentGameState(gameState) },
-      { keepalive }
-    );
+    return saveGameStateRpc(getPersistentGameState(gameState), { keepalive });
   }, [state]);
 
   // Auto-dismiss toast
@@ -2026,13 +2028,6 @@ export function GameProvider({ children, initialState, isAdmin = false, hasDevAc
           }
           const stainId = `sp_${tickNow}_${Math.random().toString(36).slice(2, 5)}`;
           nextSparkles = [...nextSparkles, { id: stainId, row, col, stainVariant }];
-          api.post('/cafe/save_tile.php', {
-            action: 'stain_spawn',
-            row,
-            col,
-            stainKey: stainId,
-            stainVariant,
-          }).catch(() => {});
           return true;
         };
 
@@ -2289,12 +2284,6 @@ export function GameProvider({ children, initialState, isAdmin = false, hasDevAc
               }
               nextSparkles = nextSparkles.filter((stain) => stain.id !== activeSweep.id);
               playSfx('clean-sweep', prev.settings);
-              api.post('/cafe/save_tile.php', {
-                action: 'stain_clean',
-                row: activeSweep.row,
-                col: activeSweep.col,
-                stainKey: activeSweep.id,
-              }).catch(() => {});
               const gainedGold = maidStats.cleanGold;
               const gainedRep = Math.max(1, Math.round(maidStats.cleanRep * petRepMult));
               nextPlayer = applyProgression(nextPlayer, gainedGold, 5, gainedRep);
@@ -3160,13 +3149,6 @@ export function GameProvider({ children, initialState, isAdmin = false, hasDevAc
         },
         grid: nextGrid,
       });
-      api.post('/cafe/save_tile.php', {
-        action: 'place',
-        row,
-        col,
-        objectType,
-        facing,
-      }).catch((error) => pushToast(error.message || 'Could not save café tile.', 'rose'));
     },
     [pushToast, state]
   );
@@ -3243,7 +3225,6 @@ export function GameProvider({ children, initialState, isAdmin = false, hasDevAc
           stash: [stashedEntry, ...(prev.stash || [])],
         };
       });
-      api.post('/cafe/save_tile.php', { action: 'remove', row, col }).catch(() => {});
     },
     [pushToast]
   );
@@ -3296,14 +3277,6 @@ export function GameProvider({ children, initialState, isAdmin = false, hasDevAc
         const nextStackItem = nextStash.find(matchesStack);
         const selectedStackConsumed =
           prev.selectedTool?.tab === 'stash' && prev.selectedTool.stashId === stashId;
-
-        api.post('/cafe/save_tile.php', {
-          action: 'place',
-          row,
-          col,
-          objectType: entry.objectType,
-          facing: facing || entry.facing || 'S',
-        }).catch(() => {});
 
         return {
           ...prev,
@@ -3368,15 +3341,6 @@ export function GameProvider({ children, initialState, isAdmin = false, hasDevAc
           return cell;
         })
       );
-      api.post('/cafe/save_tile.php', { action: 'remove', row: fromRow, col: fromCol }).catch(() => {});
-      api.post('/cafe/save_tile.php', {
-        action: 'move',
-        row: toRow,
-        col: toCol,
-        objectType: source.objectType,
-        facing: source.facing || 'S',
-      }).catch(() => {});
-
       return { ...prev, grid: nextGrid };
     });
   }, []);
@@ -3396,14 +3360,12 @@ export function GameProvider({ children, initialState, isAdmin = false, hasDevAc
       );
 
       playSfx('rotate', prev.settings);
-      api.post('/cafe/save_tile.php', { action: 'rotate', row, col, facing: nextFacing })
-        .catch((error) => pushToast(error.message || 'Could not save furniture rotation.', 'rose'));
       return {
         ...prev,
         grid: nextGrid,
       };
     });
-  }, [pushToast]);
+  }, []);
 
   const setFloorSwatch = useCallback((row, col, swatchId) => {
     setState((prev) => {
@@ -3445,12 +3407,6 @@ export function GameProvider({ children, initialState, isAdmin = false, hasDevAc
         entrancePos: pos ? { row: pos.row, col: pos.col, facing: pos.facing || 'S' } : null,
       };
     });
-    api.post('/cafe/save_tile.php', {
-      action: pos ? 'entrance' : 'clear_entrance',
-      row: pos ? pos.row : 0,
-      col: pos ? pos.col : 0,
-      facing: pos?.facing || 'S',
-    }).catch(() => {});
   }, []);
 
   const setExitMarker = useCallback((pos) => {
@@ -3461,12 +3417,6 @@ export function GameProvider({ children, initialState, isAdmin = false, hasDevAc
         exitPos: pos ? { row: pos.row, col: pos.col, facing: pos.facing || 'S' } : null,
       };
     });
-    api.post('/cafe/save_tile.php', {
-      action: pos ? 'exit' : 'clear_exit',
-      row: pos ? pos.row : 0,
-      col: pos ? pos.col : 0,
-      facing: pos?.facing || 'S',
-    }).catch(() => {});
   }, []);
 
   const applyCafeTheme = useCallback((themeId) => {
@@ -3513,7 +3463,7 @@ export function GameProvider({ children, initialState, isAdmin = false, hasDevAc
   }, []);
 
   const buyTheme = useCallback(async (themeId) => {
-    const result = await api.post('/market/buy_theme.php', { theme_id: themeId });
+    const result = await buyThemeRpc(themeId);
     setState((prev) => ({
       ...prev,
       player: { ...prev.player, gold: Number(result.gold), platinumCoins: Number(result.platinum_coins) },
@@ -3530,15 +3480,7 @@ export function GameProvider({ children, initialState, isAdmin = false, hasDevAc
         ? { wallSegments: { ...(prev.wallSegments || {}), [segmentKey]: swatchId } }
         : { wallSwatch: swatchId }),
     }));
-    if (!segmentKey) {
-      api.post('/cafe/save_tile.php', {
-        action: 'wall',
-        row: 0,
-        col: 0,
-        floorSwatch: swatchId,
-      }).catch((error) => pushToast(error.message || 'Could not save wall customization.', 'rose'));
-    }
-  }, [pushToast]);
+  }, []);
 
   const upgradeAppliance = useCallback(
     (row, col) => {
@@ -4229,12 +4171,6 @@ export function GameProvider({ children, initialState, isAdmin = false, hasDevAc
 
         playSfx('clean-sweep', prev.settings);
         pushToast(`Cleaned floor stain! +${gainedGold}G +${gainedRep} Rep`, 'emerald');
-        api.post('/cafe/save_tile.php', {
-          action: 'stain_clean',
-          row: target.row,
-          col: target.col,
-          stainKey: target.id,
-        }).catch(() => {});
 
         return {
           ...prev,
@@ -5366,7 +5302,6 @@ export function GameProvider({ children, initialState, isAdmin = false, hasDevAc
         `Composted ${freedCount} spoiled items (+${addedPts} Compost Points)!`,
         'emerald'
       );
-      api.post('/storage/manage.php', { action: 'compost' }).catch(() => {});
       return {
         ...prev,
         compostPoints: (prev.compostPoints || 0) + addedPts,
@@ -5704,15 +5639,6 @@ export function GameProvider({ children, initialState, isAdmin = false, hasDevAc
           pushToast(`Harvested ${affected} ripe crop${affected > 1 ? 's' : ''}!`, 'emerald');
         }
 
-        api
-          .post('/stations/garden_action.php', {
-            action,
-            tiles: syncCoords,
-            seedId: seedIdOption || prev.gardenSelectedSeedId,
-            fertilizerType: fertTypeOption || 'rich_loam',
-          })
-          .catch(() => {});
-
         return {
           ...prev,
           player: nextPlayer,
@@ -5789,15 +5715,6 @@ export function GameProvider({ children, initialState, isAdmin = false, hasDevAc
           'emerald'
         );
 
-        api
-          .post('/stations/garden_action.php', {
-            action: 'craft_compost',
-            spoiledCount,
-            clippingsCount: clippingsUsed,
-            convertBatch,
-          })
-          .catch(() => {});
-
         return {
           ...prev,
           compostPoints: nextPts,
@@ -5826,7 +5743,6 @@ export function GameProvider({ children, initialState, isAdmin = false, hasDevAc
           `Upgraded ${toolKey.replace('_', ' ')} to ${nextTierMeta?.name} (${nextTierMeta?.footprint})!`,
           'emerald'
         );
-        api.post('/stations/garden_action.php', { action: 'upgrade_tool', toolKey }).catch(() => {});
         return {
           ...prev,
           player: { ...prev.player, gold: prev.player.gold - cost },
@@ -5842,7 +5758,6 @@ export function GameProvider({ children, initialState, isAdmin = false, hasDevAc
       const nowTs = Date.now();
       setState((prev) => {
         if (!runeId) {
-          api.post('/stations/garden_action.php', { action: 'socket_totem', runeId: '' }).catch(() => {});
           return { ...prev, activeTotemRune: null };
         }
         const runeEntry = (prev.inventory.runes || []).find((r) => r.id === runeId);
@@ -5867,7 +5782,6 @@ export function GameProvider({ children, initialState, isAdmin = false, hasDevAc
         }
         playSfx('central-rune-totem', prev.settings);
         pushToast(`Socketed ${runeEntry.name} at Central 3×3 Irrigation Totem!`, 'violet');
-        api.post('/stations/garden_action.php', { action: 'socket_totem', runeId }).catch(() => {});
         return {
           ...prev,
           activeTotemRune: runeId,
@@ -5998,7 +5912,7 @@ export function GameProvider({ children, initialState, isAdmin = false, hasDevAc
     if (!Number.isInteger(targetLevel) || targetLevel < state.player.level || targetLevel > 100) {
       throw new Error('Choose a whole level between your current level and 100.');
     }
-    if (targetLevel > state.player.level) await api.post('/dev/cheats.php', { action: 'add_level', amount: targetLevel - state.player.level });
+    if (targetLevel > state.player.level) await devCheatRpc('add_level', targetLevel - state.player.level);
     setState((prev) => {
       if (targetLevel === prev.player.level) return prev;
       let totalXp = 0;
@@ -6036,7 +5950,7 @@ export function GameProvider({ children, initialState, isAdmin = false, hasDevAc
     }
 
     try {
-      await api.post('/dev/set_gold.php', { gold });
+      await devSetGoldRpc(gold);
       const nextState = {
         ...state,
         player: { ...state.player, gold },
@@ -6054,7 +5968,7 @@ export function GameProvider({ children, initialState, isAdmin = false, hasDevAc
 
   const runDevCheat = useCallback(async (action, amount = 1) => {
     if (!canUseDevTools) throw new Error('Developer cheats require an admin or developer account.');
-    const result = await api.post('/dev/cheats.php', { action, amount });
+    const result = await devCheatRpc(action, amount);
     setState((prev) => ({
       ...prev,
       player: {
@@ -6116,7 +6030,7 @@ export function GameProvider({ children, initialState, isAdmin = false, hasDevAc
     const candidates = Object.values(state.tasks || {}).flat();
     const tasks = taskIds.map((id) => candidates.find((task) => task.id === id)).filter(Boolean);
     if (tasks.length !== 3 || tasks.some((task) => getTaskProgress(task) < task.target)) return;
-    const wallet = await api.post('/tasks/claim_board_bonus.php', { set_id: setId });
+    const wallet = await claimBoardBonusRpc(setId);
     setState((prev) => ({ ...prev, player: { ...prev.player, gold: Number(wallet.gold), platinumCoins: Number(wallet.platinum_coins) }, taskBoardBonuses: [...(prev.taskBoardBonuses || []), setId] }));
     pushToast('Board bonus claimed: +250 Gold and +5 Platinum!', 'emerald');
   }, [getTaskProgress, pushToast, state]);

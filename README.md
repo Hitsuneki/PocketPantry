@@ -2,9 +2,17 @@
 
 A cozy fantasy café and garden prototype built with React and Vite. Player progress, garden plots, recipe discoveries, synthesis records, tasks, and mail rewards are saved locally in the browser.
 
-## Frontend-only development
+## Supabase setup & development
 
-You only need Node.js and npm to start the Vite frontend:
+Pocket Pantry uses **Supabase** (Auth, PostgreSQL, Row Level Security, and RPC functions in [`supabase/migrations/`](supabase/migrations/)) with no PHP or MySQL server required.
+
+1. Copy [`.env.example`](.env.example) to `.env` and set your Supabase credentials from **Project Settings → API**:
+   ```env
+   VITE_SUPABASE_URL=https://your-project-ref.supabase.co
+   VITE_SUPABASE_ANON_KEY=your-publishable-or-anon-key
+   ```
+2. Push your branch to GitHub (if Supabase GitHub Integration is connected) or run `supabase db push` so the SQL migration in [`supabase/migrations/`](supabase/migrations/) creates all tables, RLS policies, auth trigger, and RPCs.
+3. Install dependencies and start the Vite dev server:
 
 ```sh
 npm ci
@@ -12,8 +20,6 @@ npm run dev
 ```
 
 Open the local URL printed by Vite (usually `http://localhost:5173`). React changes hot-reload while the dev server is running.
-
-The Vite dev server proxies `/api` requests to `http://localhost:8000`. Without the PHP API and its database, you can view the sign-in screen, but you cannot sign in or play the game. **Quick Demo Login also requires the backend**; it uses the seeded `baker_pip` account rather than bypassing authentication. To play, start the PHP API at port `8000`, configure its database, and seed the demo account with `backend/seed_demo.php`.
 
 ### Background music
 

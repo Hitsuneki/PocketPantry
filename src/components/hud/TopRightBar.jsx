@@ -13,7 +13,7 @@ import GameIcon from '../assets/GameIcon';
 import { useBgm } from '../../context/useBgm';
 import { useGame } from '../../context/useGame';
 import { useTutorial } from '../../context/useTutorial';
-import { api } from '../../services/api';
+import { deleteMyAccountRpc, signOutAccount } from '../../services/gameApi';
 import CozyModal from '../ui/CozyModal';
 import MailModal from '../modals/MailModal';
 import { playSfx } from '../../utils/soundFx';
@@ -372,8 +372,7 @@ export default function TopRightBar({ onOpenMarket, onOpenStaff, onLogout, custo
                     setConfirmDelete(true);
                   } else {
                     setDeletingAccount(true);
-                    api
-                      .post('/auth/delete_account.php')
+                    deleteMyAccountRpc()
                       .then(() => {
                         setConfirmDelete(false);
                         setOpenPanel(null);
@@ -411,7 +410,7 @@ export default function TopRightBar({ onOpenMarket, onOpenStaff, onLogout, custo
                     .catch((error) => {
                       pushToast(error.message || 'Could not save game state before logout.', 'rose');
                     })
-                    .then(() => api.post('/auth/logout.php'))
+                    .then(() => signOutAccount())
                     .then(() => {
                       setConfirmLogout(false);
                       setOpenPanel(null);

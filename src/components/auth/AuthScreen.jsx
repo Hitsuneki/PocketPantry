@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { Eye, EyeOff, LockKeyhole, LogIn, Sparkles, UserPlus } from 'lucide-react';
-import { api } from '../../services/api';
+import { Eye, EyeOff, LockKeyhole, LogIn, Mail, UserPlus } from 'lucide-react';
+import { signInWithEmail, signUpAccount } from '../../services/gameApi';
+import { isSupabaseConfigured } from '../../services/supabaseClient';
 import GameIcon from '../assets/GameIcon';
 import CozySlidingTabs from '../ui/CozySlidingTabs';
 
@@ -14,6 +15,7 @@ export default function AuthScreen({ onAuthenticated }) {
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
   const [form, setForm] = useState({
     username: '',
     email: '',
@@ -24,41 +26,59 @@ export default function AuthScreen({ onAuthenticated }) {
   const update = (key) => (event) => {
     setForm((current) => ({ ...current, [key]: event.target.value }));
     setError('');
+    setNotice('');
   };
 
   const submit = async (event) => {
     event?.preventDefault();
     setError('');
-    if (mode === 'register' && (!form.username || !form.email || !form.cafeName || form.password.length < 8)) {
+    setNotice('');
+
+    if (!isSupabaseConfigured) {
+      setError(
+        'Supabase is not configured yet. Add VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY to your .env file.'
+      );
+      return;
+    }
+
+    if (
+      mode === 'register' &&
+      (!form.username.trim() || !form.email.trim() || !form.cafeName.trim() || form.password.length < 8)
+    ) {
       setError('Complete every field; passwords must contain at least 8 characters.');
       return;
     }
-    if (mode === 'login' && (!form.username || !form.password)) {
-      setError('Enter both your username and password.');
+    if (mode === 'login' && (!form.email.trim() || !form.password)) {
+      setError('Enter both your email and password.');
       return;
     }
+
     setLoading(true);
     try {
-      const path = mode === 'login' ? '/auth/login.php' : '/auth/register.php';
-      await api.post(path, form);
-      onAuthenticated();
+      if (mode === 'login') {
+        await signInWithEmail({ email: form.email, password: form.password });
+        onAuthenticated();
+      } else {
+        const result = await signUpAccount({
+          email: form.email,
+          password: form.password,
+          username: form.username,
+          cafeName: form.cafeName,
+        });
+        if (result.needsEmailConfirmation) {
+          setNotice(
+            'Your café account was created! Check your email to confirm your address, then sign in.'
+          );
+          setMode('login');
+        } else {
+          onAuthenticated();
+        }
+      }
     } catch (caught) {
       setError(caught.message || 'Could not sign in.');
     } finally {
       setLoading(false);
     }
-  };
-
-  const demoLogin = () => {
-    setMode('login');
-    const demo = { username: 'baker_pip', email: '', cafeName: '', password: 'password123' };
-    setForm(demo);
-    setLoading(true);
-    setError('');
-    api.post('/auth/login.php', demo)
-      .then(() => onAuthenticated())
-      .catch((caught) => setError(caught.message || 'Could not sign in. Run seed_demo.php first.'))
-      .finally(() => setLoading(false));
   };
 
   return (
@@ -79,6 +99,7 @@ export default function AuthScreen({ onAuthenticated }) {
             onChange={(nextMode) => {
               setMode(nextMode);
               setError('');
+              setNotice('');
             }}
             variant="pill"
             size="sm"
@@ -97,23 +118,27 @@ export default function AuthScreen({ onAuthenticated }) {
                 className="cozy-input py-2.5 text-sm"
               />
               <input
-                value={form.email}
-                onChange={update('email')}
-                type="email"
-                placeholder="Email"
-                aria-label="Email"
+                value={form.username}
+                onChange={update('username')}
+                autoComplete="username"
+                placeholder="Username"
+                aria-label="Username"
                 className="cozy-input py-2.5 text-sm"
               />
             </>
           )}
-          <input
-            value={form.username}
-            onChange={update('username')}
-            autoComplete="username"
-            placeholder="Username"
-            aria-label="Username"
-            className="cozy-input py-2.5 text-sm"
-          />
+          <div className="relative">
+            <Mail className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-taupe" />
+            <input
+              value={form.email}
+              onChange={update('email')}
+              type="email"
+              autoComplete="email"
+              placeholder="Email"
+              aria-label="Email"
+              className="cozy-input py-2.5 pl-10 text-sm"
+            />
+          </div>
           <div>
             <div className="relative">
               <LockKeyhole className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-taupe" />
@@ -143,6 +168,15 @@ export default function AuthScreen({ onAuthenticated }) {
             )}
           </div>
 
+          {notice && (
+            <div
+              role="status"
+              className="rounded-2xl bg-sage-soft px-4 py-2.5 text-xs font-extrabold text-espresso"
+            >
+              {notice}
+            </div>
+          )}
+
           {error && (
             <div
               role="alert"
@@ -160,18 +194,6 @@ export default function AuthScreen({ onAuthenticated }) {
             {loading ? 'Opening the café...' : mode === 'login' ? 'Sign In' : 'Open New Café'}
           </button>
         </form>
-
-        <div className="cozy-ruled my-4" />
-
-        <button
-          type="button"
-          onClick={demoLogin}
-          disabled={loading}
-          className="cozy-pill cozy-pill-soft w-full py-2.5 text-xs"
-        >
-          <Sparkles className="h-3.5 w-3.5 text-amber-ink" />
-          Quick Demo Login (baker_pip)
-        </button>
       </section>
     </main>
   );

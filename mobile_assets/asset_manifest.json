@@ -1,0 +1,3737 @@
+{
+  "generatedAt": "2026-12-19T06:02:11.135Z",
+  "totalFiles": 620,
+  "svgCount": 613,
+  "backgroundCount": 7,
+  "categories": {
+    "_dev_templates": 9,
+    "items": 50,
+    "cafe": 416,
+    "characters": 8,
+    "garden": 43,
+    "ui": 75,
+    "workstations": 19
+  },
+  "entries": [
+    {
+      "source": "public/asset-templates/isometric-floor-tile.svg",
+      "target": "mobile_assets/_dev_templates/isometric_floor_tile.svg",
+      "category": "_dev_templates",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/asset-templates/isometric-prop-template.svg",
+      "target": "mobile_assets/_dev_templates/isometric_prop_template.svg",
+      "category": "_dev_templates",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/asset-templates/isometric-wall-floor-join-left.svg",
+      "target": "mobile_assets/_dev_templates/isometric_wall_floor_join_left.svg",
+      "category": "_dev_templates",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/asset-templates/isometric-wall-floor-join-right.svg",
+      "target": "mobile_assets/_dev_templates/isometric_wall_floor_join_right.svg",
+      "category": "_dev_templates",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/asset-templates/isometric-wall-left.svg",
+      "target": "mobile_assets/_dev_templates/isometric_wall_left.svg",
+      "category": "_dev_templates",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/asset-templates/isometric-wall-right.svg",
+      "target": "mobile_assets/_dev_templates/isometric_wall_right.svg",
+      "category": "_dev_templates",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/asset-templates/ui-screen-template.svg",
+      "target": "mobile_assets/_dev_templates/ui_screen_template.svg",
+      "category": "_dev_templates",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/cafe/bakes/Cinnamon cloud brioche.svg",
+      "target": "mobile_assets/items/bakes/cinnamon_cloud_brioche.svg",
+      "category": "items",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/cafe/bakes/Frost petal mille feuille.svg",
+      "target": "mobile_assets/items/bakes/frost_petal_mille_feuille.svg",
+      "category": "items",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/cafe/bakes/Honeyberry sun tart.svg",
+      "target": "mobile_assets/items/bakes/honeyberry_sun_tart.svg",
+      "category": "items",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/cafe/bakes/Moonberry galette.svg",
+      "target": "mobile_assets/items/bakes/moonberry_galette.svg",
+      "category": "items",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/cafe/bakes/Sun honey oat boule.svg",
+      "target": "mobile_assets/items/bakes/sun_honey_oat_boule.svg",
+      "category": "items",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/cafe/bakes/Sunstone berry crumble.svg",
+      "target": "mobile_assets/items/bakes/sunstone_berry_crumble.svg",
+      "category": "items",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/cafe/bakes/Velvet bean mug cake.svg",
+      "target": "mobile_assets/items/bakes/velvet_bean_mug_cake.svg",
+      "category": "items",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/cafe/bakes/Whisper puff croissant.svg",
+      "target": "mobile_assets/items/bakes/whisper_puff_croissant.svg",
+      "category": "items",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/cafe/bakes/Whisper toast bites.svg",
+      "target": "mobile_assets/items/bakes/whisper_toast_bites.svg",
+      "category": "items",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/cafe/brews/amber_honey_roast.svg",
+      "target": "mobile_assets/items/brews/amber_honey_roast.svg",
+      "category": "items",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/cafe/brews/dewdrop_blossom_nectar.svg",
+      "target": "mobile_assets/items/brews/dewdrop_blossom_nectar.svg",
+      "category": "items",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/cafe/brews/lavender_cloud_latte.svg",
+      "target": "mobile_assets/items/brews/lavender_cloud_latte.svg",
+      "category": "items",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/cafe/brews/starlight_espresso.svg",
+      "target": "mobile_assets/items/brews/starlight_espresso.svg",
+      "category": "items",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/cafe/brews/starlight_mint_mocha.svg",
+      "target": "mobile_assets/items/brews/starlight_mint_mocha.svg",
+      "category": "items",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/cafe/brews/sunlit_oat_latte.svg",
+      "target": "mobile_assets/items/brews/sunlit_oat_latte.svg",
+      "category": "items",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/cafe/brews/sunstone_citrus_cordial.svg",
+      "target": "mobile_assets/items/brews/sunstone_citrus_cordial.svg",
+      "category": "items",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/cafe/brews/twilight_starflower_infusion.svg",
+      "target": "mobile_assets/items/brews/twilight_starflower_infusion.svg",
+      "category": "items",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/cafe/dishes/Bramble herb skillet.svg",
+      "target": "mobile_assets/items/dishes/bramble_herb_skillet.svg",
+      "category": "items",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/cafe/dishes/Dragon breath goulash.svg",
+      "target": "mobile_assets/items/dishes/dragon_breath_goulash.svg",
+      "category": "items",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/cafe/dishes/Foragers fondue feast.svg",
+      "target": "mobile_assets/items/dishes/foragers_fondue_feast.svg",
+      "category": "items",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/cafe/dishes/Mooncap hearth porridge.svg",
+      "target": "mobile_assets/items/dishes/mooncap_hearth_porridge.svg",
+      "category": "items",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/cafe/dishes/Starflower hearth medley.svg",
+      "target": "mobile_assets/items/dishes/starflower_hearth_medley.svg",
+      "category": "items",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/cafe/dishes/Sunstone harvest bowl.svg",
+      "target": "mobile_assets/items/dishes/sunstone_harvest_bowl.svg",
+      "category": "items",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/cafe/dishes/Truffle toadstool risotto.svg",
+      "target": "mobile_assets/items/dishes/truffle_toadstool_risotto.svg",
+      "category": "items",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/cafe/dishes/Velvet morel chowder.svg",
+      "target": "mobile_assets/items/dishes/velvet_morel_chowder.svg",
+      "category": "items",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/cafe/floor/celestial/Astral Mosaic swatch.svg",
+      "target": "mobile_assets/cafe/themes/celestial/floors/astral_mosaic_swatch.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/cafe/floor/celestial/Gilt Orbit swatch.svg",
+      "target": "mobile_assets/cafe/themes/celestial/floors/gilt_orbit_swatch.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/cafe/floor/celestial/Midnight Slate swatch.svg",
+      "target": "mobile_assets/cafe/themes/celestial/floors/midnight_slate_swatch.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/cafe/floor/celestial/Moon Dial swatch.svg",
+      "target": "mobile_assets/cafe/themes/celestial/floors/moon_dial_swatch.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/cafe/floor/cozycartoon/Daisy Biscuit swatch.svg",
+      "target": "mobile_assets/cafe/themes/cozy_cartoon/floors/daisy_biscuit_swatch.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/cafe/floor/cozycartoon/Honey Boards swatch.svg",
+      "target": "mobile_assets/cafe/themes/cozy_cartoon/floors/honey_boards_swatch.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/cafe/floor/cozycartoon/Peach Checker swatch.svg",
+      "target": "mobile_assets/cafe/themes/cozy_cartoon/floors/peach_checker_swatch.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/cafe/floor/cozycartoon/Toffee Edge swatch.svg",
+      "target": "mobile_assets/cafe/themes/cozy_cartoon/floors/toffee_edge_swatch.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/cafe/floor/fantasy/Amethyst Slate swatch.svg",
+      "target": "mobile_assets/cafe/themes/fantasy/floors/amethyst_slate_swatch.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/cafe/floor/fantasy/Briar Border swatch.svg",
+      "target": "mobile_assets/cafe/themes/fantasy/floors/briar_border_swatch.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/cafe/floor/fantasy/Fern Inlay swatch.svg",
+      "target": "mobile_assets/cafe/themes/fantasy/floors/fern_inlay_swatch.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/cafe/floor/fantasy/Moss Cobble swatch.svg",
+      "target": "mobile_assets/cafe/themes/fantasy/floors/moss_cobble_swatch.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/cafe/floor/japanese/Cedar Boards swatch.svg",
+      "target": "mobile_assets/cafe/themes/japanese/floors/cedar_boards_swatch.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/cafe/floor/japanese/Indigo Waves swatch.svg",
+      "target": "mobile_assets/cafe/themes/japanese/floors/indigo_waves_swatch.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/cafe/floor/japanese/Rush Tatami swatch.svg",
+      "target": "mobile_assets/cafe/themes/japanese/floors/rush_tatami_swatch.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/cafe/floor/japanese/Tatami Binding swatch.svg",
+      "target": "mobile_assets/cafe/themes/japanese/floors/tatami_binding_swatch.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/cafe/floor/medieval/Brass Seal swatch.svg",
+      "target": "mobile_assets/cafe/themes/medieval/floors/brass_seal_swatch.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/cafe/floor/medieval/Hewn Stone swatch.svg",
+      "target": "mobile_assets/cafe/themes/medieval/floors/hewn_stone_swatch.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/cafe/floor/medieval/Iron Threshold swatch.svg",
+      "target": "mobile_assets/cafe/themes/medieval/floors/iron_threshold_swatch.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/cafe/floor/medieval/Tavern Oak swatch.svg",
+      "target": "mobile_assets/cafe/themes/medieval/floors/tavern_oak_swatch.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/cafe/floor/oriental/Cloud Porcelain swatch.svg",
+      "target": "mobile_assets/cafe/themes/oriental/floors/cloud_porcelain_swatch.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/cafe/floor/oriental/Jade Glaze swatch.svg",
+      "target": "mobile_assets/cafe/themes/oriental/floors/jade_glaze_swatch.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/cafe/floor/oriental/Jade Lattice swatch.svg",
+      "target": "mobile_assets/cafe/themes/oriental/floors/jade_lattice_swatch.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/cafe/floor/oriental/Vermilion Brick swatch.svg",
+      "target": "mobile_assets/cafe/themes/oriental/floors/vermilion_brick_swatch.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/cafe/floor/pastel/Pastel/Blush Checker swatch.svg",
+      "target": "mobile_assets/cafe/themes/pastel/floors/blush_checker_swatch.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/cafe/floor/pastel/Pastel/Lace Trim swatch.svg",
+      "target": "mobile_assets/cafe/themes/pastel/floors/lace_trim_swatch.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/cafe/floor/pastel/Pastel/Lilac Confetti swatch.svg",
+      "target": "mobile_assets/cafe/themes/pastel/floors/lilac_confetti_swatch.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/cafe/floor/pastel/Pastel/Sugar Bow swatch.svg",
+      "target": "mobile_assets/cafe/themes/pastel/floors/sugar_bow_swatch.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/cafe/floor/whimsical/Gilded Quartz swatch.svg",
+      "target": "mobile_assets/cafe/themes/whimsical/floors/gilded_quartz_swatch.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/cafe/floor/whimsical/Glacier Enamel swatch.svg",
+      "target": "mobile_assets/cafe/themes/whimsical/floors/glacier_enamel_swatch.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/cafe/floor/whimsical/Ivory Flagstone swatch.svg",
+      "target": "mobile_assets/cafe/themes/whimsical/floors/ivory_flagstone_swatch.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/cafe/floor/whimsical/Windcrest swatch.svg",
+      "target": "mobile_assets/cafe/themes/whimsical/floors/windcrest_swatch.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/cafe/ingredients/amber_sun_honey.svg",
+      "target": "mobile_assets/items/ingredients/amber_sun_honey.svg",
+      "category": "items",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/cafe/ingredients/arborio_moon_rice.svg",
+      "target": "mobile_assets/items/ingredients/arborio_moon_rice.svg",
+      "category": "items",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/cafe/ingredients/bottled_starlight.svg",
+      "target": "mobile_assets/items/ingredients/bottled_starlight.svg",
+      "category": "items",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/cafe/ingredients/cinnamon_spark.svg",
+      "target": "mobile_assets/items/ingredients/cinnamon_spark.svg",
+      "category": "items",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/cafe/ingredients/clover_aged_cheese.svg",
+      "target": "mobile_assets/items/ingredients/clover_aged_cheese.svg",
+      "category": "items",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/cafe/ingredients/dewdrop_butter.svg",
+      "target": "mobile_assets/items/ingredients/dewdrop_butter.svg",
+      "category": "items",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/cafe/ingredients/dewdrop_sugar.svg",
+      "target": "mobile_assets/items/ingredients/dewdrop_sugar.svg",
+      "category": "items",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/cafe/ingredients/ember_pod_pepper.svg",
+      "target": "mobile_assets/items/ingredients/ember_pod_pepper.svg",
+      "category": "items",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/cafe/ingredients/moondust_salt.svg",
+      "target": "mobile_assets/items/ingredients/moondust_salt.svg",
+      "category": "items",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/cafe/ingredients/mossy_pebbles.svg",
+      "target": "mobile_assets/items/ingredients/mossy_pebbles.svg",
+      "category": "items",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/cafe/ingredients/rich_loam_fertilizer.svg",
+      "target": "mobile_assets/items/ingredients/rich_loam_fertilizer.svg",
+      "category": "items",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/cafe/ingredients/roasted_moon_beans.svg",
+      "target": "mobile_assets/items/ingredients/roasted_moon_beans.svg",
+      "category": "items",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/cafe/ingredients/star_dust_fertilizer.svg",
+      "target": "mobile_assets/items/ingredients/star_dust_fertilizer.svg",
+      "category": "items",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/cafe/ingredients/velvet_oat_cream.svg",
+      "target": "mobile_assets/items/ingredients/velvet_oat_cream.svg",
+      "category": "items",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/cafe/ingredients/whisper_mill_oats.svg",
+      "target": "mobile_assets/items/ingredients/whisper_mill_oats.svg",
+      "category": "items",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/cafe/ingredients/wild_grass_clippings.svg",
+      "target": "mobile_assets/items/ingredients/wild_grass_clippings.svg",
+      "category": "items",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/cafe/staffs/Admire vega.svg",
+      "target": "mobile_assets/characters/customers/admire_vega.svg",
+      "category": "characters",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/cafe/staffs/Haru Urara.svg",
+      "target": "mobile_assets/characters/customers/haru_urara.svg",
+      "category": "characters",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/cafe/staffs/ManhattanCafe.svg",
+      "target": "mobile_assets/characters/staff/staff_maple.svg",
+      "category": "characters",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/cafe/staffs/OguriCap.svg",
+      "target": "mobile_assets/characters/customers/oguri_cap.svg",
+      "category": "characters",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/cafe/staffs/StillInLove.svg",
+      "target": "mobile_assets/characters/customers/still_in_love.svg",
+      "category": "characters",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/cafe/staffs/The Cashier.svg",
+      "target": "mobile_assets/characters/staff/cashier.svg",
+      "category": "characters",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/cafe/staffs/The chef.svg",
+      "target": "mobile_assets/characters/staff/chef.svg",
+      "category": "characters",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/cafe/staffs/The maid.svg",
+      "target": "mobile_assets/characters/staff/maid.svg",
+      "category": "characters",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/cafe/stain/Stain artwork-1.svg",
+      "target": "mobile_assets/cafe/stains/stain_1.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/cafe/stain/Stain artwork-2.svg",
+      "target": "mobile_assets/cafe/stains/stain_2.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/cafe/stain/Stain artwork-3.svg",
+      "target": "mobile_assets/cafe/stains/stain_3.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/cafe/stain/Stain artwork.svg",
+      "target": "mobile_assets/cafe/stains/stain_0.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/cafe/wall/celestial/Gilt Pilaster_left.svg",
+      "target": "mobile_assets/cafe/themes/celestial/walls/gilt_pilaster_left.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/cafe/wall/celestial/Midnight Ashlar_left.svg",
+      "target": "mobile_assets/cafe/themes/celestial/walls/midnight_ashlar_left.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/cafe/wall/celestial/Moon Gate_left.svg",
+      "target": "mobile_assets/cafe/themes/celestial/walls/moon_gate_left.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/cafe/wall/celestial/Star Lancet_left.svg",
+      "target": "mobile_assets/cafe/themes/celestial/walls/star_lancet_left.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/cafe/wall/cozycartoon/Biscuit Post_left.svg",
+      "target": "mobile_assets/cafe/themes/cozy_cartoon/walls/biscuit_post_left.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/cafe/wall/cozycartoon/Daisy Porthole_left.svg",
+      "target": "mobile_assets/cafe/themes/cozy_cartoon/walls/daisy_porthole_left.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/cafe/wall/cozycartoon/Honey Plaster_left.svg",
+      "target": "mobile_assets/cafe/themes/cozy_cartoon/walls/honey_plaster_left.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/cafe/wall/cozycartoon/Toffee Arch_left.svg",
+      "target": "mobile_assets/cafe/themes/cozy_cartoon/walls/toffee_arch_left.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/cafe/wall/fantasy/Amethyst Glass_left.svg",
+      "target": "mobile_assets/cafe/themes/fantasy/walls/amethyst_glass_left.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/cafe/wall/fantasy/Briar Pier_left.svg",
+      "target": "mobile_assets/cafe/themes/fantasy/walls/briar_pier_left.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/cafe/wall/fantasy/Fern Plaster_left.svg",
+      "target": "mobile_assets/cafe/themes/fantasy/walls/fern_plaster_left.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/cafe/wall/fantasy/Willow Arch_left.svg",
+      "target": "mobile_assets/cafe/themes/fantasy/walls/willow_arch_left.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/cafe/wall/japanese/Cedar Portal_left.svg",
+      "target": "mobile_assets/cafe/themes/japanese/walls/cedar_portal_left.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/cafe/wall/japanese/Shōji Window_left.svg",
+      "target": "mobile_assets/cafe/themes/japanese/walls/shoji_window_left.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/cafe/wall/japanese/Tokonoma Post_left.svg",
+      "target": "mobile_assets/cafe/themes/japanese/walls/tokonoma_post_left.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/cafe/wall/japanese/Washi & Cedar_left.svg",
+      "target": "mobile_assets/cafe/themes/japanese/walls/washi_and_cedar_left.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/cafe/wall/medieval/Inn Arch_left.svg",
+      "target": "mobile_assets/cafe/themes/medieval/walls/inn_arch_left.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/cafe/wall/medieval/Inn Arch_right.svg",
+      "target": "mobile_assets/cafe/themes/medieval/walls/inn_arch_right.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/cafe/wall/medieval/Iron Lancet_left.svg",
+      "target": "mobile_assets/cafe/themes/medieval/walls/iron_lancet_left.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/cafe/wall/medieval/Oak Pier_left.svg",
+      "target": "mobile_assets/cafe/themes/medieval/walls/oak_pier_left.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/cafe/wall/medieval/Tavern Timber_left.svg",
+      "target": "mobile_assets/cafe/themes/medieval/walls/tavern_timber_left.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/cafe/wall/medieval/Tavern Timber_right.svg",
+      "target": "mobile_assets/cafe/themes/medieval/walls/tavern_timber_right.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/cafe/wall/medieval/Wall artwork-1.svg",
+      "target": "mobile_assets/cafe/themes/medieval/walls/wall_artwork_1.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/cafe/wall/medieval/Wall artwork.svg",
+      "target": "mobile_assets/cafe/themes/medieval/walls/wall_artwork.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/cafe/wall/oriental/Cloud Lattice_left.svg",
+      "target": "mobile_assets/cafe/themes/oriental/walls/cloud_lattice_left.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/cafe/wall/oriental/Glazed Post_left.svg",
+      "target": "mobile_assets/cafe/themes/oriental/walls/glazed_post_left.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/cafe/wall/oriental/Jade Lacquer_left.svg",
+      "target": "mobile_assets/cafe/themes/oriental/walls/jade_lacquer_left.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/cafe/wall/oriental/Moon Gate_left.svg",
+      "target": "mobile_assets/cafe/themes/oriental/walls/moon_gate_left.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/cafe/wall/pastel/Pastel/Bonbon Arch_left.svg",
+      "target": "mobile_assets/cafe/themes/pastel/walls/bonbon_arch_left.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/cafe/wall/pastel/Pastel/Lace Pilaster_left.svg",
+      "target": "mobile_assets/cafe/themes/pastel/walls/lace_pilaster_left.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/cafe/wall/pastel/Pastel/Ribbon Window_left.svg",
+      "target": "mobile_assets/cafe/themes/pastel/walls/ribbon_window_left.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/cafe/wall/pastel/Pastel/Rose Wallpaper_left.svg",
+      "target": "mobile_assets/cafe/themes/pastel/walls/rose_wallpaper_left.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/cafe/wall/whimsical/Gilded Arch_left.svg",
+      "target": "mobile_assets/cafe/themes/whimsical/walls/gilded_arch_left.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/cafe/wall/whimsical/Ivory Ashlar_left.svg",
+      "target": "mobile_assets/cafe/themes/whimsical/walls/ivory_ashlar_left.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/cafe/wall/whimsical/Quartz Pilaster_left.svg",
+      "target": "mobile_assets/cafe/themes/whimsical/walls/quartz_pilaster_left.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/cafe/wall/whimsical/Windcrest Glass_left.svg",
+      "target": "mobile_assets/cafe/themes/whimsical/walls/windcrest_glass_left.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/favicon.svg",
+      "target": "mobile_assets/_dev_templates/favicon.svg",
+      "category": "_dev_templates",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/garden/crops/bramble_fig.svg",
+      "target": "mobile_assets/garden/crops/bramble_fig.svg",
+      "category": "garden",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/garden/crops/cloud_wheat.svg",
+      "target": "mobile_assets/garden/crops/cloud_wheat.svg",
+      "category": "garden",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/garden/crops/ember_thyme.svg",
+      "target": "mobile_assets/garden/crops/ember_thyme.svg",
+      "category": "garden",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/garden/crops/frost_petal_blossom.svg",
+      "target": "mobile_assets/garden/crops/frost_petal_blossom.svg",
+      "category": "garden",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/garden/crops/glow_cap_mushroom.svg",
+      "target": "mobile_assets/garden/crops/glow_cap_mushroom.svg",
+      "category": "garden",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/garden/crops/honeyberry.svg",
+      "target": "mobile_assets/garden/crops/honeyberry.svg",
+      "category": "garden",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/garden/crops/mooncap_mushroom.svg",
+      "target": "mobile_assets/garden/crops/mooncap_mushroom.svg",
+      "category": "garden",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/garden/crops/starflower.svg",
+      "target": "mobile_assets/garden/crops/starflower.svg",
+      "category": "garden",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/garden/crops/starlight_mint.svg",
+      "target": "mobile_assets/garden/crops/starlight_mint.svg",
+      "category": "garden",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/garden/crops/sunstone_fruit.svg",
+      "target": "mobile_assets/garden/crops/sunstone_fruit.svg",
+      "category": "garden",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/garden/crops/velvet_morel.svg",
+      "target": "mobile_assets/garden/crops/velvet_morel.svg",
+      "category": "garden",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/garden/crops/whispering_lavender.svg",
+      "target": "mobile_assets/garden/crops/whispering_lavender.svg",
+      "category": "garden",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/garden/crops/whisper_sage.svg",
+      "target": "mobile_assets/garden/crops/whisper_sage.svg",
+      "category": "garden",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/garden/seeds/bramble_fig_cut.svg",
+      "target": "mobile_assets/garden/seeds/bramble_fig_cut.svg",
+      "category": "garden",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/garden/seeds/cloud_wheat_seed.svg",
+      "target": "mobile_assets/garden/seeds/cloud_wheat_seed.svg",
+      "category": "garden",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/garden/seeds/ember_thyme_sprig.svg",
+      "target": "mobile_assets/garden/seeds/ember_thyme_sprig.svg",
+      "category": "garden",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/garden/seeds/frost_petal_seed.svg",
+      "target": "mobile_assets/garden/seeds/frost_petal_seed.svg",
+      "category": "garden",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/garden/seeds/glow_cap_spore.svg",
+      "target": "mobile_assets/garden/seeds/glow_cap_spore.svg",
+      "category": "garden",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/garden/seeds/honeyberry_sprout.svg",
+      "target": "mobile_assets/garden/seeds/honeyberry_sprout.svg",
+      "category": "garden",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/garden/seeds/lavender_slip.svg",
+      "target": "mobile_assets/garden/seeds/lavender_slip.svg",
+      "category": "garden",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/garden/seeds/mooncap_spore.svg",
+      "target": "mobile_assets/garden/seeds/mooncap_spore.svg",
+      "category": "garden",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/garden/seeds/starflower_bulb.svg",
+      "target": "mobile_assets/garden/seeds/starflower_bulb.svg",
+      "category": "garden",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/garden/seeds/starlight_mint_cutting.svg",
+      "target": "mobile_assets/garden/seeds/starlight_mint_cutting.svg",
+      "category": "garden",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/garden/seeds/sunstone_pip.svg",
+      "target": "mobile_assets/garden/seeds/sunstone_pip.svg",
+      "category": "garden",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/garden/seeds/velvet_morel_spore.svg",
+      "target": "mobile_assets/garden/seeds/velvet_morel_spore.svg",
+      "category": "garden",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/garden/seeds/whisper_sage_leaf.svg",
+      "target": "mobile_assets/garden/seeds/whisper_sage_leaf.svg",
+      "category": "garden",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/garden/tiles/Clover Lawn.svg",
+      "target": "mobile_assets/garden/tiles/clover_lawn.svg",
+      "category": "garden",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/garden/tiles/Daisy Lawn.svg",
+      "target": "mobile_assets/garden/tiles/daisy_lawn.svg",
+      "category": "garden",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/garden/tiles/Meadow Patch.svg",
+      "target": "mobile_assets/garden/tiles/meadow_patch.svg",
+      "category": "garden",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/garden/tiles/Meadow Tufts.svg",
+      "target": "mobile_assets/garden/tiles/meadow_tufts.svg",
+      "category": "garden",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/garden/tiles/Packed Soil.svg",
+      "target": "mobile_assets/garden/tiles/packed_soil.svg",
+      "category": "garden",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/garden/tiles/Pebbly Soil.svg",
+      "target": "mobile_assets/garden/tiles/pebbly_soil.svg",
+      "category": "garden",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/garden/tiles/Small Grass Tuft.svg",
+      "target": "mobile_assets/garden/tiles/small_grass_tuft.svg",
+      "category": "garden",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/garden/tiles/Soft Lawn.svg",
+      "target": "mobile_assets/garden/tiles/soft_lawn.svg",
+      "category": "garden",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/garden/tiles/Tilled Garden Soil.svg",
+      "target": "mobile_assets/garden/tiles/tilled_garden_soil.svg",
+      "category": "garden",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/garden/tiles/Wildflower Patch.svg",
+      "target": "mobile_assets/garden/tiles/wildflower_patch.svg",
+      "category": "garden",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/garden/tools/Tool artwork-1.svg",
+      "target": "mobile_assets/garden/tools/tool_rake.svg",
+      "category": "garden",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/garden/tools/Tool artwork-2.svg",
+      "target": "mobile_assets/garden/tools/tool_hoe.svg",
+      "category": "garden",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/garden/tools/Tool artwork-3.svg",
+      "target": "mobile_assets/garden/tools/tool_watering_can.svg",
+      "category": "garden",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/garden/tools/Tool artwork-4.svg",
+      "target": "mobile_assets/garden/tools/tool_harvest.svg",
+      "category": "garden",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/garden/tools/Tool artwork-5.svg",
+      "target": "mobile_assets/garden/tools/tool_seeds.svg",
+      "category": "garden",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/garden/tools/Tool artwork-6.svg",
+      "target": "mobile_assets/garden/tools/tool_fertilizer.svg",
+      "category": "garden",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/garden/tools/Tool artwork.svg",
+      "target": "mobile_assets/garden/tools/tool_scythe.svg",
+      "category": "garden",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/icons/Audio/BGM · Full glyph.svg",
+      "target": "mobile_assets/ui/audio/bgm_on.svg",
+      "category": "ui",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/icons/Audio/BGM · Muted glyph.svg",
+      "target": "mobile_assets/ui/audio/bgm_off.svg",
+      "category": "ui",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/icons/Audio/SFX · Full glyph.svg",
+      "target": "mobile_assets/ui/audio/sfx_on.svg",
+      "category": "ui",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/icons/Audio/SFX · Muted glyph.svg",
+      "target": "mobile_assets/ui/audio/sfx_off.svg",
+      "category": "ui",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/icons/Café interiors/Appliance glyph.svg",
+      "target": "mobile_assets/ui/glyphs/cafe_interiors_appliance_glyph.svg",
+      "category": "ui",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/icons/Café interiors/Coffee brewer glyph.svg",
+      "target": "mobile_assets/ui/glyphs/cafe_interiors_coffee_brewer_glyph.svg",
+      "category": "ui",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/icons/Café interiors/Customize glyph.svg",
+      "target": "mobile_assets/ui/glyphs/cafe_interiors_customize_glyph.svg",
+      "category": "ui",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/icons/Café interiors/Floor glyph.svg",
+      "target": "mobile_assets/ui/glyphs/cafe_interiors_floor_glyph.svg",
+      "category": "ui",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/icons/Café interiors/Oven glyph.svg",
+      "target": "mobile_assets/ui/glyphs/cafe_interiors_oven_glyph.svg",
+      "category": "ui",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/icons/Café interiors/Wall glyph.svg",
+      "target": "mobile_assets/ui/glyphs/cafe_interiors_wall_glyph.svg",
+      "category": "ui",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/icons/currency & stats/Gold.svg",
+      "target": "mobile_assets/ui/currency/gold.svg",
+      "category": "ui",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/icons/currency & stats/Profile frame.svg",
+      "target": "mobile_assets/ui/currency/profile_frame.svg",
+      "category": "ui",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/icons/currency & stats/Reputation.svg",
+      "target": "mobile_assets/ui/currency/reputation.svg",
+      "category": "ui",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/icons/currency & stats/Xp.svg",
+      "target": "mobile_assets/ui/currency/xp.svg",
+      "category": "ui",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/icons/Customization Category/Vector artwork-1.svg",
+      "target": "mobile_assets/ui/customize/customize_structure.svg",
+      "category": "ui",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/icons/Customization Category/Vector artwork-2.svg",
+      "target": "mobile_assets/ui/customize/customize_furniture.svg",
+      "category": "ui",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/icons/Customization Category/Vector artwork-3.svg",
+      "target": "mobile_assets/ui/customize/customize_appliances.svg",
+      "category": "ui",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/icons/Customization Category/Vector artwork-4.svg",
+      "target": "mobile_assets/ui/customize/customize_staff.svg",
+      "category": "ui",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/icons/Customization Category/Vector artwork-5.svg",
+      "target": "mobile_assets/ui/customize/customize_pets.svg",
+      "category": "ui",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/icons/Customization Category/Vector artwork.svg",
+      "target": "mobile_assets/ui/customize/customize_floor.svg",
+      "category": "ui",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/icons/Daily life/Café glyph.svg",
+      "target": "mobile_assets/ui/glyphs/daily_life_cafe_glyph.svg",
+      "category": "ui",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/icons/Daily life/Cook glyph.svg",
+      "target": "mobile_assets/ui/glyphs/daily_life_cook_glyph.svg",
+      "category": "ui",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/icons/Daily life/Forage glyph.svg",
+      "target": "mobile_assets/ui/glyphs/daily_life_forage_glyph.svg",
+      "category": "ui",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/icons/Daily life/Mail glyph.svg",
+      "target": "mobile_assets/ui/glyphs/daily_life_mail_glyph.svg",
+      "category": "ui",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/icons/Daily life/Market glyph.svg",
+      "target": "mobile_assets/ui/glyphs/daily_life_market_glyph.svg",
+      "category": "ui",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/icons/Daily life/Pet glyph.svg",
+      "target": "mobile_assets/ui/glyphs/daily_life_pet_glyph.svg",
+      "category": "ui",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/icons/Drawer & Postbox utilities/Vector artwork-1.svg",
+      "target": "mobile_assets/ui/utilities/utility_refresh.svg",
+      "category": "ui",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/icons/Drawer & Postbox utilities/Vector artwork-2.svg",
+      "target": "mobile_assets/ui/utilities/utility_back.svg",
+      "category": "ui",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/icons/Drawer & Postbox utilities/Vector artwork-3.svg",
+      "target": "mobile_assets/ui/utilities/utility_filter.svg",
+      "category": "ui",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/icons/Drawer & Postbox utilities/Vector artwork-4.svg",
+      "target": "mobile_assets/ui/utilities/utility_search.svg",
+      "category": "ui",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/icons/Drawer & Postbox utilities/Vector artwork-5.svg",
+      "target": "mobile_assets/ui/utilities/utility_trash.svg",
+      "category": "ui",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/icons/Drawer & Postbox utilities/Vector artwork-6.svg",
+      "target": "mobile_assets/ui/utilities/utility_download.svg",
+      "category": "ui",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/icons/Drawer & Postbox utilities/Vector artwork.svg",
+      "target": "mobile_assets/ui/utilities/utility_visibility.svg",
+      "category": "ui",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/icons/effects & ui symbols/auth_pie_mark.svg",
+      "target": "mobile_assets/ui/effects/auth_pie_mark.svg",
+      "category": "ui",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/icons/effects & ui symbols/pollinator_bee.svg",
+      "target": "mobile_assets/ui/effects/pollinator_bee.svg",
+      "category": "ui",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/icons/effects & ui symbols/pollinator_butterfly.svg",
+      "target": "mobile_assets/ui/effects/pollinator_butterfly.svg",
+      "category": "ui",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/icons/effects & ui symbols/status_cold.svg",
+      "target": "mobile_assets/ui/effects/status_cold.svg",
+      "category": "ui",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/icons/effects & ui symbols/status_fertilizer.svg",
+      "target": "mobile_assets/ui/effects/status_fertilizer.svg",
+      "category": "ui",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/icons/effects & ui symbols/status_heart.svg",
+      "target": "mobile_assets/ui/effects/status_heart.svg",
+      "category": "ui",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/icons/effects & ui symbols/status_leaf.svg",
+      "target": "mobile_assets/ui/effects/status_leaf.svg",
+      "category": "ui",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/icons/effects & ui symbols/status_sparkle.svg",
+      "target": "mobile_assets/ui/effects/status_sparkle.svg",
+      "category": "ui",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/icons/Gameplay Mode Switchers/Vector artwork-1.svg",
+      "target": "mobile_assets/ui/modes/mode_garden.svg",
+      "category": "ui",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/icons/Gameplay Mode Switchers/Vector artwork-2.svg",
+      "target": "mobile_assets/ui/modes/mode_bake.svg",
+      "category": "ui",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/icons/Gameplay Mode Switchers/Vector artwork-3.svg",
+      "target": "mobile_assets/ui/modes/mode_cook.svg",
+      "category": "ui",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/icons/Gameplay Mode Switchers/Vector artwork-4.svg",
+      "target": "mobile_assets/ui/modes/mode_cauldron.svg",
+      "category": "ui",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/icons/Gameplay Mode Switchers/Vector artwork-5.svg",
+      "target": "mobile_assets/ui/modes/mode_runes.svg",
+      "category": "ui",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/icons/Gameplay Mode Switchers/Vector artwork.svg",
+      "target": "mobile_assets/ui/modes/mode_cafe.svg",
+      "category": "ui",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/icons/Inventory & progress/Gold glyph.svg",
+      "target": "mobile_assets/ui/glyphs/inventory_and_progress_gold_glyph.svg",
+      "category": "ui",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/icons/Inventory & progress/Ingredients glyph.svg",
+      "target": "mobile_assets/ui/glyphs/inventory_and_progress_ingredients_glyph.svg",
+      "category": "ui",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/icons/Inventory & progress/Recipes glyph.svg",
+      "target": "mobile_assets/ui/glyphs/inventory_and_progress_recipes_glyph.svg",
+      "category": "ui",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/icons/Inventory & progress/Reputation glyph.svg",
+      "target": "mobile_assets/ui/glyphs/inventory_and_progress_reputation_glyph.svg",
+      "category": "ui",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/icons/Inventory & progress/Runes glyph.svg",
+      "target": "mobile_assets/ui/glyphs/inventory_and_progress_runes_glyph.svg",
+      "category": "ui",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/icons/Inventory & progress/Stash glyph.svg",
+      "target": "mobile_assets/ui/glyphs/inventory_and_progress_stash_glyph.svg",
+      "category": "ui",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/icons/Inventory & progress/Tasks glyph.svg",
+      "target": "mobile_assets/ui/glyphs/inventory_and_progress_tasks_glyph.svg",
+      "category": "ui",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/icons/Navigation & staff/Back glyph.svg",
+      "target": "mobile_assets/ui/glyphs/navigation_and_staff_back_glyph.svg",
+      "category": "ui",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/icons/Navigation & staff/Log out glyph.svg",
+      "target": "mobile_assets/ui/glyphs/navigation_and_staff_log_out_glyph.svg",
+      "category": "ui",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/icons/Navigation & staff/Reset glyph.svg",
+      "target": "mobile_assets/ui/glyphs/navigation_and_staff_reset_glyph.svg",
+      "category": "ui",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/icons/Navigation & staff/Settings glyph.svg",
+      "target": "mobile_assets/ui/glyphs/navigation_and_staff_settings_glyph.svg",
+      "category": "ui",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/icons/Navigation & staff/Staff glyph.svg",
+      "target": "mobile_assets/ui/glyphs/navigation_and_staff_staff_glyph.svg",
+      "category": "ui",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/icons/Navigation & staff/Staff management glyph.svg",
+      "target": "mobile_assets/ui/glyphs/navigation_and_staff_staff_management_glyph.svg",
+      "category": "ui",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/icons/persistent HUD buttons/Vector artwork-1.svg",
+      "target": "mobile_assets/ui/hud/hud_index.svg",
+      "category": "ui",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/icons/persistent HUD buttons/Vector artwork-2.svg",
+      "target": "mobile_assets/ui/hud/hud_pantry.svg",
+      "category": "ui",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/icons/persistent HUD buttons/Vector artwork-3.svg",
+      "target": "mobile_assets/ui/hud/hud_customize.svg",
+      "category": "ui",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/icons/persistent HUD buttons/Vector artwork.svg",
+      "target": "mobile_assets/ui/hud/hud_tasks.svg",
+      "category": "ui",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/icons/runes/briar_bloom_rune.svg",
+      "target": "mobile_assets/items/runes/briar_bloom_rune.svg",
+      "category": "items",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/icons/runes/cinder_whisk_rune.svg",
+      "target": "mobile_assets/items/runes/cinder_whisk_rune.svg",
+      "category": "items",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/icons/runes/glade_whisper_rune.svg",
+      "target": "mobile_assets/items/runes/glade_whisper_rune.svg",
+      "category": "items",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/icons/runes/rune_of_gentle_flame.svg",
+      "target": "mobile_assets/items/runes/rune_of_gentle_flame.svg",
+      "category": "items",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/icons/runes/rune_of_starfall.svg",
+      "target": "mobile_assets/items/runes/rune_of_starfall.svg",
+      "category": "items",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/icons/runes/solstice_hearth_rune.svg",
+      "target": "mobile_assets/items/runes/solstice_hearth_rune.svg",
+      "category": "items",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/icons/runes/tide_whisper_rune.svg",
+      "target": "mobile_assets/items/runes/tide_whisper_rune.svg",
+      "category": "items",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/icons/runes/verdant_dew_rune.svg",
+      "target": "mobile_assets/items/runes/verdant_dew_rune.svg",
+      "category": "items",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/icons/runes/zephyr_whisk_rune.svg",
+      "target": "mobile_assets/items/runes/zephyr_whisk_rune.svg",
+      "category": "items",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/icons/Sticker/Crimson Culinary Chef.svg",
+      "target": "mobile_assets/ui/stickers/crimson_culinary_chef.svg",
+      "category": "ui",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/icons/top-bar & global controls/icon_arrow_left.svg",
+      "target": "mobile_assets/ui/topbar/topbar_arrow_left.svg",
+      "category": "ui",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/icons/top-bar & global controls/icon_arrow_right.svg",
+      "target": "mobile_assets/ui/topbar/topbar_arrow_right.svg",
+      "category": "ui",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/icons/top-bar & global controls/icon_back.svg",
+      "target": "mobile_assets/ui/topbar/topbar_back.svg",
+      "category": "ui",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/icons/top-bar & global controls/icon_close.svg",
+      "target": "mobile_assets/ui/topbar/topbar_close.svg",
+      "category": "ui",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/icons/top-bar & global controls/icon_help.svg",
+      "target": "mobile_assets/ui/topbar/topbar_help.svg",
+      "category": "ui",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/icons/top-bar & global controls/icon_logout.svg",
+      "target": "mobile_assets/ui/topbar/topbar_logout.svg",
+      "category": "ui",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/icons/top-bar & global controls/icon_mail.svg",
+      "target": "mobile_assets/ui/topbar/topbar_mail.svg",
+      "category": "ui",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/icons/top-bar & global controls/icon_music.svg",
+      "target": "mobile_assets/ui/topbar/topbar_music.svg",
+      "category": "ui",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/icons/top-bar & global controls/icon_settings.svg",
+      "target": "mobile_assets/ui/topbar/topbar_settings.svg",
+      "category": "ui",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/icons/top-bar & global controls/icon_sfx.svg",
+      "target": "mobile_assets/ui/topbar/topbar_sfx.svg",
+      "category": "ui",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/icons.svg",
+      "target": "mobile_assets/_dev_templates/icons.svg",
+      "category": "_dev_templates",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/appliance/brewer/celestial/moonspire-brewer_east.svg",
+      "target": "mobile_assets/cafe/themes/celestial/appliances/moonspire_brewer_east.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/appliance/brewer/celestial/moonspire-brewer_north.svg",
+      "target": "mobile_assets/cafe/themes/celestial/appliances/moonspire_brewer_north.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/appliance/brewer/celestial/moonspire-brewer_south.svg",
+      "target": "mobile_assets/cafe/themes/celestial/appliances/moonspire_brewer_south.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/appliance/brewer/celestial/moonspire-brewer_west.svg",
+      "target": "mobile_assets/cafe/themes/celestial/appliances/moonspire_brewer_west.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/appliance/brewer/cozycartoon/mintdrop-espresso_east.svg",
+      "target": "mobile_assets/cafe/themes/cozy_cartoon/appliances/mintdrop_espresso_east.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/appliance/brewer/cozycartoon/mintdrop-espresso_north.svg",
+      "target": "mobile_assets/cafe/themes/cozy_cartoon/appliances/mintdrop_espresso_north.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/appliance/brewer/cozycartoon/mintdrop-espresso_south.svg",
+      "target": "mobile_assets/cafe/themes/cozy_cartoon/appliances/mintdrop_espresso_south.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/appliance/brewer/cozycartoon/mintdrop-espresso_west.svg",
+      "target": "mobile_assets/cafe/themes/cozy_cartoon/appliances/mintdrop_espresso_west.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/appliance/brewer/cozycartoon/peachbun-espresso_east.svg",
+      "target": "mobile_assets/cafe/themes/cozy_cartoon/appliances/peachbun_espresso_east.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/appliance/brewer/cozycartoon/peachbun-espresso_north.svg",
+      "target": "mobile_assets/cafe/themes/cozy_cartoon/appliances/peachbun_espresso_north.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/appliance/brewer/cozycartoon/peachbun-espresso_south.svg",
+      "target": "mobile_assets/cafe/themes/cozy_cartoon/appliances/peachbun_espresso_south.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/appliance/brewer/cozycartoon/peachbun-espresso_west.svg",
+      "target": "mobile_assets/cafe/themes/cozy_cartoon/appliances/peachbun_espresso_west.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/appliance/brewer/fantasy/morel-pour-over_east.svg",
+      "target": "mobile_assets/cafe/themes/fantasy/appliances/morel_pour_over_east.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/appliance/brewer/fantasy/morel-pour-over_north.svg",
+      "target": "mobile_assets/cafe/themes/fantasy/appliances/morel_pour_over_north.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/appliance/brewer/fantasy/morel-pour-over_south.svg",
+      "target": "mobile_assets/cafe/themes/fantasy/appliances/morel_pour_over_south.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/appliance/brewer/fantasy/morel-pour-over_west.svg",
+      "target": "mobile_assets/cafe/themes/fantasy/appliances/morel_pour_over_west.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/appliance/brewer/japanese/indigo-slow-drip_east.svg",
+      "target": "mobile_assets/cafe/themes/japanese/appliances/indigo_slow_drip_east.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/appliance/brewer/japanese/indigo-slow-drip_north.svg",
+      "target": "mobile_assets/cafe/themes/japanese/appliances/indigo_slow_drip_north.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/appliance/brewer/japanese/indigo-slow-drip_south.svg",
+      "target": "mobile_assets/cafe/themes/japanese/appliances/indigo_slow_drip_south.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/appliance/brewer/japanese/indigo-slow-drip_west.svg",
+      "target": "mobile_assets/cafe/themes/japanese/appliances/indigo_slow_drip_west.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/appliance/brewer/medieval/copperkin-lever-brewer_east.svg",
+      "target": "mobile_assets/cafe/themes/medieval/appliances/copperkin_lever_brewer_east.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/appliance/brewer/medieval/copperkin-lever-brewer_north.svg",
+      "target": "mobile_assets/cafe/themes/medieval/appliances/copperkin_lever_brewer_north.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/appliance/brewer/medieval/copperkin-lever-brewer_south.svg",
+      "target": "mobile_assets/cafe/themes/medieval/appliances/copperkin_lever_brewer_south.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/appliance/brewer/medieval/copperkin-lever-brewer_west.svg",
+      "target": "mobile_assets/cafe/themes/medieval/appliances/copperkin_lever_brewer_west.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/appliance/brewer/oriental/jade-eaves-brewer_east.svg",
+      "target": "mobile_assets/cafe/themes/oriental/appliances/jade_eaves_brewer_east.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/appliance/brewer/oriental/jade-eaves-brewer_north.svg",
+      "target": "mobile_assets/cafe/themes/oriental/appliances/jade_eaves_brewer_north.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/appliance/brewer/oriental/jade-eaves-brewer_south.svg",
+      "target": "mobile_assets/cafe/themes/oriental/appliances/jade_eaves_brewer_south.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/appliance/brewer/oriental/jade-eaves-brewer_west.svg",
+      "target": "mobile_assets/cafe/themes/oriental/appliances/jade_eaves_brewer_west.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/appliance/brewer/pastel/ribbonheart-espresso_east.svg",
+      "target": "mobile_assets/cafe/themes/pastel/appliances/ribbonheart_espresso_east.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/appliance/brewer/pastel/ribbonheart-espresso_north.svg",
+      "target": "mobile_assets/cafe/themes/pastel/appliances/ribbonheart_espresso_north.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/appliance/brewer/pastel/ribbonheart-espresso_south.svg",
+      "target": "mobile_assets/cafe/themes/pastel/appliances/ribbonheart_espresso_south.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/appliance/brewer/pastel/ribbonheart-espresso_west.svg",
+      "target": "mobile_assets/cafe/themes/pastel/appliances/ribbonheart_espresso_west.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/appliance/brewer/whimsical/windcrest-brewer_east.svg",
+      "target": "mobile_assets/cafe/themes/whimsical/appliances/windcrest_brewer_east.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/appliance/brewer/whimsical/windcrest-brewer_north.svg",
+      "target": "mobile_assets/cafe/themes/whimsical/appliances/windcrest_brewer_north.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/appliance/brewer/whimsical/windcrest-brewer_south.svg",
+      "target": "mobile_assets/cafe/themes/whimsical/appliances/windcrest_brewer_south.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/appliance/brewer/whimsical/windcrest-brewer_west.svg",
+      "target": "mobile_assets/cafe/themes/whimsical/appliances/windcrest_brewer_west.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/appliance/microwave/celestial/midnight-belfry-microwave_east.svg",
+      "target": "mobile_assets/cafe/themes/celestial/appliances/midnight_belfry_microwave_east.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/appliance/microwave/celestial/midnight-belfry-microwave_north.svg",
+      "target": "mobile_assets/cafe/themes/celestial/appliances/midnight_belfry_microwave_north.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/appliance/microwave/celestial/midnight-belfry-microwave_south.svg",
+      "target": "mobile_assets/cafe/themes/celestial/appliances/midnight_belfry_microwave_south.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/appliance/microwave/celestial/midnight-belfry-microwave_west.svg",
+      "target": "mobile_assets/cafe/themes/celestial/appliances/midnight_belfry_microwave_west.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/appliance/microwave/cozycartoon/mintdrop-microwave_east.svg",
+      "target": "mobile_assets/cafe/themes/cozy_cartoon/appliances/mintdrop_microwave_east.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/appliance/microwave/cozycartoon/mintdrop-microwave_north.svg",
+      "target": "mobile_assets/cafe/themes/cozy_cartoon/appliances/mintdrop_microwave_north.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/appliance/microwave/cozycartoon/mintdrop-microwave_south.svg",
+      "target": "mobile_assets/cafe/themes/cozy_cartoon/appliances/mintdrop_microwave_south.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/appliance/microwave/cozycartoon/mintdrop-microwave_west.svg",
+      "target": "mobile_assets/cafe/themes/cozy_cartoon/appliances/mintdrop_microwave_west.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/appliance/microwave/cozycartoon/peachbun-microwave_east.svg",
+      "target": "mobile_assets/cafe/themes/cozy_cartoon/appliances/peachbun_microwave_east.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/appliance/microwave/cozycartoon/peachbun-microwave_north.svg",
+      "target": "mobile_assets/cafe/themes/cozy_cartoon/appliances/peachbun_microwave_north.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/appliance/microwave/cozycartoon/peachbun-microwave_south.svg",
+      "target": "mobile_assets/cafe/themes/cozy_cartoon/appliances/peachbun_microwave_south.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/appliance/microwave/cozycartoon/peachbun-microwave_west.svg",
+      "target": "mobile_assets/cafe/themes/cozy_cartoon/appliances/peachbun_microwave_west.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/appliance/microwave/fantasy/morelroot-microwave_east.svg",
+      "target": "mobile_assets/cafe/themes/fantasy/appliances/morelroot_microwave_east.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/appliance/microwave/fantasy/morelroot-microwave_north.svg",
+      "target": "mobile_assets/cafe/themes/fantasy/appliances/morelroot_microwave_north.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/appliance/microwave/fantasy/morelroot-microwave_south.svg",
+      "target": "mobile_assets/cafe/themes/fantasy/appliances/morelroot_microwave_south.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/appliance/microwave/fantasy/morelroot-microwave_west.svg",
+      "target": "mobile_assets/cafe/themes/fantasy/appliances/morelroot_microwave_west.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/appliance/microwave/japanese/indigo-kamado-microwave_east.svg",
+      "target": "mobile_assets/cafe/themes/japanese/appliances/indigo_kamado_microwave_east.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/appliance/microwave/japanese/indigo-kamado-microwave_north.svg",
+      "target": "mobile_assets/cafe/themes/japanese/appliances/indigo_kamado_microwave_north.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/appliance/microwave/japanese/indigo-kamado-microwave_south.svg",
+      "target": "mobile_assets/cafe/themes/japanese/appliances/indigo_kamado_microwave_south.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/appliance/microwave/japanese/indigo-kamado-microwave_west.svg",
+      "target": "mobile_assets/cafe/themes/japanese/appliances/indigo_kamado_microwave_west.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/appliance/microwave/medieval/bramblekeep-microwave_east.svg",
+      "target": "mobile_assets/cafe/themes/medieval/appliances/bramblekeep_microwave_east.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/appliance/microwave/medieval/bramblekeep-microwave_north.svg",
+      "target": "mobile_assets/cafe/themes/medieval/appliances/bramblekeep_microwave_north.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/appliance/microwave/medieval/bramblekeep-microwave_south.svg",
+      "target": "mobile_assets/cafe/themes/medieval/appliances/bramblekeep_microwave_south.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/appliance/microwave/medieval/bramblekeep-microwave_west.svg",
+      "target": "mobile_assets/cafe/themes/medieval/appliances/bramblekeep_microwave_west.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/appliance/microwave/oriental/jade-eaves-microwave_east.svg",
+      "target": "mobile_assets/cafe/themes/oriental/appliances/jade_eaves_microwave_east.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/appliance/microwave/oriental/jade-eaves-microwave_north.svg",
+      "target": "mobile_assets/cafe/themes/oriental/appliances/jade_eaves_microwave_north.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/appliance/microwave/oriental/jade-eaves-microwave_south.svg",
+      "target": "mobile_assets/cafe/themes/oriental/appliances/jade_eaves_microwave_south.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/appliance/microwave/oriental/jade-eaves-microwave_west.svg",
+      "target": "mobile_assets/cafe/themes/oriental/appliances/jade_eaves_microwave_west.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/appliance/microwave/pastel/ribbon-sugar-microwave_east.svg",
+      "target": "mobile_assets/cafe/themes/pastel/appliances/ribbon_sugar_microwave_east.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/appliance/microwave/pastel/ribbon-sugar-microwave_north.svg",
+      "target": "mobile_assets/cafe/themes/pastel/appliances/ribbon_sugar_microwave_north.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/appliance/microwave/pastel/ribbon-sugar-microwave_south.svg",
+      "target": "mobile_assets/cafe/themes/pastel/appliances/ribbon_sugar_microwave_south.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/appliance/microwave/pastel/ribbon-sugar-microwave_west.svg",
+      "target": "mobile_assets/cafe/themes/pastel/appliances/ribbon_sugar_microwave_west.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/appliance/microwave/whimsical/windcrest-microwave_east.svg",
+      "target": "mobile_assets/cafe/themes/whimsical/appliances/windcrest_microwave_east.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/appliance/microwave/whimsical/windcrest-microwave_north.svg",
+      "target": "mobile_assets/cafe/themes/whimsical/appliances/windcrest_microwave_north.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/appliance/microwave/whimsical/windcrest-microwave_south.svg",
+      "target": "mobile_assets/cafe/themes/whimsical/appliances/windcrest_microwave_south.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/appliance/microwave/whimsical/windcrest-microwave_west.svg",
+      "target": "mobile_assets/cafe/themes/whimsical/appliances/windcrest_microwave_west.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/appliance/oven/celestial/midnight-belfry_east.svg",
+      "target": "mobile_assets/cafe/themes/celestial/appliances/midnight_belfry_east.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/appliance/oven/celestial/midnight-belfry_north.svg",
+      "target": "mobile_assets/cafe/themes/celestial/appliances/midnight_belfry_north.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/appliance/oven/celestial/midnight-belfry_south.svg",
+      "target": "mobile_assets/cafe/themes/celestial/appliances/midnight_belfry_south.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/appliance/oven/celestial/midnight-belfry_west.svg",
+      "target": "mobile_assets/cafe/themes/celestial/appliances/midnight_belfry_west.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/appliance/oven/cozycartoon/mintdrop-oven_east.svg",
+      "target": "mobile_assets/cafe/themes/cozy_cartoon/appliances/mintdrop_oven_east.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/appliance/oven/cozycartoon/mintdrop-oven_north.svg",
+      "target": "mobile_assets/cafe/themes/cozy_cartoon/appliances/mintdrop_oven_north.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/appliance/oven/cozycartoon/mintdrop-oven_south.svg",
+      "target": "mobile_assets/cafe/themes/cozy_cartoon/appliances/mintdrop_oven_south.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/appliance/oven/cozycartoon/mintdrop-oven_west.svg",
+      "target": "mobile_assets/cafe/themes/cozy_cartoon/appliances/mintdrop_oven_west.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/appliance/oven/cozycartoon/peachbun-oven_east.svg",
+      "target": "mobile_assets/cafe/themes/cozy_cartoon/appliances/peachbun_oven_east.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/appliance/oven/cozycartoon/peachbun-oven_north.svg",
+      "target": "mobile_assets/cafe/themes/cozy_cartoon/appliances/peachbun_oven_north.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/appliance/oven/cozycartoon/peachbun-oven_south.svg",
+      "target": "mobile_assets/cafe/themes/cozy_cartoon/appliances/peachbun_oven_south.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/appliance/oven/cozycartoon/peachbun-oven_west.svg",
+      "target": "mobile_assets/cafe/themes/cozy_cartoon/appliances/peachbun_oven_west.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/appliance/oven/fantasy/morel-hearth_east.svg",
+      "target": "mobile_assets/cafe/themes/fantasy/appliances/morel_hearth_east.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/appliance/oven/fantasy/morel-hearth_north.svg",
+      "target": "mobile_assets/cafe/themes/fantasy/appliances/morel_hearth_north.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/appliance/oven/fantasy/morel-hearth_south.svg",
+      "target": "mobile_assets/cafe/themes/fantasy/appliances/morel_hearth_south.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/appliance/oven/fantasy/morel-hearth_west.svg",
+      "target": "mobile_assets/cafe/themes/fantasy/appliances/morel_hearth_west.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/appliance/oven/japanese/indigo-kamado_east.svg",
+      "target": "mobile_assets/cafe/themes/japanese/appliances/indigo_kamado_east.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/appliance/oven/japanese/indigo-kamado_north.svg",
+      "target": "mobile_assets/cafe/themes/japanese/appliances/indigo_kamado_north.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/appliance/oven/japanese/indigo-kamado_south.svg",
+      "target": "mobile_assets/cafe/themes/japanese/appliances/indigo_kamado_south.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/appliance/oven/japanese/indigo-kamado_west.svg",
+      "target": "mobile_assets/cafe/themes/japanese/appliances/indigo_kamado_west.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/appliance/oven/medieval/bramblekeep-oven_east.svg",
+      "target": "mobile_assets/cafe/themes/medieval/appliances/bramblekeep_oven_east.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/appliance/oven/medieval/bramblekeep-oven_north.svg",
+      "target": "mobile_assets/cafe/themes/medieval/appliances/bramblekeep_oven_north.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/appliance/oven/medieval/bramblekeep-oven_south.svg",
+      "target": "mobile_assets/cafe/themes/medieval/appliances/bramblekeep_oven_south.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/appliance/oven/medieval/bramblekeep-oven_west.svg",
+      "target": "mobile_assets/cafe/themes/medieval/appliances/bramblekeep_oven_west.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/appliance/oven/oriental/jade-eaves-kiln_east.svg",
+      "target": "mobile_assets/cafe/themes/oriental/appliances/jade_eaves_kiln_east.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/appliance/oven/oriental/jade-eaves-kiln_north.svg",
+      "target": "mobile_assets/cafe/themes/oriental/appliances/jade_eaves_kiln_north.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/appliance/oven/oriental/jade-eaves-kiln_south.svg",
+      "target": "mobile_assets/cafe/themes/oriental/appliances/jade_eaves_kiln_south.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/appliance/oven/oriental/jade-eaves-kiln_west.svg",
+      "target": "mobile_assets/cafe/themes/oriental/appliances/jade_eaves_kiln_west.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/appliance/oven/pastel/ribbon-sugar-oven_east.svg",
+      "target": "mobile_assets/cafe/themes/pastel/appliances/ribbon_sugar_oven_east.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/appliance/oven/pastel/ribbon-sugar-oven_north.svg",
+      "target": "mobile_assets/cafe/themes/pastel/appliances/ribbon_sugar_oven_north.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/appliance/oven/pastel/ribbon-sugar-oven_south.svg",
+      "target": "mobile_assets/cafe/themes/pastel/appliances/ribbon_sugar_oven_south.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/appliance/oven/pastel/ribbon-sugar-oven_west.svg",
+      "target": "mobile_assets/cafe/themes/pastel/appliances/ribbon_sugar_oven_west.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/appliance/oven/whimsical/windcrest-oven_east.svg",
+      "target": "mobile_assets/cafe/themes/whimsical/appliances/windcrest_oven_east.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/appliance/oven/whimsical/windcrest-oven_north.svg",
+      "target": "mobile_assets/cafe/themes/whimsical/appliances/windcrest_oven_north.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/appliance/oven/whimsical/windcrest-oven_south.svg",
+      "target": "mobile_assets/cafe/themes/whimsical/appliances/windcrest_oven_south.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/appliance/oven/whimsical/windcrest-oven_west.svg",
+      "target": "mobile_assets/cafe/themes/whimsical/appliances/windcrest_oven_west.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/appliance/stove/celestial/midnight-belfry-stove_east.svg",
+      "target": "mobile_assets/cafe/themes/celestial/appliances/midnight_belfry_stove_east.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/appliance/stove/celestial/midnight-belfry-stove_north.svg",
+      "target": "mobile_assets/cafe/themes/celestial/appliances/midnight_belfry_stove_north.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/appliance/stove/celestial/midnight-belfry-stove_south.svg",
+      "target": "mobile_assets/cafe/themes/celestial/appliances/midnight_belfry_stove_south.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/appliance/stove/celestial/midnight-belfry-stove_west.svg",
+      "target": "mobile_assets/cafe/themes/celestial/appliances/midnight_belfry_stove_west.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/appliance/stove/cozycartoon/mintdrop-stove_east.svg",
+      "target": "mobile_assets/cafe/themes/cozy_cartoon/appliances/mintdrop_stove_east.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/appliance/stove/cozycartoon/mintdrop-stove_north.svg",
+      "target": "mobile_assets/cafe/themes/cozy_cartoon/appliances/mintdrop_stove_north.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/appliance/stove/cozycartoon/mintdrop-stove_south.svg",
+      "target": "mobile_assets/cafe/themes/cozy_cartoon/appliances/mintdrop_stove_south.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/appliance/stove/cozycartoon/mintdrop-stove_west.svg",
+      "target": "mobile_assets/cafe/themes/cozy_cartoon/appliances/mintdrop_stove_west.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/appliance/stove/cozycartoon/peachbun-stove_east.svg",
+      "target": "mobile_assets/cafe/themes/cozy_cartoon/appliances/peachbun_stove_east.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/appliance/stove/cozycartoon/peachbun-stove_north.svg",
+      "target": "mobile_assets/cafe/themes/cozy_cartoon/appliances/peachbun_stove_north.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/appliance/stove/cozycartoon/peachbun-stove_south.svg",
+      "target": "mobile_assets/cafe/themes/cozy_cartoon/appliances/peachbun_stove_south.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/appliance/stove/cozycartoon/peachbun-stove_west.svg",
+      "target": "mobile_assets/cafe/themes/cozy_cartoon/appliances/peachbun_stove_west.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/appliance/stove/fantasy/morelroot-stove_east.svg",
+      "target": "mobile_assets/cafe/themes/fantasy/appliances/morelroot_stove_east.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/appliance/stove/fantasy/morelroot-stove_north.svg",
+      "target": "mobile_assets/cafe/themes/fantasy/appliances/morelroot_stove_north.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/appliance/stove/fantasy/morelroot-stove_south.svg",
+      "target": "mobile_assets/cafe/themes/fantasy/appliances/morelroot_stove_south.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/appliance/stove/fantasy/morelroot-stove_west.svg",
+      "target": "mobile_assets/cafe/themes/fantasy/appliances/morelroot_stove_west.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/appliance/stove/japanese/indigo-kamado-stove_east.svg",
+      "target": "mobile_assets/cafe/themes/japanese/appliances/indigo_kamado_stove_east.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/appliance/stove/japanese/indigo-kamado-stove_north.svg",
+      "target": "mobile_assets/cafe/themes/japanese/appliances/indigo_kamado_stove_north.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/appliance/stove/japanese/indigo-kamado-stove_south.svg",
+      "target": "mobile_assets/cafe/themes/japanese/appliances/indigo_kamado_stove_south.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/appliance/stove/japanese/indigo-kamado-stove_west.svg",
+      "target": "mobile_assets/cafe/themes/japanese/appliances/indigo_kamado_stove_west.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/appliance/stove/medieval/bramblekeep-stove_east.svg",
+      "target": "mobile_assets/cafe/themes/medieval/appliances/bramblekeep_stove_east.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/appliance/stove/medieval/bramblekeep-stove_north.svg",
+      "target": "mobile_assets/cafe/themes/medieval/appliances/bramblekeep_stove_north.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/appliance/stove/medieval/bramblekeep-stove_south.svg",
+      "target": "mobile_assets/cafe/themes/medieval/appliances/bramblekeep_stove_south.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/appliance/stove/medieval/bramblekeep-stove_west.svg",
+      "target": "mobile_assets/cafe/themes/medieval/appliances/bramblekeep_stove_west.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/appliance/stove/oriental/jade-eaves-stove_east.svg",
+      "target": "mobile_assets/cafe/themes/oriental/appliances/jade_eaves_stove_east.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/appliance/stove/oriental/jade-eaves-stove_north.svg",
+      "target": "mobile_assets/cafe/themes/oriental/appliances/jade_eaves_stove_north.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/appliance/stove/oriental/jade-eaves-stove_south.svg",
+      "target": "mobile_assets/cafe/themes/oriental/appliances/jade_eaves_stove_south.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/appliance/stove/oriental/jade-eaves-stove_west.svg",
+      "target": "mobile_assets/cafe/themes/oriental/appliances/jade_eaves_stove_west.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/appliance/stove/pastel/ribbon-sugar-stove_east.svg",
+      "target": "mobile_assets/cafe/themes/pastel/appliances/ribbon_sugar_stove_east.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/appliance/stove/pastel/ribbon-sugar-stove_north.svg",
+      "target": "mobile_assets/cafe/themes/pastel/appliances/ribbon_sugar_stove_north.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/appliance/stove/pastel/ribbon-sugar-stove_south.svg",
+      "target": "mobile_assets/cafe/themes/pastel/appliances/ribbon_sugar_stove_south.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/appliance/stove/pastel/ribbon-sugar-stove_west.svg",
+      "target": "mobile_assets/cafe/themes/pastel/appliances/ribbon_sugar_stove_west.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/appliance/stove/whimsical/windcrest-stove_east.svg",
+      "target": "mobile_assets/cafe/themes/whimsical/appliances/windcrest_stove_east.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/appliance/stove/whimsical/windcrest-stove_north.svg",
+      "target": "mobile_assets/cafe/themes/whimsical/appliances/windcrest_stove_north.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/appliance/stove/whimsical/windcrest-stove_south.svg",
+      "target": "mobile_assets/cafe/themes/whimsical/appliances/windcrest_stove_south.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/appliance/stove/whimsical/windcrest-stove_west.svg",
+      "target": "mobile_assets/cafe/themes/whimsical/appliances/windcrest_stove_west.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/counter/celestial/moonspire-service-bar_east.svg",
+      "target": "mobile_assets/cafe/themes/celestial/furniture/moonspire_service_bar_east.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/counter/celestial/moonspire-service-bar_north.svg",
+      "target": "mobile_assets/cafe/themes/celestial/furniture/moonspire_service_bar_north.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/counter/celestial/moonspire-service-bar_south.svg",
+      "target": "mobile_assets/cafe/themes/celestial/furniture/moonspire_service_bar_south.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/counter/celestial/moonspire-service-bar_west.svg",
+      "target": "mobile_assets/cafe/themes/celestial/furniture/moonspire_service_bar_west.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/counter/cozycartoon/mintdrop-diner-counter_east.svg",
+      "target": "mobile_assets/cafe/themes/cozy_cartoon/furniture/mintdrop_diner_counter_east.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/counter/cozycartoon/mintdrop-diner-counter_north.svg",
+      "target": "mobile_assets/cafe/themes/cozy_cartoon/furniture/mintdrop_diner_counter_north.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/counter/cozycartoon/mintdrop-diner-counter_south.svg",
+      "target": "mobile_assets/cafe/themes/cozy_cartoon/furniture/mintdrop_diner_counter_south.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/counter/cozycartoon/mintdrop-diner-counter_west.svg",
+      "target": "mobile_assets/cafe/themes/cozy_cartoon/furniture/mintdrop_diner_counter_west.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/counter/cozycartoon/peachbun-service-counter_east.svg",
+      "target": "mobile_assets/cafe/themes/cozy_cartoon/furniture/peachbun_service_counter_east.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/counter/cozycartoon/peachbun-service-counter_north.svg",
+      "target": "mobile_assets/cafe/themes/cozy_cartoon/furniture/peachbun_service_counter_north.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/counter/cozycartoon/peachbun-service-counter_south.svg",
+      "target": "mobile_assets/cafe/themes/cozy_cartoon/furniture/peachbun_service_counter_south.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/counter/cozycartoon/peachbun-service-counter_west.svg",
+      "target": "mobile_assets/cafe/themes/cozy_cartoon/furniture/peachbun_service_counter_west.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/counter/fantasy/morel-root-counter_east.svg",
+      "target": "mobile_assets/cafe/themes/fantasy/furniture/morel_root_counter_east.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/counter/fantasy/morel-root-counter_north.svg",
+      "target": "mobile_assets/cafe/themes/fantasy/furniture/morel_root_counter_north.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/counter/fantasy/morel-root-counter_south.svg",
+      "target": "mobile_assets/cafe/themes/fantasy/furniture/morel_root_counter_south.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/counter/fantasy/morel-root-counter_west.svg",
+      "target": "mobile_assets/cafe/themes/fantasy/furniture/morel_root_counter_west.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/counter/japanese/indigo-noren-counter_east.svg",
+      "target": "mobile_assets/cafe/themes/japanese/furniture/indigo_noren_counter_east.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/counter/japanese/indigo-noren-counter_north.svg",
+      "target": "mobile_assets/cafe/themes/japanese/furniture/indigo_noren_counter_north.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/counter/japanese/indigo-noren-counter_south.svg",
+      "target": "mobile_assets/cafe/themes/japanese/furniture/indigo_noren_counter_south.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/counter/japanese/indigo-noren-counter_west.svg",
+      "target": "mobile_assets/cafe/themes/japanese/furniture/indigo_noren_counter_west.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/counter/medieval/copperkin-tavern-bar_east.svg",
+      "target": "mobile_assets/cafe/themes/medieval/furniture/copperkin_tavern_bar_east.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/counter/medieval/copperkin-tavern-bar_north.svg",
+      "target": "mobile_assets/cafe/themes/medieval/furniture/copperkin_tavern_bar_north.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/counter/medieval/copperkin-tavern-bar_south.svg",
+      "target": "mobile_assets/cafe/themes/medieval/furniture/copperkin_tavern_bar_south.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/counter/medieval/copperkin-tavern-bar_west.svg",
+      "target": "mobile_assets/cafe/themes/medieval/furniture/copperkin_tavern_bar_west.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/counter/oriental/jade-fretwork-counter_east.svg",
+      "target": "mobile_assets/cafe/themes/oriental/furniture/jade_fretwork_counter_east.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/counter/oriental/jade-fretwork-counter_north.svg",
+      "target": "mobile_assets/cafe/themes/oriental/furniture/jade_fretwork_counter_north.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/counter/oriental/jade-fretwork-counter_south.svg",
+      "target": "mobile_assets/cafe/themes/oriental/furniture/jade_fretwork_counter_south.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/counter/oriental/jade-fretwork-counter_west.svg",
+      "target": "mobile_assets/cafe/themes/oriental/furniture/jade_fretwork_counter_west.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/counter/pastel/ribbonheart-patisserie-counter_east.svg",
+      "target": "mobile_assets/cafe/themes/pastel/furniture/ribbonheart_patisserie_counter_east.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/counter/pastel/ribbonheart-patisserie-counter_north.svg",
+      "target": "mobile_assets/cafe/themes/pastel/furniture/ribbonheart_patisserie_counter_north.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/counter/pastel/ribbonheart-patisserie-counter_south.svg",
+      "target": "mobile_assets/cafe/themes/pastel/furniture/ribbonheart_patisserie_counter_south.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/counter/pastel/ribbonheart-patisserie-counter_west.svg",
+      "target": "mobile_assets/cafe/themes/pastel/furniture/ribbonheart_patisserie_counter_west.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/counter/whimsical/windcrest-service-desk_east.svg",
+      "target": "mobile_assets/cafe/themes/whimsical/furniture/windcrest_service_desk_east.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/counter/whimsical/windcrest-service-desk_north.svg",
+      "target": "mobile_assets/cafe/themes/whimsical/furniture/windcrest_service_desk_north.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/counter/whimsical/windcrest-service-desk_south.svg",
+      "target": "mobile_assets/cafe/themes/whimsical/furniture/windcrest_service_desk_south.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/counter/whimsical/windcrest-service-desk_west.svg",
+      "target": "mobile_assets/cafe/themes/whimsical/furniture/windcrest_service_desk_west.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/furniture/chair/celestial/moonspire-chair_east.svg",
+      "target": "mobile_assets/cafe/themes/celestial/furniture/moonspire_chair_east.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/furniture/chair/celestial/moonspire-chair_north.svg",
+      "target": "mobile_assets/cafe/themes/celestial/furniture/moonspire_chair_north.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/furniture/chair/celestial/moonspire-chair_south.svg",
+      "target": "mobile_assets/cafe/themes/celestial/furniture/moonspire_chair_south.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/furniture/chair/celestial/moonspire-chair_west.svg",
+      "target": "mobile_assets/cafe/themes/celestial/furniture/moonspire_chair_west.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/furniture/chair/cozycartoon/peachdrop-chair_east.svg",
+      "target": "mobile_assets/cafe/themes/cozy_cartoon/furniture/peachdrop_chair_east.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/furniture/chair/cozycartoon/peachdrop-chair_north.svg",
+      "target": "mobile_assets/cafe/themes/cozy_cartoon/furniture/peachdrop_chair_north.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/furniture/chair/cozycartoon/peachdrop-chair_south.svg",
+      "target": "mobile_assets/cafe/themes/cozy_cartoon/furniture/peachdrop_chair_south.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/furniture/chair/cozycartoon/peachdrop-chair_west.svg",
+      "target": "mobile_assets/cafe/themes/cozy_cartoon/furniture/peachdrop_chair_west.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/furniture/chair/fantasy/fernback-chair_east.svg",
+      "target": "mobile_assets/cafe/themes/fantasy/furniture/fernback_chair_east.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/furniture/chair/fantasy/fernback-chair_north.svg",
+      "target": "mobile_assets/cafe/themes/fantasy/furniture/fernback_chair_north.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/furniture/chair/fantasy/fernback-chair_south.svg",
+      "target": "mobile_assets/cafe/themes/fantasy/furniture/fernback_chair_south.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/furniture/chair/fantasy/fernback-chair_west.svg",
+      "target": "mobile_assets/cafe/themes/fantasy/furniture/fernback_chair_west.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/furniture/chair/japanese/indigo-zaisu_east.svg",
+      "target": "mobile_assets/cafe/themes/japanese/furniture/indigo_zaisu_east.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/furniture/chair/japanese/indigo-zaisu_north.svg",
+      "target": "mobile_assets/cafe/themes/japanese/furniture/indigo_zaisu_north.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/furniture/chair/japanese/indigo-zaisu_south.svg",
+      "target": "mobile_assets/cafe/themes/japanese/furniture/indigo_zaisu_south.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/furniture/chair/japanese/indigo-zaisu_west.svg",
+      "target": "mobile_assets/cafe/themes/japanese/furniture/indigo_zaisu_west.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/furniture/chair/medieval/tavern-ladderback_east.svg",
+      "target": "mobile_assets/cafe/themes/medieval/furniture/tavern_ladderback_east.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/furniture/chair/medieval/tavern-ladderback_north.svg",
+      "target": "mobile_assets/cafe/themes/medieval/furniture/tavern_ladderback_north.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/furniture/chair/medieval/tavern-ladderback_south.svg",
+      "target": "mobile_assets/cafe/themes/medieval/furniture/tavern_ladderback_south.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/furniture/chair/medieval/tavern-ladderback_west.svg",
+      "target": "mobile_assets/cafe/themes/medieval/furniture/tavern_ladderback_west.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/furniture/chair/oriental/jade-lattice-chair_east.svg",
+      "target": "mobile_assets/cafe/themes/oriental/furniture/jade_lattice_chair_east.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/furniture/chair/oriental/jade-lattice-chair_north.svg",
+      "target": "mobile_assets/cafe/themes/oriental/furniture/jade_lattice_chair_north.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/furniture/chair/oriental/jade-lattice-chair_south.svg",
+      "target": "mobile_assets/cafe/themes/oriental/furniture/jade_lattice_chair_south.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/furniture/chair/oriental/jade-lattice-chair_west.svg",
+      "target": "mobile_assets/cafe/themes/oriental/furniture/jade_lattice_chair_west.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/furniture/chair/pastel/ribbonheart-chair_east.svg",
+      "target": "mobile_assets/cafe/themes/pastel/furniture/ribbonheart_chair_east.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/furniture/chair/pastel/ribbonheart-chair_north.svg",
+      "target": "mobile_assets/cafe/themes/pastel/furniture/ribbonheart_chair_north.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/furniture/chair/pastel/ribbonheart-chair_south.svg",
+      "target": "mobile_assets/cafe/themes/pastel/furniture/ribbonheart_chair_south.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/furniture/chair/pastel/ribbonheart-chair_west.svg",
+      "target": "mobile_assets/cafe/themes/pastel/furniture/ribbonheart_chair_west.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/furniture/chair/whimsical/windcrest-chair_east.svg",
+      "target": "mobile_assets/cafe/themes/whimsical/furniture/windcrest_chair_east.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/furniture/chair/whimsical/windcrest-chair_north.svg",
+      "target": "mobile_assets/cafe/themes/whimsical/furniture/windcrest_chair_north.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/furniture/chair/whimsical/windcrest-chair_south.svg",
+      "target": "mobile_assets/cafe/themes/whimsical/furniture/windcrest_chair_south.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/furniture/chair/whimsical/windcrest-chair_west.svg",
+      "target": "mobile_assets/cafe/themes/whimsical/furniture/windcrest_chair_west.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/furniture/table/celestial/moonspire-table_east.svg",
+      "target": "mobile_assets/cafe/themes/celestial/furniture/moonspire_table_east.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/furniture/table/celestial/moonspire-table_north.svg",
+      "target": "mobile_assets/cafe/themes/celestial/furniture/moonspire_table_north.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/furniture/table/celestial/moonspire-table_south.svg",
+      "target": "mobile_assets/cafe/themes/celestial/furniture/moonspire_table_south.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/furniture/table/celestial/moonspire-table_west.svg",
+      "target": "mobile_assets/cafe/themes/celestial/furniture/moonspire_table_west.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/furniture/table/cozycartoon/peachbun-diner-table_east.svg",
+      "target": "mobile_assets/cafe/themes/cozy_cartoon/furniture/peachbun_diner_table_east.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/furniture/table/cozycartoon/peachbun-diner-table_north.svg",
+      "target": "mobile_assets/cafe/themes/cozy_cartoon/furniture/peachbun_diner_table_north.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/furniture/table/cozycartoon/peachbun-diner-table_south.svg",
+      "target": "mobile_assets/cafe/themes/cozy_cartoon/furniture/peachbun_diner_table_south.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/furniture/table/cozycartoon/peachbun-diner-table_west.svg",
+      "target": "mobile_assets/cafe/themes/cozy_cartoon/furniture/peachbun_diner_table_west.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/furniture/table/cozycartoon/peachdrop-diner-table_east.svg",
+      "target": "mobile_assets/cafe/themes/cozy_cartoon/furniture/peachdrop_diner_table_east.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/furniture/table/cozycartoon/peachdrop-diner-table_north.svg",
+      "target": "mobile_assets/cafe/themes/cozy_cartoon/furniture/peachdrop_diner_table_north.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/furniture/table/cozycartoon/peachdrop-diner-table_south.svg",
+      "target": "mobile_assets/cafe/themes/cozy_cartoon/furniture/peachdrop_diner_table_south.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/furniture/table/cozycartoon/peachdrop-diner-table_west.svg",
+      "target": "mobile_assets/cafe/themes/cozy_cartoon/furniture/peachdrop_diner_table_west.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/furniture/table/fantasy/fernleaf-table_east.svg",
+      "target": "mobile_assets/cafe/themes/fantasy/furniture/fernleaf_table_east.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/furniture/table/fantasy/fernleaf-table_north.svg",
+      "target": "mobile_assets/cafe/themes/fantasy/furniture/fernleaf_table_north.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/furniture/table/fantasy/fernleaf-table_south.svg",
+      "target": "mobile_assets/cafe/themes/fantasy/furniture/fernleaf_table_south.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/furniture/table/fantasy/fernleaf-table_west.svg",
+      "target": "mobile_assets/cafe/themes/fantasy/furniture/fernleaf_table_west.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/furniture/table/japanese/indigo-chabudai_east.svg",
+      "target": "mobile_assets/cafe/themes/japanese/furniture/indigo_chabudai_east.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/furniture/table/japanese/indigo-chabudai_north.svg",
+      "target": "mobile_assets/cafe/themes/japanese/furniture/indigo_chabudai_north.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/furniture/table/japanese/indigo-chabudai_south.svg",
+      "target": "mobile_assets/cafe/themes/japanese/furniture/indigo_chabudai_south.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/furniture/table/japanese/indigo-chabudai_west.svg",
+      "target": "mobile_assets/cafe/themes/japanese/furniture/indigo_chabudai_west.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/furniture/table/medieval/tavern-trestle_east.svg",
+      "target": "mobile_assets/cafe/themes/medieval/furniture/tavern_trestle_east.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/furniture/table/medieval/tavern-trestle_north.svg",
+      "target": "mobile_assets/cafe/themes/medieval/furniture/tavern_trestle_north.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/furniture/table/medieval/tavern-trestle_south.svg",
+      "target": "mobile_assets/cafe/themes/medieval/furniture/tavern_trestle_south.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/furniture/table/medieval/tavern-trestle_west.svg",
+      "target": "mobile_assets/cafe/themes/medieval/furniture/tavern_trestle_west.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/furniture/table/oriental/jade-lattice-table_east.svg",
+      "target": "mobile_assets/cafe/themes/oriental/furniture/jade_lattice_table_east.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/furniture/table/oriental/jade-lattice-table_north.svg",
+      "target": "mobile_assets/cafe/themes/oriental/furniture/jade_lattice_table_north.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/furniture/table/oriental/jade-lattice-table_south.svg",
+      "target": "mobile_assets/cafe/themes/oriental/furniture/jade_lattice_table_south.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/furniture/table/oriental/jade-lattice-table_west.svg",
+      "target": "mobile_assets/cafe/themes/oriental/furniture/jade_lattice_table_west.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/furniture/table/pastel/ribbonheart-tea-table_east.svg",
+      "target": "mobile_assets/cafe/themes/pastel/furniture/ribbonheart_tea_table_east.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/furniture/table/pastel/ribbonheart-tea-table_north.svg",
+      "target": "mobile_assets/cafe/themes/pastel/furniture/ribbonheart_tea_table_north.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/furniture/table/pastel/ribbonheart-tea-table_south.svg",
+      "target": "mobile_assets/cafe/themes/pastel/furniture/ribbonheart_tea_table_south.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/furniture/table/pastel/ribbonheart-tea-table_west.svg",
+      "target": "mobile_assets/cafe/themes/pastel/furniture/ribbonheart_tea_table_west.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/furniture/table/whimsical/windcrest-bistro-table_east.svg",
+      "target": "mobile_assets/cafe/themes/whimsical/furniture/windcrest_bistro_table_east.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/furniture/table/whimsical/windcrest-bistro-table_north.svg",
+      "target": "mobile_assets/cafe/themes/whimsical/furniture/windcrest_bistro_table_north.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/furniture/table/whimsical/windcrest-bistro-table_south.svg",
+      "target": "mobile_assets/cafe/themes/whimsical/furniture/windcrest_bistro_table_south.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/furniture/table/whimsical/windcrest-bistro-table_west.svg",
+      "target": "mobile_assets/cafe/themes/whimsical/furniture/windcrest_bistro_table_west.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/storage/basket/celestial/moonwake-offering-basket_east.svg",
+      "target": "mobile_assets/cafe/themes/celestial/storage/moonwake_offering_basket_east.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/storage/basket/celestial/moonwake-offering-basket_north.svg",
+      "target": "mobile_assets/cafe/themes/celestial/storage/moonwake_offering_basket_north.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/storage/basket/celestial/moonwake-offering-basket_south.svg",
+      "target": "mobile_assets/cafe/themes/celestial/storage/moonwake_offering_basket_south.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/storage/basket/celestial/moonwake-offering-basket_west.svg",
+      "target": "mobile_assets/cafe/themes/celestial/storage/moonwake_offering_basket_west.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/storage/basket/cozycartoon/peachbun-picnic-basket_east.svg",
+      "target": "mobile_assets/cafe/themes/cozy_cartoon/storage/peachbun_picnic_basket_east.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/storage/basket/cozycartoon/peachbun-picnic-basket_north.svg",
+      "target": "mobile_assets/cafe/themes/cozy_cartoon/storage/peachbun_picnic_basket_north.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/storage/basket/cozycartoon/peachbun-picnic-basket_south.svg",
+      "target": "mobile_assets/cafe/themes/cozy_cartoon/storage/peachbun_picnic_basket_south.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/storage/basket/cozycartoon/peachbun-picnic-basket_west.svg",
+      "target": "mobile_assets/cafe/themes/cozy_cartoon/storage/peachbun_picnic_basket_west.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/storage/basket/fantasy/morel-forager-basket_east.svg",
+      "target": "mobile_assets/cafe/themes/fantasy/storage/morel_forager_basket_east.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/storage/basket/fantasy/morel-forager-basket_north.svg",
+      "target": "mobile_assets/cafe/themes/fantasy/storage/morel_forager_basket_north.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/storage/basket/fantasy/morel-forager-basket_south.svg",
+      "target": "mobile_assets/cafe/themes/fantasy/storage/morel_forager_basket_south.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/storage/basket/fantasy/morel-forager-basket_west.svg",
+      "target": "mobile_assets/cafe/themes/fantasy/storage/morel_forager_basket_west.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/storage/basket/japanese/indigo-bamboo-basket_east.svg",
+      "target": "mobile_assets/cafe/themes/japanese/storage/indigo_bamboo_basket_east.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/storage/basket/japanese/indigo-bamboo-basket_north.svg",
+      "target": "mobile_assets/cafe/themes/japanese/storage/indigo_bamboo_basket_north.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/storage/basket/japanese/indigo-bamboo-basket_south.svg",
+      "target": "mobile_assets/cafe/themes/japanese/storage/indigo_bamboo_basket_south.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/storage/basket/japanese/indigo-bamboo-basket_west.svg",
+      "target": "mobile_assets/cafe/themes/japanese/storage/indigo_bamboo_basket_west.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/storage/basket/medieval/ironbark-market-basket_east.svg",
+      "target": "mobile_assets/cafe/themes/medieval/storage/ironbark_market_basket_east.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/storage/basket/medieval/ironbark-market-basket_north.svg",
+      "target": "mobile_assets/cafe/themes/medieval/storage/ironbark_market_basket_north.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/storage/basket/medieval/ironbark-market-basket_south.svg",
+      "target": "mobile_assets/cafe/themes/medieval/storage/ironbark_market_basket_south.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/storage/basket/medieval/ironbark-market-basket_west.svg",
+      "target": "mobile_assets/cafe/themes/medieval/storage/ironbark_market_basket_west.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/storage/basket/oriental/jade-lantern-basket_east.svg",
+      "target": "mobile_assets/cafe/themes/oriental/storage/jade_lantern_basket_east.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/storage/basket/oriental/jade-lantern-basket_north.svg",
+      "target": "mobile_assets/cafe/themes/oriental/storage/jade_lantern_basket_north.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/storage/basket/oriental/jade-lantern-basket_south.svg",
+      "target": "mobile_assets/cafe/themes/oriental/storage/jade_lantern_basket_south.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/storage/basket/oriental/jade-lantern-basket_west.svg",
+      "target": "mobile_assets/cafe/themes/oriental/storage/jade_lantern_basket_west.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/storage/basket/pastel/ribbonberry-posy-basket_east.svg",
+      "target": "mobile_assets/cafe/themes/pastel/storage/ribbonberry_posy_basket_east.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/storage/basket/pastel/ribbonberry-posy-basket_north.svg",
+      "target": "mobile_assets/cafe/themes/pastel/storage/ribbonberry_posy_basket_north.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/storage/basket/pastel/ribbonberry-posy-basket_south.svg",
+      "target": "mobile_assets/cafe/themes/pastel/storage/ribbonberry_posy_basket_south.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/storage/basket/pastel/ribbonberry-posy-basket_west.svg",
+      "target": "mobile_assets/cafe/themes/pastel/storage/ribbonberry_posy_basket_west.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/storage/basket/whimsical/windcrest-gathering-basket_east.svg",
+      "target": "mobile_assets/cafe/themes/whimsical/storage/windcrest_gathering_basket_east.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/storage/basket/whimsical/windcrest-gathering-basket_north.svg",
+      "target": "mobile_assets/cafe/themes/whimsical/storage/windcrest_gathering_basket_north.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/storage/basket/whimsical/windcrest-gathering-basket_south.svg",
+      "target": "mobile_assets/cafe/themes/whimsical/storage/windcrest_gathering_basket_south.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/storage/basket/whimsical/windcrest-gathering-basket_west.svg",
+      "target": "mobile_assets/cafe/themes/whimsical/storage/windcrest_gathering_basket_west.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/storage/crate/celestial/stargilt-reliquary-crate_east.svg",
+      "target": "mobile_assets/cafe/themes/celestial/storage/stargilt_reliquary_crate_east.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/storage/crate/celestial/stargilt-reliquary-crate_north.svg",
+      "target": "mobile_assets/cafe/themes/celestial/storage/stargilt_reliquary_crate_north.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/storage/crate/celestial/stargilt-reliquary-crate_south.svg",
+      "target": "mobile_assets/cafe/themes/celestial/storage/stargilt_reliquary_crate_south.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/storage/crate/celestial/stargilt-reliquary-crate_west.svg",
+      "target": "mobile_assets/cafe/themes/celestial/storage/stargilt_reliquary_crate_west.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/storage/crate/cozycartoon/peachbun-orchard-crate_east.svg",
+      "target": "mobile_assets/cafe/themes/cozy_cartoon/storage/peachbun_orchard_crate_east.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/storage/crate/cozycartoon/peachbun-orchard-crate_north.svg",
+      "target": "mobile_assets/cafe/themes/cozy_cartoon/storage/peachbun_orchard_crate_north.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/storage/crate/cozycartoon/peachbun-orchard-crate_south.svg",
+      "target": "mobile_assets/cafe/themes/cozy_cartoon/storage/peachbun_orchard_crate_south.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/storage/crate/cozycartoon/peachbun-orchard-crate_west.svg",
+      "target": "mobile_assets/cafe/themes/cozy_cartoon/storage/peachbun_orchard_crate_west.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/storage/crate/fantasy/sporewood-crate_east.svg",
+      "target": "mobile_assets/cafe/themes/fantasy/storage/sporewood_crate_east.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/storage/crate/fantasy/sporewood-crate_north.svg",
+      "target": "mobile_assets/cafe/themes/fantasy/storage/sporewood_crate_north.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/storage/crate/fantasy/sporewood-crate_south.svg",
+      "target": "mobile_assets/cafe/themes/fantasy/storage/sporewood_crate_south.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/storage/crate/fantasy/sporewood-crate_west.svg",
+      "target": "mobile_assets/cafe/themes/fantasy/storage/sporewood_crate_west.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/storage/crate/japanese/indigo-market-crate_east.svg",
+      "target": "mobile_assets/cafe/themes/japanese/storage/indigo_market_crate_east.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/storage/crate/japanese/indigo-market-crate_north.svg",
+      "target": "mobile_assets/cafe/themes/japanese/storage/indigo_market_crate_north.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/storage/crate/japanese/indigo-market-crate_south.svg",
+      "target": "mobile_assets/cafe/themes/japanese/storage/indigo_market_crate_south.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/storage/crate/japanese/indigo-market-crate_west.svg",
+      "target": "mobile_assets/cafe/themes/japanese/storage/indigo_market_crate_west.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/storage/crate/medieval/ironbound-pantry-crate_east.svg",
+      "target": "mobile_assets/cafe/themes/medieval/storage/ironbound_pantry_crate_east.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/storage/crate/medieval/ironbound-pantry-crate_north.svg",
+      "target": "mobile_assets/cafe/themes/medieval/storage/ironbound_pantry_crate_north.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/storage/crate/medieval/ironbound-pantry-crate_south.svg",
+      "target": "mobile_assets/cafe/themes/medieval/storage/ironbound_pantry_crate_south.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/storage/crate/medieval/ironbound-pantry-crate_west.svg",
+      "target": "mobile_assets/cafe/themes/medieval/storage/ironbound_pantry_crate_west.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/storage/crate/oriental/jade-cloud-crate_east.svg",
+      "target": "mobile_assets/cafe/themes/oriental/storage/jade_cloud_crate_east.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/storage/crate/oriental/jade-cloud-crate_north.svg",
+      "target": "mobile_assets/cafe/themes/oriental/storage/jade_cloud_crate_north.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/storage/crate/oriental/jade-cloud-crate_south.svg",
+      "target": "mobile_assets/cafe/themes/oriental/storage/jade_cloud_crate_south.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/storage/crate/oriental/jade-cloud-crate_west.svg",
+      "target": "mobile_assets/cafe/themes/oriental/storage/jade_cloud_crate_west.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/storage/crate/pastel/ribbonberry-hamper_east.svg",
+      "target": "mobile_assets/cafe/themes/pastel/storage/ribbonberry_hamper_east.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/storage/crate/pastel/ribbonberry-hamper_north.svg",
+      "target": "mobile_assets/cafe/themes/pastel/storage/ribbonberry_hamper_north.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/storage/crate/pastel/ribbonberry-hamper_south.svg",
+      "target": "mobile_assets/cafe/themes/pastel/storage/ribbonberry_hamper_south.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/storage/crate/pastel/ribbonberry-hamper_west.svg",
+      "target": "mobile_assets/cafe/themes/pastel/storage/ribbonberry_hamper_west.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/storage/crate/whimsical/windcrest-courier-crate_east.svg",
+      "target": "mobile_assets/cafe/themes/whimsical/storage/windcrest_courier_crate_east.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/storage/crate/whimsical/windcrest-courier-crate_north.svg",
+      "target": "mobile_assets/cafe/themes/whimsical/storage/windcrest_courier_crate_north.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/storage/crate/whimsical/windcrest-courier-crate_south.svg",
+      "target": "mobile_assets/cafe/themes/whimsical/storage/windcrest_courier_crate_south.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/storage/crate/whimsical/windcrest-courier-crate_west.svg",
+      "target": "mobile_assets/cafe/themes/whimsical/storage/windcrest_courier_crate_west.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/storage/refrigerator/celestial/moonkeep-cold-cabinet_east.svg",
+      "target": "mobile_assets/cafe/themes/celestial/storage/moonkeep_cold_cabinet_east.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/storage/refrigerator/celestial/moonkeep-cold-cabinet_north.svg",
+      "target": "mobile_assets/cafe/themes/celestial/storage/moonkeep_cold_cabinet_north.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/storage/refrigerator/celestial/moonkeep-cold-cabinet_south.svg",
+      "target": "mobile_assets/cafe/themes/celestial/storage/moonkeep_cold_cabinet_south.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/storage/refrigerator/celestial/moonkeep-cold-cabinet_west.svg",
+      "target": "mobile_assets/cafe/themes/celestial/storage/moonkeep_cold_cabinet_west.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/storage/refrigerator/cozycartoon/peachbun-cooler_east.svg",
+      "target": "mobile_assets/cafe/themes/cozy_cartoon/storage/peachbun_cooler_east.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/storage/refrigerator/cozycartoon/peachbun-cooler_north.svg",
+      "target": "mobile_assets/cafe/themes/cozy_cartoon/storage/peachbun_cooler_north.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/storage/refrigerator/cozycartoon/peachbun-cooler_south.svg",
+      "target": "mobile_assets/cafe/themes/cozy_cartoon/storage/peachbun_cooler_south.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/storage/refrigerator/cozycartoon/peachbun-cooler_west.svg",
+      "target": "mobile_assets/cafe/themes/cozy_cartoon/storage/peachbun_cooler_west.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/storage/refrigerator/fantasy/morelroot-chiller_east.svg",
+      "target": "mobile_assets/cafe/themes/fantasy/storage/morelroot_chiller_east.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/storage/refrigerator/fantasy/morelroot-chiller_north.svg",
+      "target": "mobile_assets/cafe/themes/fantasy/storage/morelroot_chiller_north.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/storage/refrigerator/fantasy/morelroot-chiller_south.svg",
+      "target": "mobile_assets/cafe/themes/fantasy/storage/morelroot_chiller_south.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/storage/refrigerator/fantasy/morelroot-chiller_west.svg",
+      "target": "mobile_assets/cafe/themes/fantasy/storage/morelroot_chiller_west.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/storage/refrigerator/japanese/indigo-cedar-icebox_east.svg",
+      "target": "mobile_assets/cafe/themes/japanese/storage/indigo_cedar_icebox_east.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/storage/refrigerator/japanese/indigo-cedar-icebox_north.svg",
+      "target": "mobile_assets/cafe/themes/japanese/storage/indigo_cedar_icebox_north.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/storage/refrigerator/japanese/indigo-cedar-icebox_south.svg",
+      "target": "mobile_assets/cafe/themes/japanese/storage/indigo_cedar_icebox_south.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/storage/refrigerator/japanese/indigo-cedar-icebox_west.svg",
+      "target": "mobile_assets/cafe/themes/japanese/storage/indigo_cedar_icebox_west.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/storage/refrigerator/medieval/ironbound-icebox_east.svg",
+      "target": "mobile_assets/cafe/themes/medieval/storage/ironbound_icebox_east.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/storage/refrigerator/medieval/ironbound-icebox_north.svg",
+      "target": "mobile_assets/cafe/themes/medieval/storage/ironbound_icebox_north.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/storage/refrigerator/medieval/ironbound-icebox_south.svg",
+      "target": "mobile_assets/cafe/themes/medieval/storage/ironbound_icebox_south.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/storage/refrigerator/medieval/ironbound-icebox_west.svg",
+      "target": "mobile_assets/cafe/themes/medieval/storage/ironbound_icebox_west.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/storage/refrigerator/oriental/jade-eaves-cooler_east.svg",
+      "target": "mobile_assets/cafe/themes/oriental/storage/jade_eaves_cooler_east.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/storage/refrigerator/oriental/jade-eaves-cooler_north.svg",
+      "target": "mobile_assets/cafe/themes/oriental/storage/jade_eaves_cooler_north.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/storage/refrigerator/oriental/jade-eaves-cooler_south.svg",
+      "target": "mobile_assets/cafe/themes/oriental/storage/jade_eaves_cooler_south.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/storage/refrigerator/oriental/jade-eaves-cooler_west.svg",
+      "target": "mobile_assets/cafe/themes/oriental/storage/jade_eaves_cooler_west.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/storage/refrigerator/pastel/ribbonberry-fridge_east.svg",
+      "target": "mobile_assets/cafe/themes/pastel/storage/ribbonberry_fridge_east.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/storage/refrigerator/pastel/ribbonberry-fridge_north.svg",
+      "target": "mobile_assets/cafe/themes/pastel/storage/ribbonberry_fridge_north.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/storage/refrigerator/pastel/ribbonberry-fridge_south.svg",
+      "target": "mobile_assets/cafe/themes/pastel/storage/ribbonberry_fridge_south.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/storage/refrigerator/pastel/ribbonberry-fridge_west.svg",
+      "target": "mobile_assets/cafe/themes/pastel/storage/ribbonberry_fridge_west.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/storage/refrigerator/whimsical/windcrest-cryo-cabinet_east.svg",
+      "target": "mobile_assets/cafe/themes/whimsical/storage/windcrest_cryo_cabinet_east.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/storage/refrigerator/whimsical/windcrest-cryo-cabinet_north.svg",
+      "target": "mobile_assets/cafe/themes/whimsical/storage/windcrest_cryo_cabinet_north.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/storage/refrigerator/whimsical/windcrest-cryo-cabinet_south.svg",
+      "target": "mobile_assets/cafe/themes/whimsical/storage/windcrest_cryo_cabinet_south.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/placeables/storage/refrigerator/whimsical/windcrest-cryo-cabinet_west.svg",
+      "target": "mobile_assets/cafe/themes/whimsical/storage/windcrest_cryo_cabinet_west.svg",
+      "category": "cafe",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/workstation/bake/Base tray.svg",
+      "target": "mobile_assets/workstations/bake/base_tray.svg",
+      "category": "workstations",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/workstation/bake/Basket.svg",
+      "target": "mobile_assets/workstations/bake/basket.svg",
+      "category": "workstations",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/workstation/bake/Lid.svg",
+      "target": "mobile_assets/workstations/bake/lid.svg",
+      "category": "workstations",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/workstation/bg/bg - cozy cartoon.webp",
+      "target": "mobile_assets/workstations/backgrounds/dim_sum_hearth.webp",
+      "category": "workstations",
+      "ext": ".webp"
+    },
+    {
+      "source": "public/workstation/bg/bg - japanese.jpeg",
+      "target": "mobile_assets/workstations/backgrounds/sakura_tatami.jpeg",
+      "category": "workstations",
+      "ext": ".jpeg"
+    },
+    {
+      "source": "public/workstation/bg/bg - korean.jpeg",
+      "target": "mobile_assets/workstations/backgrounds/persimmon_hanok.jpeg",
+      "category": "workstations",
+      "ext": ".jpeg"
+    },
+    {
+      "source": "public/workstation/bg/bg - middle east 2.jpeg",
+      "target": "mobile_assets/workstations/backgrounds/sunlit_courtyard.jpeg",
+      "category": "workstations",
+      "ext": ".jpeg"
+    },
+    {
+      "source": "public/workstation/bg/bg - middle east.jpeg",
+      "target": "mobile_assets/workstations/backgrounds/starlit_bazaar.jpeg",
+      "category": "workstations",
+      "ext": ".jpeg"
+    },
+    {
+      "source": "public/workstation/bg/bg - oriental 2.jpeg",
+      "target": "mobile_assets/workstations/backgrounds/tea_garden.jpeg",
+      "category": "workstations",
+      "ext": ".jpeg"
+    },
+    {
+      "source": "public/workstation/bg/bg - oriental.jpeg",
+      "target": "mobile_assets/workstations/backgrounds/cloud_pavilion.jpeg",
+      "category": "workstations",
+      "ext": ".jpeg"
+    },
+    {
+      "source": "public/workstation/cauldron/Cauldron.svg",
+      "target": "mobile_assets/workstations/cauldron/cauldron.svg",
+      "category": "workstations",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/workstation/cauldron/Lid.svg",
+      "target": "mobile_assets/workstations/cauldron/lid.svg",
+      "category": "workstations",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/workstation/cauldron/Stand.svg",
+      "target": "mobile_assets/workstations/cauldron/stand.svg",
+      "category": "workstations",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/workstation/cook/Lid.svg",
+      "target": "mobile_assets/workstations/cook/lid.svg",
+      "category": "workstations",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/workstation/cook/Pot.svg",
+      "target": "mobile_assets/workstations/cook/pot.svg",
+      "category": "workstations",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/workstation/cook/Stand.svg",
+      "target": "mobile_assets/workstations/cook/stand.svg",
+      "category": "workstations",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/workstation/rune/altar_base.svg",
+      "target": "mobile_assets/workstations/rune/altar_base.svg",
+      "category": "workstations",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/workstation/rune/Effects.svg",
+      "target": "mobile_assets/workstations/rune/effects.svg",
+      "category": "workstations",
+      "ext": ".svg"
+    },
+    {
+      "source": "public/workstation/rune/floating_crystal.svg",
+      "target": "mobile_assets/workstations/rune/floating_crystal.svg",
+      "category": "workstations",
+      "ext": ".svg"
+    }
+  ]
+}
