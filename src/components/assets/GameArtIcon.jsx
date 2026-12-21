@@ -8,7 +8,9 @@ export default function GameArtIcon({
 }) {
   const src = getGameArtAssetUrl(type, id);
   if (!src) {
-    console.error(`Missing game artwork for ${type}:${id}`);
+    if (import.meta.env.DEV) {
+      console.warn(`Missing game artwork for ${type}:${id}`);
+    }
     return null;
   }
 

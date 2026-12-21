@@ -2,6 +2,12 @@ import { useState } from 'react';
 import { Eye, EyeOff, LockKeyhole, LogIn, Mail, UserPlus } from 'lucide-react';
 import { signInWithEmail, signUpAccount } from '../../services/gameApi';
 import { isSupabaseConfigured } from '../../services/supabaseClient';
+import {
+  validateCafeName,
+  validateEmail,
+  validatePassword,
+  validateUsername,
+} from '../../utils/validation';
 import GameIcon from '../assets/GameIcon';
 import CozySlidingTabs from '../ui/CozySlidingTabs';
 
@@ -41,29 +47,44 @@ export default function AuthScreen({ onAuthenticated }) {
       return;
     }
 
-    if (
-      mode === 'register' &&
-      (!form.username.trim() || !form.email.trim() || !form.cafeName.trim() || form.password.length < 8)
-    ) {
-      setError('Complete every field; passwords must contain at least 8 characters.');
+    const emailCheck = validateEmail(form.email);
+    if (!emailCheck.valid) {
+      setError(emailCheck.error);
       return;
     }
-    if (mode === 'login' && (!form.email.trim() || !form.password)) {
-      setError('Enter both your email and password.');
+
+    if (mode === 'register') {
+      const cafeCheck = validateCafeName(form.cafeName);
+      if (!cafeCheck.valid) {
+        setError(cafeCheck.error);
+        return;
+      }
+      const userCheck = validateUsername(form.username);
+      if (!userCheck.valid) {
+        setError(userCheck.error);
+        return;
+      }
+    }
+
+    const passwordCheck = validatePassword(form.password, { isSignup: mode === 'register' });
+    if (!passwordCheck.valid) {
+      setError(passwordCheck.error);
       return;
     }
 
     setLoading(true);
     try {
       if (mode === 'login') {
-        await signInWithEmail({ email: form.email, password: form.password });
+        await signInWithEmail({ email: emailCheck.value, password: form.password });
         onAuthenticated();
       } else {
+        const cafeCheck = validateCafeName(form.cafeName);
+        const userCheck = validateUsername(form.username);
         const result = await signUpAccount({
-          email: form.email,
+          email: emailCheck.value,
           password: form.password,
-          username: form.username,
-          cafeName: form.cafeName,
+          username: userCheck.value,
+          cafeName: cafeCheck.value,
         });
         if (result.needsEmailConfirmation) {
           setNotice(
@@ -113,6 +134,7 @@ export default function AuthScreen({ onAuthenticated }) {
               <input
                 value={form.cafeName}
                 onChange={update('cafeName')}
+                maxLength={60}
                 placeholder="Café Name"
                 aria-label="Café Name"
                 className="cozy-input py-2.5 text-sm"
@@ -120,6 +142,7 @@ export default function AuthScreen({ onAuthenticated }) {
               <input
                 value={form.username}
                 onChange={update('username')}
+                maxLength={30}
                 autoComplete="username"
                 placeholder="Username"
                 aria-label="Username"
@@ -133,6 +156,7 @@ export default function AuthScreen({ onAuthenticated }) {
               value={form.email}
               onChange={update('email')}
               type="email"
+              maxLength={120}
               autoComplete="email"
               placeholder="Email"
               aria-label="Email"
@@ -145,6 +169,7 @@ export default function AuthScreen({ onAuthenticated }) {
               <input
                 value={form.password}
                 onChange={update('password')}
+                maxLength={128}
                 type={showPassword ? 'text' : 'password'}
                 autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
                 placeholder="Password"
@@ -163,7 +188,7 @@ export default function AuthScreen({ onAuthenticated }) {
             </div>
             {mode === 'register' && (
               <p className="mt-1.5 pl-3 text-[11px] font-semibold text-taupe">
-                Use at least 8 characters for your café password.
+                Use 8–128 characters with at least one letter and one number.
               </p>
             )}
           </div>

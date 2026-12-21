@@ -17,8 +17,10 @@ function readPreferences() {
   let raw
   try {
     raw = window.localStorage.getItem(PREFERENCES_KEY)
-  } catch (error) {
-    console.warn('Could not read saved background music preferences.', error)
+  } catch {
+    if (import.meta.env.DEV) {
+      console.warn('Could not read saved background music preferences.')
+    }
     return { preferences: DEFAULT_PREFERENCES, stored: false }
   }
   if (!raw) return { preferences: DEFAULT_PREFERENCES, stored: false }
@@ -28,11 +30,15 @@ function readPreferences() {
     saved = JSON.parse(raw)
   } catch (error) {
     if (!(error instanceof SyntaxError)) throw error
-    console.warn('Saved background music preferences are invalid.', error)
+    if (import.meta.env.DEV) {
+      console.warn('Saved background music preferences are invalid.')
+    }
     return { preferences: DEFAULT_PREFERENCES, stored: false }
   }
   if (!saved || typeof saved !== 'object' || Array.isArray(saved)) {
-    console.warn('Saved background music preferences are invalid.')
+    if (import.meta.env.DEV) {
+      console.warn('Saved background music preferences are invalid.')
+    }
     return { preferences: DEFAULT_PREFERENCES, stored: false }
   }
   return {
@@ -84,8 +90,10 @@ export function BgmProvider({ children }) {
         bgmVolume: next.volume,
         bgmShuffle: next.shuffle,
       }))
-    } catch (error) {
-      console.error('Could not save background music preferences.', error)
+    } catch {
+      if (import.meta.env.DEV) {
+        console.warn('Could not save background music preferences.')
+      }
     }
   }, [])
 

@@ -24,7 +24,7 @@ export default function DevCheatPanel() {
 
   useEscapeKey(() => setOpen(false), open);
 
-  if ((!isAdmin && !hasDevAccess) || !setDevGold || !setDevLevel || !setDevIgnoreInventoryLimit) {
+  if (!import.meta.env.DEV || (!isAdmin && !hasDevAccess) || !setDevGold || !setDevLevel || !setDevIgnoreInventoryLimit) {
     return null;
   }
 

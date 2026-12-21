@@ -57,6 +57,9 @@ function bgmPlaylistPlugin() {
 
 // https://vite.dev/config/
 export default defineConfig({
+  build: {
+    sourcemap: false,
+  },
   devtools: {
     // Remove this `apply` property to enable devtools for build as well
     apply: 'serve',

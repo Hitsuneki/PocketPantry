@@ -1,4 +1,10 @@
 import { requireSupabase, supabaseAnonKey, supabaseUrl } from './supabaseClient';
+import {
+  validateCafeName,
+  validateEmail,
+  validatePassword,
+  validateUsername,
+} from '../utils/validation';
 
 function unwrapRpc(data, error, fallbackMessage) {
   if (error) {
@@ -8,10 +14,15 @@ function unwrapRpc(data, error, fallbackMessage) {
 }
 
 export async function signInWithEmail({ email, password }) {
+  const emailCheck = validateEmail(email);
+  if (!emailCheck.valid) throw new Error(emailCheck.error);
+  const passwordCheck = validatePassword(password, { isSignup: false });
+  if (!passwordCheck.valid) throw new Error(passwordCheck.error);
+
   const client = requireSupabase();
   const { data, error } = await client.auth.signInWithPassword({
-    email: email.trim(),
-    password,
+    email: emailCheck.value,
+    password: passwordCheck.value,
   });
   if (error) {
     throw new Error(error.message || 'Invalid email or password.');
@@ -20,14 +31,23 @@ export async function signInWithEmail({ email, password }) {
 }
 
 export async function signUpAccount({ email, password, username, cafeName }) {
+  const emailCheck = validateEmail(email);
+  if (!emailCheck.valid) throw new Error(emailCheck.error);
+  const userCheck = validateUsername(username);
+  if (!userCheck.valid) throw new Error(userCheck.error);
+  const cafeCheck = validateCafeName(cafeName);
+  if (!cafeCheck.valid) throw new Error(cafeCheck.error);
+  const passwordCheck = validatePassword(password, { isSignup: true });
+  if (!passwordCheck.valid) throw new Error(passwordCheck.error);
+
   const client = requireSupabase();
   const { data, error } = await client.auth.signUp({
-    email: email.trim(),
-    password,
+    email: emailCheck.value,
+    password: passwordCheck.value,
     options: {
       data: {
-        username: username.trim(),
-        cafe_name: cafeName.trim(),
+        username: userCheck.value,
+        cafe_name: cafeCheck.value,
       },
     },
   });

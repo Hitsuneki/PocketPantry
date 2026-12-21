@@ -215,7 +215,7 @@ function MasterGameShell({ onLogout, isAdmin = false, hasDevAccess = false }) {
 
       {/* Persistent Master HUD Shell */}
       <div className="pointer-events-none fixed inset-0 z-30">
-        {(isAdmin || hasDevAccess) && <DevCheatPanel />}
+        {import.meta.env.DEV && (isAdmin || hasDevAccess) && <DevCheatPanel />}
 
         {/* Top-Left: Profile Card */}
         {!isCustomizing && (

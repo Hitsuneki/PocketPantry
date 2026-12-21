@@ -1710,7 +1710,9 @@ export function GameProvider({ children, initialState, isAdmin = false, hasDevAc
         .catch((error) => {
           lastPersistedStateRef.current = '';
           if (keepalive) {
-            console.error('Could not save game state before leaving:', error);
+            if (import.meta.env.DEV) {
+              console.warn('Could not save game state before leaving:', error?.message || 'Unknown error');
+            }
           } else {
             pushToast(error.message || 'Could not save game state.', 'rose');
           }
@@ -5908,7 +5910,7 @@ export function GameProvider({ children, initialState, isAdmin = false, hasDevAc
   }, []);
 
   const setDevLevel = useCallback(async (targetLevel) => {
-    if (!canUseDevTools) throw new Error('Developer cheats require an admin or developer account.');
+    if (!import.meta.env.DEV || !canUseDevTools) throw new Error('Developer cheats require an admin or developer account in development mode.');
     if (!Number.isInteger(targetLevel) || targetLevel < state.player.level || targetLevel > 100) {
       throw new Error('Choose a whole level between your current level and 100.');
     }
@@ -5932,7 +5934,7 @@ export function GameProvider({ children, initialState, isAdmin = false, hasDevAc
   }, [canUseDevTools, pushToast, state.player.level]);
 
   const setDevIgnoreInventoryLimit = useCallback((enabled) => {
-    if (!canUseDevTools) throw new Error('Developer cheats require an admin or developer account.');
+    if (!import.meta.env.DEV || !canUseDevTools) throw new Error('Developer cheats require an admin or developer account in development mode.');
     const ignoreInventoryLimit = Boolean(enabled);
     setState((prev) => ({ ...prev, ignoreInventoryLimit }));
     pushToast(
@@ -5942,8 +5944,8 @@ export function GameProvider({ children, initialState, isAdmin = false, hasDevAc
   }, [canUseDevTools, pushToast]);
 
   const setDevGold = useCallback(async (gold) => {
-    if (!canUseDevTools) {
-      throw new Error('Developer cheats require an admin or developer account.');
+    if (!import.meta.env.DEV || !canUseDevTools) {
+      throw new Error('Developer cheats require an admin or developer account in development mode.');
     }
     if (!Number.isSafeInteger(gold) || gold < 0 || gold > 1_000_000_000) {
       throw new Error('Gold must be a whole number between 0 and 1,000,000,000.');
@@ -5967,7 +5969,7 @@ export function GameProvider({ children, initialState, isAdmin = false, hasDevAc
   }, [canUseDevTools, pushToast, state]);
 
   const runDevCheat = useCallback(async (action, amount = 1) => {
-    if (!canUseDevTools) throw new Error('Developer cheats require an admin or developer account.');
+    if (!import.meta.env.DEV || !canUseDevTools) throw new Error('Developer cheats require an admin or developer account in development mode.');
     const result = await devCheatRpc(action, amount);
     setState((prev) => ({
       ...prev,
