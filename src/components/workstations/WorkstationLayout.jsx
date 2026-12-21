@@ -1,9 +1,8 @@
 import { useState } from 'react';
 import {
   BookOpen,
-  ChevronLeft,
-  ChevronRight,
   Croissant,
+  Droplets,
   Flame,
   FlaskConical,
   Layers,
@@ -16,7 +15,6 @@ import {
 } from 'lucide-react';
 import { useWorkstation } from '../../hooks/useWorkstation';
 import GameArtIcon from '../assets/GameArtIcon';
-import GameIcon from '../assets/GameIcon';
 import IndexModal from '../stations/IndexModal';
 import BakeStage from './stages/BakeStage';
 import CookStage from './stages/CookStage';
@@ -62,20 +60,43 @@ const STATION_BADGE_ICONS = {
   rune: Sparkles,
 };
 
-function EdgeArrowIcon({ edgeArrow, accent }) {
-  if (edgeArrow.iconType === 'game') {
-    return <GameIcon name={edgeArrow.iconName} className="h-4 w-4" />;
-  }
-  if (edgeArrow.iconName === 'flask') {
-    return <FlaskConical className="h-4 w-4" style={{ color: accent.secondary }} />;
-  }
-  return <Sparkles className="h-4 w-4" style={{ color: accent.secondary }} />;
+function VesselGrimeOverlay({ opacity, isFilthy }) {
+  if (opacity <= 0 && !isFilthy) return null;
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 240 180"
+      className="pointer-events-none absolute inset-0 z-[15] h-full w-full transition-opacity duration-300"
+      style={{ opacity: Math.max(opacity, isFilthy ? 0.92 : 0) }}
+    >
+      <defs>
+        <radialGradient id="vessel-grime-blob" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stopColor="#4A3525" stopOpacity="0.82" />
+          <stop offset="65%" stopColor="#654935" stopOpacity="0.48" />
+          <stop offset="100%" stopColor="#654935" stopOpacity="0" />
+        </radialGradient>
+      </defs>
+      <ellipse cx="92" cy="112" rx="28" ry="16" fill="url(#vessel-grime-blob)" transform="rotate(-12 92 112)" />
+      <ellipse cx="152" cy="102" rx="24" ry="14" fill="url(#vessel-grime-blob)" transform="rotate(14 152 102)" />
+      <ellipse cx="122" cy="134" rx="34" ry="15" fill="url(#vessel-grime-blob)" />
+      <circle cx="80" cy="88" r="7" fill="#5A402D" opacity="0.55" />
+      <circle cx="164" cy="126" r="8" fill="#4A3525" opacity="0.52" />
+      <circle cx="136" cy="84" r="5" fill="#5A402D" opacity="0.48" />
+      {isFilthy && (
+        <g stroke="#5A402D" strokeWidth="2.5" strokeLinecap="round" fill="none" opacity="0.65">
+          <path d="M98 70 Q92 56 100 44" />
+          <path d="M124 64 Q130 50 122 36" />
+          <path d="M148 72 Q154 58 146 46" />
+        </g>
+      )}
+    </svg>
+  );
 }
 
 /**
- * Unified Workstation Shell composing Bake, Cook, Cauldron, and Rune Altar.
- * Preserves fixed h-screen viewport, persistent HUD clearances, middle-edge arrows,
- * right-hand pantry drawer, animated crafting loader, and dish/rune reveal modal.
+ * Unified 1-Viewport Workspace composing Bake, Cook, Brew (Cauldron), and Rune Altar.
+ * Hot-swaps central vessel, dynamic slot ring (4 / 4 / 6 / 4), accent palette,
+ * filtered material drawer, and per-station cleanliness meter in-place.
  */
 export default function WorkstationLayout({ stationId }) {
   const {
@@ -102,12 +123,18 @@ export default function WorkstationLayout({ stationId }) {
     clearSlots,
     canCraft,
     neededCount,
+    cleanliness,
+    grimeOpacity,
+    cleanlinessTone,
+    speedMultiplier,
+    isDirtyLocked,
+    scrubStation,
+    stationTabs,
+    selectStation,
     outcomePreview,
     startCraft,
     result,
     dismissResult,
-    isEdgeTargetLocked,
-    handleEdgeNavigate,
     backgroundOptions,
     selectedBackgroundId,
     selectedBackground,
@@ -127,7 +154,8 @@ export default function WorkstationLayout({ stationId }) {
   const StageComponent = STAGE_COMPONENTS[theme.id] || BakeStage;
   const BadgeIcon = STATION_BADGE_ICONS[theme.id] || Croissant;
   const arcCoords = theme.slotCount === 6 ? ARC_6 : ARC_4;
-  const { accent, edgeArrow } = theme;
+  const { accent } = theme;
+  const speedPenaltyPct = Math.round((speedMultiplier - 1) * 100);
   const recipeBookStartType =
     stationId === 'cauldron' ? 'cauldron_brews' : stationId === 'bake' ? 'patisserie' : undefined;
   const allSlotsFull = slots.every(Boolean);
@@ -159,58 +187,83 @@ export default function WorkstationLayout({ stationId }) {
         />
       )}
 
-      {/* Middle-Edge Station Switch Arrow (COOK > / < BAKE / RUNES > / < CAULDRON) */}
-      <div
-        className={`fixed z-30 ${
-          edgeArrow.direction === 'right'
-            ? 'right-4 top-1/2 -translate-y-1/2 lg:right-[392px]'
-            : 'left-4 top-[calc(50%+88px)]'
-        }`}
-      >
-        <button
-          type="button"
-          data-tutorial={edgeArrow.tutorialTarget}
-          disabled={isBusy}
-          onClick={handleEdgeNavigate}
-          aria-label={edgeArrow.ariaLabel}
-          title={edgeArrow.ariaLabel}
-          className="cozy-hud-btn px-4 text-xs disabled:opacity-50"
-        >
-          {edgeArrow.direction === 'left' && (
-            <ChevronLeft className="h-4 w-4" style={{ color: accent.primary }} />
-          )}
-          <EdgeArrowIcon edgeArrow={edgeArrow} accent={accent} />
-          <span className="font-display tracking-wide text-[#3E3126]">{edgeArrow.label}</span>
-          {isEdgeTargetLocked && edgeArrow.unlockLevel > 1 && (
-            <span className="inline-flex items-center gap-1 rounded-full bg-[#F2EDE0] px-2 py-0.5 text-[10px] font-black text-[#8C7D6B]">
-              <span>Lv.{edgeArrow.unlockLevel}</span>
-              <Lock className="h-3 w-3" />
-            </span>
-          )}
-          {edgeArrow.direction === 'right' && (
-            <ChevronRight className="h-4 w-4" style={{ color: accent.primary }} />
-          )}
-        </button>
-      </div>
-
       {/* ── Zone A: Left / Center Atmospheric Stage ── */}
-      <div className="relative flex h-full w-full flex-col items-center justify-between px-4 pb-20 pt-16 sm:pt-18 lg:pr-[388px] xl:pl-[148px]">
-        {/* Station Title Pill + Per-Station Backdrop Picker + Live Preview */}
-        <header className="flex flex-col items-center gap-2.5 text-center">
+      <div className="relative flex h-full w-full flex-col items-center justify-between px-4 pb-20 pt-14 sm:pt-16 lg:pr-[388px] xl:pl-[148px]">
+        {/* In-Place Station Rail (Bake | Cook | Brew | Rune) + Title, Backdrop & Cleanliness */}
+        <header className="flex flex-col items-center gap-2 text-center">
+          <nav
+            aria-label="Workstation selector"
+            className="cozy-float inline-flex flex-wrap items-center justify-center gap-1 rounded-full bg-[#FAF6EC]/95 p-1 shadow-[0_10px_24px_-14px_rgb(62_49_38/0.35)] backdrop-blur-sm"
+          >
+            {stationTabs.map((tab) => {
+              const TabIcon = STATION_BADGE_ICONS[tab.id] || Croissant;
+              const showGrimeDot = !tab.locked && tab.cleanliness < 75;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  data-tutorial={tab.tutorialTarget}
+                  disabled={isBusy}
+                  aria-pressed={tab.active}
+                  onClick={() => selectStation(tab.id)}
+                  title={
+                    tab.locked
+                      ? `${tab.label} unlocks at Level ${tab.unlockLevel}`
+                      : `${tab.label} · ${tab.slotCount} slots · ${tab.cleanliness}% clean`
+                  }
+                  className={`relative flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-extrabold transition-all duration-200 disabled:opacity-50 ${
+                    tab.active
+                      ? 'text-[#FAF6EC] shadow-sm'
+                      : tab.locked
+                        ? 'text-[#8C7D6B] hover:bg-[#F2EDE0]/80'
+                        : 'text-[#3E3126] hover:bg-[#F2EDE0]'
+                  }`}
+                  style={tab.active ? { backgroundColor: tab.accent.primary } : undefined}
+                >
+                  <TabIcon className="h-3.5 w-3.5" />
+                  <span className="font-display">{tab.label}</span>
+                  {tab.locked ? (
+                    <span className="inline-flex items-center gap-0.5 rounded-full bg-[#F2EDE0] px-1.5 py-0.5 text-[9px] font-black text-[#8C7D6B]">
+                      Lv.{tab.unlockLevel}
+                      <Lock className="h-2.5 w-2.5" />
+                    </span>
+                  ) : (
+                    <span
+                      className={`rounded-full px-1.5 py-0.5 text-[9px] font-black ${
+                        tab.active
+                          ? 'bg-[#FAF6EC]/20 text-[#FAF6EC]'
+                          : 'bg-[#F2EDE0] text-[#8C7D6B]'
+                      }`}
+                    >
+                      {tab.slotCount}
+                    </span>
+                  )}
+                  {showGrimeDot && (
+                    <span
+                      aria-label={`${tab.cleanliness}% clean`}
+                      className="h-2 w-2 rounded-full ring-1 ring-[#FAF6EC]"
+                      style={{ backgroundColor: tab.cleanlinessTone }}
+                    />
+                  )}
+                </button>
+              );
+            })}
+          </nav>
+
           <div className="flex flex-wrap items-center justify-center gap-2">
-            <div className="inline-flex items-center gap-2.5 rounded-full bg-[#FAF6EC]/95 px-4 py-2 shadow-[0_10px_24px_-14px_rgb(62_49_38/0.35)] backdrop-blur-sm">
+            <div className="inline-flex items-center gap-2.5 rounded-full bg-[#FAF6EC]/95 px-4 py-1.5 shadow-[0_10px_24px_-14px_rgb(62_49_38/0.35)] backdrop-blur-sm">
               <span
-                className="flex h-7 w-7 items-center justify-center rounded-full"
+                className="flex h-6 w-6 items-center justify-center rounded-full"
                 style={{
                   backgroundColor: accent.primarySoft,
                   color: accent.primary,
                 }}
               >
-                <BadgeIcon className="h-4 w-4" />
+                <BadgeIcon className="h-3.5 w-3.5" />
               </span>
               <span className="font-display text-sm font-bold text-[#3E3126]">{theme.title}</span>
               <span
-                className="rounded-full px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider"
+                className="rounded-full px-2 py-0.5 text-[10px] font-black uppercase tracking-wider"
                 style={{
                   backgroundColor: accent.chipBg,
                   color: accent.chipText,
@@ -218,6 +271,42 @@ export default function WorkstationLayout({ stationId }) {
               >
                 {theme.subtitle}
               </span>
+            </div>
+
+            {/* Integrated Cleanliness Meter (0–100%) + Manual Scrub */}
+            <div className="inline-flex items-center gap-2 rounded-full bg-[#FAF6EC]/95 px-3 py-1.5 shadow-[0_10px_24px_-14px_rgb(62_49_38/0.35)] backdrop-blur-sm">
+              <Droplets className="h-3.5 w-3.5 shrink-0" style={{ color: cleanlinessTone }} />
+              <div className="flex flex-col items-start gap-0.5">
+                <div className="flex items-center gap-1.5 text-[10px] font-extrabold leading-none text-[#3E3126]">
+                  <span>Clean {cleanliness}%</span>
+                  {isDirtyLocked ? (
+                    <span className="rounded-full bg-[#FDE8E8] px-1.5 py-0.5 text-[9px] font-black text-[#A3453A]">
+                      Locked
+                    </span>
+                  ) : speedPenaltyPct > 0 ? (
+                    <span className="rounded-full bg-[#FDF1DC] px-1.5 py-0.5 text-[9px] font-black text-[#8F5A1C]">
+                      +{speedPenaltyPct}% time
+                    </span>
+                  ) : null}
+                </div>
+                <div className="h-1.5 w-20 overflow-hidden rounded-full bg-[#E8DFCE]">
+                  <div
+                    className="h-full rounded-full transition-all duration-300"
+                    style={{ width: `${cleanliness}%`, backgroundColor: cleanlinessTone }}
+                  />
+                </div>
+              </div>
+              {cleanliness < 100 && (
+                <button
+                  type="button"
+                  disabled={isBusy}
+                  onClick={scrubStation}
+                  title="Scrub workstation (+25% cleanliness)"
+                  className="rounded-full bg-[#E4EEDB] px-2.5 py-1 text-[10px] font-black text-[#3F5D37] transition hover:brightness-95 disabled:opacity-50"
+                >
+                  Scrub
+                </button>
+              )}
             </div>
 
             <BackgroundPicker
@@ -232,17 +321,30 @@ export default function WorkstationLayout({ stationId }) {
           <RecipePreviewCard preview={outcomePreview} accent={accent} />
         </header>
 
-        {/* Centerpiece Stage + Orbital Slots */}
+        {/* Centerpiece Stage + Grime Residue Overlay + Orbital Slots */}
         <div className="relative flex flex-1 items-center justify-center">
           <div className="relative flex h-[340px] w-[520px] max-w-[94vw] items-center justify-center sm:h-[380px] sm:w-[660px]">
-            <StageComponent
-              isActive={canCraft}
-              isCrafting={isCrafting}
-              isRevealing={isRevealing}
-              slotItems={slotItems}
-              slotDropKeys={slotDropKeys}
-              accent={accent}
-            />
+            <div className="relative flex items-center justify-center">
+              <StageComponent
+                isActive={canCraft}
+                isCrafting={isCrafting}
+                isRevealing={isRevealing}
+                slotItems={slotItems}
+                slotDropKeys={slotDropKeys}
+                accent={accent}
+              />
+              <VesselGrimeOverlay opacity={grimeOpacity} isFilthy={isDirtyLocked} />
+              {isDirtyLocked && !isBusy && (
+                <button
+                  type="button"
+                  onClick={scrubStation}
+                  className="pointer-events-auto absolute z-30 flex items-center gap-1.5 rounded-full bg-[#A3453A] px-3.5 py-1.5 text-xs font-extrabold text-[#FAF6EC] shadow-lg transition hover:scale-105"
+                >
+                  <Droplets className="h-3.5 w-3.5" />
+                  <span>Filthy (0%) — Tap to Scrub</span>
+                </button>
+              )}
+            </div>
 
             {arcCoords.map((pos, idx) => (
               <div
@@ -304,9 +406,11 @@ export default function WorkstationLayout({ stationId }) {
                   disabled={!canCraft}
                   tutorialId={theme.tutorialActionTarget}
                   title={
-                    !canCraft
-                      ? `Add ${neededCount} more item${neededCount === 1 ? '' : 's'} to ${theme.actionLabel.toLowerCase()}`
-                      : undefined
+                    isDirtyLocked
+                      ? 'Workstation is at 0% cleanliness — scrub it first'
+                      : !canCraft
+                        ? `Add ${neededCount} more item${neededCount === 1 ? '' : 's'} to ${theme.actionLabel.toLowerCase()}`
+                        : undefined
                   }
                   onClick={() => startCraft()}
                 />
@@ -342,9 +446,13 @@ export default function WorkstationLayout({ stationId }) {
                     : 'text-[#8C7D6B]'
                 }`}
               >
-                {canCraft
-                  ? `Click ${theme.actionLabel} to test your ${slottedIds.length}-item combination`
-                  : `Pick ${neededCount} more item${neededCount === 1 ? '' : 's'} from the drawer`}
+                {isDirtyLocked
+                  ? 'Workstation is filthy (0%) — scrub it or let a Maid clean it before crafting.'
+                  : canCraft
+                    ? speedPenaltyPct > 0
+                      ? `Grimy station (+${speedPenaltyPct}% craft time) — scrub for full speed or click ${theme.actionLabel}`
+                      : `Click ${theme.actionLabel} to test your ${slottedIds.length}-item combination`
+                    : `Pick ${neededCount} more item${neededCount === 1 ? '' : 's'} from the drawer`}
               </p>
             </>
           )}

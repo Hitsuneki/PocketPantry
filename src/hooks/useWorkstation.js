@@ -5,6 +5,7 @@ import { INGREDIENT_CATALOG } from '../data/catalog';
 import { COOK_RECIPES, sortItemIds } from '../data/recipes';
 import {
   DEFAULT_STATION_BACKGROUNDS,
+  STATION_THEMES,
   WORKSTATION_BACKGROUNDS,
   getStationTheme,
   getWorkstationBackground,
@@ -12,6 +13,15 @@ import {
 import { useGame } from '../context/useGame';
 import { useTutorial } from '../context/useTutorial';
 import { playSfx } from '../utils/soundFx';
+import {
+  WORKSTATION_IDS,
+  getCleanlinessSpeedMultiplier,
+  getCleanlinessTone,
+  getGrimeOpacity,
+  getGrimeTier,
+  getStationCleanliness,
+  isStationTooDirty,
+} from '../utils/workstationCleanliness';
 
 const KITCHEN_TABS = [
   { id: 'all', label: 'All Goods', icon: LayoutGrid },
@@ -60,10 +70,9 @@ export function useWorkstation(stationId) {
     inscribeRune,
     clearCookResult,
     clearApothecaryResult,
-    setKitchenSubView,
-    setAlchemySubView,
+    setWorkspaceStation,
+    scrubWorkstation,
     updateSettings,
-    pushToast,
   } = useGame();
 
   const {
@@ -361,8 +370,15 @@ export function useWorkstation(stationId) {
 
   const isStationLocked =
     state.player.level < theme.unlockLevel && !state.devUnlocksActive;
+  const cleanliness = getStationCleanliness(state.workstationCleanliness, theme.id);
+  const grimeTier = getGrimeTier(cleanliness);
+  const grimeOpacity = getGrimeOpacity(cleanliness);
+  const cleanlinessTone = getCleanlinessTone(cleanliness);
+  const speedMultiplier = getCleanlinessSpeedMultiplier(cleanliness);
+  const isDirtyLocked = isStationTooDirty(cleanliness);
   const neededCount = Math.max(0, theme.minRequired - slottedIds.length);
-  const canCraft = !isBusy && !isStationLocked && slottedIds.length >= theme.minRequired;
+  const canCraft =
+    !isBusy && !isStationLocked && !isDirtyLocked && slottedIds.length >= theme.minRequired;
 
   // Lookup map of owned quantities & display names across ingredients and runes
   const inventoryLookup = useMemo(() => {
@@ -602,7 +618,7 @@ export function useWorkstation(stationId) {
 
   const startCraft = useCallback(
     (overrideInputs = null, overrideBatch = null) => {
-      if (isBusy || isStationLocked) return;
+      if (isBusy || isStationLocked || isDirtyLocked) return;
       const pendingItems = Array.isArray(overrideInputs) ? [...overrideInputs] : [...slottedIds];
       if (pendingItems.length < theme.minRequired) return;
 
@@ -641,7 +657,8 @@ export function useWorkstation(stationId) {
         setMessageIndex(0);
         playSfx('workstation-click', state.settings);
 
-        const durationMs = reducedMotion ? 260 : 2400;
+        const baseDurationMs = reducedMotion ? 260 : 2400;
+        const durationMs = Math.round(baseDurationMs * speedMultiplier);
         const startedAt = performance.now();
 
         if (msgTimerRef.current) clearInterval(msgTimerRef.current);
@@ -716,8 +733,10 @@ export function useWorkstation(stationId) {
       experimentCook,
       inscribeRune,
       isBusy,
+      isDirtyLocked,
       isStationLocked,
       slottedIds,
+      speedMultiplier,
       state.settings,
       synthesizeApothecary,
       theme.id,
@@ -739,30 +758,49 @@ export function useWorkstation(stationId) {
     }
   }, [clearApothecaryResult, clearCookResult, isKitchen, notifyAction, result, theme.id]);
 
-  // Edge arrow navigation
-  const isEdgeTargetLocked =
-    state.player.level < (theme.edgeArrow.unlockLevel || 1) && !state.devUnlocksActive;
+  // In-place unified station rail tabs (Bake | Cook | Brew | Rune)
+  const stationTabs = useMemo(
+    () =>
+      WORKSTATION_IDS.map((id) => {
+        const cfg = STATION_THEMES[id];
+        const locked = state.player.level < (cfg.unlockLevel || 1) && !state.devUnlocksActive;
+        const stationClean = getStationCleanliness(state.workstationCleanliness, id);
+        return {
+          id,
+          label: id === 'cauldron' ? 'Brew' : id === 'rune' ? 'Rune' : id === 'cook' ? 'Cook' : 'Bake',
+          slotCount: cfg.slotCount,
+          unlockLevel: cfg.unlockLevel || 1,
+          locked,
+          active: theme.id === id,
+          accent: cfg.accent,
+          cleanliness: stationClean,
+          grimeTier: getGrimeTier(stationClean),
+          cleanlinessTone: getCleanlinessTone(stationClean),
+          tutorialTarget:
+            id === 'cook'
+              ? 'edge-arrow-cook'
+              : id === 'cauldron'
+                ? 'mode-cauldron'
+                : id === 'rune'
+                  ? 'edge-arrow-runes'
+                  : 'workspace-tab-bake',
+        };
+      }),
+    [state.devUnlocksActive, state.player.level, state.workstationCleanliness, theme.id]
+  );
 
-  const handleEdgeNavigate = useCallback(() => {
-    if (isBusy) return;
-    const { wing, targetSubView, lockedMessage } = theme.edgeArrow;
-    if (wing === 'kitchen') {
-      if (isEdgeTargetLocked && lockedMessage) {
-        pushToast(lockedMessage, 'amber');
-        return;
-      }
-      setKitchenSubView(targetSubView);
-    } else {
-      setAlchemySubView(targetSubView);
-    }
-  }, [
-    isBusy,
-    isEdgeTargetLocked,
-    pushToast,
-    setAlchemySubView,
-    setKitchenSubView,
-    theme.edgeArrow,
-  ]);
+  const selectStation = useCallback(
+    (targetId) => {
+      if (isBusy || targetId === theme.id) return;
+      setWorkspaceStation(targetId);
+    },
+    [isBusy, setWorkspaceStation, theme.id]
+  );
+
+  const scrubStation = useCallback(() => {
+    if (isBusy || cleanliness >= 100) return;
+    scrubWorkstation(theme.id);
+  }, [cleanliness, isBusy, scrubWorkstation, theme.id]);
 
   const loadingMessage =
     revealing && theme.id === 'cook'
@@ -821,12 +859,19 @@ export function useWorkstation(stationId) {
     canCraft,
     neededCount,
     isStationLocked,
+    cleanliness,
+    grimeTier,
+    grimeOpacity,
+    cleanlinessTone,
+    speedMultiplier,
+    isDirtyLocked,
+    scrubStation,
+    stationTabs,
+    selectStation,
     outcomePreview,
     startCraft,
     result,
     dismissResult,
-    isEdgeTargetLocked,
-    handleEdgeNavigate,
     backgroundOptions: WORKSTATION_BACKGROUNDS,
     selectedBackgroundId,
     selectedBackground,

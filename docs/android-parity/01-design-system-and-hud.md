@@ -86,9 +86,9 @@ Compute a single `uiScale = (screenHeight / 420.0).clamp(0.82, 1.0)` and apply `
   - `Index` (Grimoire icon + `11sp` Fredoka)
   - `Pantry` (Chest/Basket icon + `11sp` Fredoka, optional coral dot if spoiled items exist)
 - **Bottom-Center (`ModeBar`)**: Single floating `creamLight` capsule (`padding: 3dp`, `height: 42dp`):
-  - Exact tab order matching web `ModeBar.jsx`: **`Garden`** · **`Bake`** (shows `Cook` when on Stove sub-view) · **`Café`** · **`Cauldron`** (shows `Runes` when on Rune Altar sub-view).
+  - **3-Tab Mobile Navigation**: **`Garden`** · **`Workspace`** *(unified in-place `Bake | Cook | Brew | Rune` rail)* · **`Café`**.
   - Active tab: solid `cocoa` (`#3A2E25`) capsule, `creamLight` text/icon, `4dp` honey indicator dot at bottom-center.
-  - **CRITICAL FIX**: Remove the buggy yellow lock badges from unlocked tabs! Show `Lv.3 🔒` **ONLY** on `Cauldron` when `player.level < 3 && !devUnlocksActive`.
+  - **CRITICAL FIX**: Remove the buggy yellow lock badges from `ModeBar` tabs! Station-level locks (`Brew Lv.3 🔒`, `Cook Lv.5 🔒`, `Rune Lv.7 🔒`) now live directly on the **In-Place Station Rail** inside `Workspace`.
 - **Bottom-Right**: `Customize` pill (`cocoa` fill, `38dp` tall) — **ONLY visible in Café mode** (hide in Garden, Bake/Cook, and Cauldron/Runes, just like `App.jsx` line 261!).
 
 #### Toast / Banner Safe Zone

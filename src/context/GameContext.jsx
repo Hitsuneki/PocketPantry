@@ -34,6 +34,23 @@ import { evaluateCafeSeating, getAdjacentTile, getConnectedTableDeliverySpots, i
 import { playSfx } from '../utils/soundFx';
 import { getWaiterCarryLimits } from '../utils/staffCarry';
 import {
+  APPLIANCE_WORKSTATION,
+  GRIME_PER_APPLIANCE_BATCH,
+  MAID_WORKSTATION_DIRT_THRESHOLD,
+  MAX_CLEANLINESS,
+  PLAYER_SCRUB_AMOUNT,
+  WORKSTATION_APPLIANCE,
+  WORKSTATION_IDS,
+  WORKSTATION_LABELS,
+  adjustCleanliness,
+  getCleanlinessSpeedMultiplier,
+  getCraftGrime,
+  getDirtLevel,
+  getStationCleanliness,
+  normalizeCleanliness,
+  normalizeStationId,
+} from '../utils/workstationCleanliness';
+import {
   CASHIER_PROCESS_TICKS,
   OVERWORK_STAMINA_RATIO,
   SIM_TICK_MS,
@@ -54,6 +71,7 @@ import {
 } from '../services/gameApi';
 
 const CHAIR_FACING_ORDER = ['N', 'W', 'S', 'E'];
+const WORKSPACE_UNLOCK_LEVELS = { bake: 1, cook: 5, cauldron: 3, rune: 7 };
 const PRIORITY_CUSTOMER_ORDER = ['fox', 'doe', 'oguri_cap']; // Still In Love -> Admire Vega -> Oguri Cap
 const PASSIVE_CAFE_INCOME_GOLD_PER_MINUTE = 50;
 const PASSIVE_CAFE_INCOME_INTERVAL_MS = 60_000;
@@ -510,6 +528,8 @@ export function migrateSavedState(parsed) {
     kitchenSubView:
       parsed.kitchenSubView === 'cook' || parsed.activeMode === 'Cook' ? 'cook' : 'bake',
     alchemySubView: parsed.alchemySubView === 'runes' ? 'runes' : 'cauldron',
+    workstationCleanliness: normalizeCleanliness(parsed.workstationCleanliness),
+    orderTickets: Array.isArray(parsed.orderTickets) ? parsed.orderTickets : [],
     firstDiscoveries: {
       ...createStarterDiscoveries(),
       ...(parsed.firstDiscoveries && typeof parsed.firstDiscoveries === 'object'
@@ -1535,6 +1555,76 @@ function addCounterFood(grid, row, col, recipe, quantity) {
   );
 }
 
+function pickCustomerOrderRecipe(recipes, grid, inventory) {
+  const unlocked = (recipes || []).filter((r) => r.unlocked);
+  if (unlocked.length === 0) return null;
+
+  const placedAppliances = new Set(
+    (grid || [])
+      .flat()
+      .filter((cell) => cell?.objectType && APPLIANCE_TYPES.includes(cell.objectType))
+      .map((cell) => cell.objectType)
+  );
+  const ingMap = new Map(
+    (inventory?.ingredients || []).map((item) => [item.id, Number(item.qty) || 0])
+  );
+  const hasIngredientsFor = (recipe) =>
+    Object.entries(recipe.ingredients || {}).every(
+      ([ingId, reqQty]) => (ingMap.get(ingId) || 0) >= reqQty
+    );
+
+  const placedAndStocked = unlocked.filter(
+    (r) => placedAppliances.has(r.appliance) && hasIngredientsFor(r)
+  );
+  if (placedAndStocked.length > 0) {
+    return placedAndStocked[Math.floor(Math.random() * placedAndStocked.length)];
+  }
+  const placedOnly = unlocked.filter((r) => placedAppliances.has(r.appliance));
+  if (placedOnly.length > 0) {
+    return placedOnly[Math.floor(Math.random() * placedOnly.length)];
+  }
+  return unlocked[Math.floor(Math.random() * unlocked.length)];
+}
+
+function consumeRecipeIngredients(inventory, recipe) {
+  if (!recipe?.ingredients) return { ok: true, inventory };
+  const ingList = inventory?.ingredients || [];
+  const missing = Object.entries(recipe.ingredients).some(([ingId, reqQty]) => {
+    const found = ingList.find((item) => item.id === ingId);
+    return !found || (Number(found.qty) || 0) < reqQty;
+  });
+  if (missing) return { ok: false, inventory };
+  return {
+    ok: true,
+    inventory: {
+      ...inventory,
+      ingredients: ingList.map((item) => {
+        const used = recipe.ingredients[item.id] || 0;
+        return used > 0 ? { ...item, qty: Math.max(0, item.qty - used) } : item;
+      }),
+    },
+  };
+}
+
+function takeOneFromCounterFood(grid, row, col, recipeId) {
+  const cell = grid[row]?.[col];
+  const slots = cell?.counterState?.foodSlots || [];
+  let took = false;
+  const nextSlots = [];
+  for (const slot of slots) {
+    if (!took && slot.recipeId === recipeId && slot.quantity > 0) {
+      took = true;
+      if (slot.quantity - 1 > 0) {
+        nextSlots.push({ ...slot, quantity: slot.quantity - 1 });
+      }
+    } else if (slot.quantity > 0) {
+      nextSlots.push(slot);
+    }
+  }
+  if (!took) return { took: false, grid };
+  return { took: true, grid: setCounterFoodSlots(grid, row, col, nextSlots) };
+}
+
 function setCounterFoodSlots(grid, row, col, foodSlots) {
   return grid.map((gridRow, rowIndex) =>
     rowIndex === row
@@ -1568,6 +1658,7 @@ function getPersistentGameState(state) {
   return {
     ...state,
     customers: [],
+    orderTickets: [],
     customerSpawnSeq: 0,
     floatingPopups: [],
     lastCookResult: null,
@@ -1779,9 +1870,11 @@ export function GameProvider({ children, initialState, isAdmin = false, hasDevAc
         let nextGardenTiles = prev.gardenTiles || {};
         let nextRoster = prev.staffRoster;
         let nextCustomers = [...(prev.customers || [])];
+        let nextOrderTickets = [...(prev.orderTickets || [])];
         let nextCustomerSpawnSeq = Number(prev.customerSpawnSeq) || 0;
         let nextPopups = (prev.floatingPopups || []).filter((p) => p.expiresAt > tickNow);
         let nextMarket = prev.market;
+        let nextCleanliness = normalizeCleanliness(prev.workstationCleanliness);
 
         if (tickNow - lastGardenSyncAtRef.current >= 15_000) {
           lastGardenSyncAtRef.current = tickNow;
@@ -2079,14 +2172,48 @@ export function GameProvider({ children, initialState, isAdmin = false, hasDevAc
             }
             const entryStainSpawned = Boolean(cust.entryStainSpawned || enteredTile);
             if (nextPos.row === cust.seatRow && nextPos.col === cust.seatCol) {
-              updatedCustomers.push({
-                ...cust,
-                row: nextPos.row,
-                col: nextPos.col,
-                state: 'seated',
-                seatedAt: tickNow,
-                entryStainSpawned,
-              });
+              const orderRecipe = pickCustomerOrderRecipe(prev.recipes, nextGrid, nextInventory);
+              if (orderRecipe) {
+                const ticketId = `tkt_${tickNow}_${Math.random().toString(36).slice(2, 6)}`;
+                nextOrderTickets.push({
+                  id: ticketId,
+                  kind: 'dine_in',
+                  customerId: cust.id,
+                  recipeId: orderRecipe.id,
+                  applianceType: orderRecipe.appliance || 'oven',
+                  seatRow: cust.seatRow,
+                  seatCol: cust.seatCol,
+                  status: 'waiting_to_order',
+                  claimedByWaiterId: null,
+                  claimedByChefId: null,
+                  counterRow: null,
+                  counterCol: null,
+                  applianceRow: null,
+                  applianceCol: null,
+                  completesAt: null,
+                  createdAt: tickNow,
+                });
+                updatedCustomers.push({
+                  ...cust,
+                  row: nextPos.row,
+                  col: nextPos.col,
+                  state: 'waiting_to_order',
+                  orderRecipeId: orderRecipe.id,
+                  ticketId,
+                  thought: `Wants ${orderRecipe.name}`,
+                  seatedAt: tickNow,
+                  entryStainSpawned,
+                });
+              } else {
+                updatedCustomers.push({
+                  ...cust,
+                  row: nextPos.row,
+                  col: nextPos.col,
+                  state: 'seated',
+                  seatedAt: tickNow,
+                  entryStainSpawned,
+                });
+              }
             } else {
               updatedCustomers.push({
                 ...cust,
@@ -2098,8 +2225,13 @@ export function GameProvider({ children, initialState, isAdmin = false, hasDevAc
             continue;
           }
 
-          if (cust.state === 'seated') {
+          if (
+            cust.state === 'seated' ||
+            cust.state === 'waiting_to_order' ||
+            cust.state === 'awaiting_food'
+          ) {
             if (!isCafeOpen) {
+              nextOrderTickets = nextOrderTickets.filter((t) => t.customerId !== cust.id);
               if (prev.exitPos) {
                 updatedCustomers.push({
                   ...cust,
@@ -2110,7 +2242,43 @@ export function GameProvider({ children, initialState, isAdmin = false, hasDevAc
               }
               continue;
             }
-            if (!isChairValid(nextGrid, cust.seatRow, cust.seatCol)) continue;
+            if (!isChairValid(nextGrid, cust.seatRow, cust.seatCol)) {
+              nextOrderTickets = nextOrderTickets.filter((t) => t.customerId !== cust.id);
+              continue;
+            }
+            // Upgrade legacy seated guest into the order ticket pipeline
+            if (cust.state === 'seated' && !nextOrderTickets.some((t) => t.customerId === cust.id)) {
+              const orderRecipe = pickCustomerOrderRecipe(prev.recipes, nextGrid, nextInventory);
+              if (orderRecipe) {
+                const ticketId = `tkt_${tickNow}_${Math.random().toString(36).slice(2, 6)}`;
+                nextOrderTickets.push({
+                  id: ticketId,
+                  kind: 'dine_in',
+                  customerId: cust.id,
+                  recipeId: orderRecipe.id,
+                  applianceType: orderRecipe.appliance || 'oven',
+                  seatRow: cust.seatRow,
+                  seatCol: cust.seatCol,
+                  status: 'waiting_to_order',
+                  claimedByWaiterId: null,
+                  claimedByChefId: null,
+                  counterRow: null,
+                  counterCol: null,
+                  applianceRow: null,
+                  applianceCol: null,
+                  completesAt: null,
+                  createdAt: tickNow,
+                });
+                updatedCustomers.push({
+                  ...cust,
+                  state: 'waiting_to_order',
+                  orderRecipeId: orderRecipe.id,
+                  ticketId,
+                  thought: `Wants ${orderRecipe.name}`,
+                });
+                continue;
+              }
+            }
             updatedCustomers.push(cust);
             continue;
           }
@@ -2118,6 +2286,20 @@ export function GameProvider({ children, initialState, isAdmin = false, hasDevAc
           if (cust.state === 'eating') {
             const eatDuration = Math.round((cust.eatingDurationMs || 4200) * spatial.speedMultiplier);
             if (tickNow - (cust.eatingAt || tickNow) >= eatDuration) {
+              // Flag the guest's table as dirty so seats around it wait for the Maid (or player) to wipe it
+              const seatCell = nextGrid[cust.seatRow]?.[cust.seatCol];
+              const tablePos = seatCell
+                ? getAdjacentTile(cust.seatRow, cust.seatCol, seatCell.facing)
+                : null;
+              if (tablePos && nextGrid[tablePos.row]?.[tablePos.col]?.objectType === 'table') {
+                nextGrid = nextGrid.map((rCells, rIdx) =>
+                  rIdx === tablePos.row
+                    ? rCells.map((cCell, cIdx) =>
+                        cIdx === tablePos.col ? { ...cCell, isDirty: true } : cCell
+                      )
+                    : rCells
+                );
+              }
               // Scaled chance (reduced 30% by Welcome Mat) to leave RNG floor stain near seat
               if (nextSparkles.length < 5 && Math.random() < 0.38 * spatial.stainChanceFactor) {
                 const crumbRow = Math.min(GRID_SIZE - 1, cust.seatRow + 1);
@@ -2218,9 +2400,17 @@ export function GameProvider({ children, initialState, isAdmin = false, hasDevAc
         if (isCafeOpen && spatial.entranceReady && nextCustomers.length < maxGuests) {
           const spawnChance = Math.min(0.65, 0.22 + validChairs.length * 0.06 + nextPlayer.reputation * 0.003);
           if (Math.random() < spawnChance) {
-            const freeChairs = validChairs.filter(
-              (ch) => !nextCustomers.some((c) => c.seatRow === ch.row && c.seatCol === ch.col)
-            );
+            const freeChairs = validChairs.filter((ch) => {
+              if (nextCustomers.some((c) => c.seatRow === ch.row && c.seatCol === ch.col)) {
+                return false;
+              }
+              const chCell = nextGrid[ch.row]?.[ch.col];
+              const tblPos = chCell ? getAdjacentTile(ch.row, ch.col, chCell.facing) : null;
+              if (tblPos && nextGrid[tblPos.row]?.[tblPos.col]?.isDirty) {
+                return false;
+              }
+              return true;
+            });
             if (freeChairs.length > 0) {
               const chosenChair = freeChairs[Math.floor(Math.random() * freeChairs.length)];
               const priorityId = PRIORITY_CUSTOMER_ORDER[nextCustomerSpawnSeq];
@@ -2256,10 +2446,15 @@ export function GameProvider({ children, initialState, isAdmin = false, hasDevAc
         const petXpPct = equippedPet?.bonusType === 'xp' ? equippedPet.bonusPct : 0;
         const walkCadence = Math.floor(tickNow / 1500) % 2 === 0;
 
-        // 5a) Maid walks one tile per tick (half speed if overworked), then sweeps only while standing on the stain.
-        // A sweep takes several ticks, so the crumb stays until she finishes.
+        // 5a) Maid 3-Tier Hygiene Micro-AI (MAID_SWEEP_TICKS = 3):
+        //   Priority 1: Dirty Workstations (dirtLevel >= 70% / cleanliness <= 30% or 0% blocked)
+        //   Priority 2: Dirty Tables (isDirty === true, restoring blocked seating)
+        //   Priority 3: Floor Stains (nearest walkable floor stain)
+        //   Fallback:   Patrol open waypoints while open, or Idle when closed.
         const MAID_SWEEP_TICKS = 3;
         if (activeMaids.length > 0) {
+          const claimedWorkstations = new Set();
+          const claimedTables = new Set();
           const claimedStainIds = new Set();
           const updateMaid = (maidId, tile, status, sweepJob) => {
             nextRoster = nextRoster.map((member) =>
@@ -2268,34 +2463,202 @@ export function GameProvider({ children, initialState, isAdmin = false, hasDevAc
                 : member
             );
           };
+          const awardMaidClean = (maid, maidStats, popupRow, popupCol, label) => {
+            playSfx('clean-sweep', prev.settings);
+            const gainedGold = maidStats.cleanGold;
+            const gainedRep = Math.max(1, Math.round(maidStats.cleanRep * petRepMult));
+            nextPlayer = applyProgression(nextPlayer, gainedGold, 5, gainedRep);
+            nextStats = { ...nextStats, sparklesCleaned: nextStats.sparklesCleaned + 1 };
+            addStaffTips(maid.id, getStaffIncentiveAmount(maid), 'Cleaning');
+            addPopup(popupRow, popupCol, `${label} +${gainedGold}G +${gainedRep} Rep!`, 'emerald');
+          };
 
           activeMaids.forEach((maid, maidIdx) => {
             const currTile = maid.tile || { row: 4, col: 5 };
             const maidStats = getStaffEffectiveStats(maid);
             const onStain = (stain) => stain && currTile.row === stain.row && currTile.col === stain.col;
-            const activeSweep = maid.sweepJob?.stainId
-              ? nextSparkles.find((stain) => stain.id === maid.sweepJob.stainId)
-              : null;
+            const job = maid.sweepJob || null;
 
-            if (activeSweep && onStain(activeSweep)) {
-              claimedStainIds.add(activeSweep.id);
-              const ticks = (maid.sweepJob.ticks || 0) + 1;
-              if (ticks < MAID_SWEEP_TICKS) {
-                updateMaid(maid.id, currTile, 'Sweeping', { stainId: activeSweep.id, ticks });
-                return;
+            // Continue active timed job if Maid is still in position and target is still dirty
+            if (job) {
+              const jobKind = job.kind || (job.stainId ? 'stain' : null);
+
+              if (jobKind === 'workstation' && job.stationId) {
+                const stationDirt = getDirtLevel(getStationCleanliness(nextCleanliness, job.stationId));
+                const inPosition =
+                  job.targetRow == null ||
+                  manhattanDist(currTile.row, currTile.col, job.targetRow, job.targetCol) <= 1;
+                if (stationDirt > 0 && inPosition) {
+                  claimedWorkstations.add(job.stationId);
+                  const ticks = (job.ticks || 0) + 1;
+                  if (ticks < MAID_SWEEP_TICKS) {
+                    updateMaid(maid.id, currTile, 'Scrubbing', { ...job, ticks });
+                    return;
+                  }
+                  nextCleanliness = { ...nextCleanliness, [job.stationId]: MAX_CLEANLINESS };
+                  awardMaidClean(
+                    maid,
+                    maidStats,
+                    job.targetRow ?? currTile.row,
+                    job.targetCol ?? currTile.col,
+                    `Scrubbed ${WORKSTATION_LABELS[job.stationId]}!`
+                  );
+                  updateMaid(maid.id, currTile, 'Cleaning', null);
+                  return;
+                }
               }
-              nextSparkles = nextSparkles.filter((stain) => stain.id !== activeSweep.id);
-              playSfx('clean-sweep', prev.settings);
-              const gainedGold = maidStats.cleanGold;
-              const gainedRep = Math.max(1, Math.round(maidStats.cleanRep * petRepMult));
-              nextPlayer = applyProgression(nextPlayer, gainedGold, 5, gainedRep);
-              nextStats = { ...nextStats, sparklesCleaned: nextStats.sparklesCleaned + 1 };
-              addStaffTips(maid.id, getStaffIncentiveAmount(maid), 'Cleaning');
-              addPopup(activeSweep.row, activeSweep.col, `+${gainedGold}G +${gainedRep} Rep!`, 'emerald');
-              updateMaid(maid.id, currTile, 'Cleaning', null);
+
+              if (jobKind === 'table' && Number.isInteger(job.row) && Number.isInteger(job.col)) {
+                const tableCell = nextGrid[job.row]?.[job.col];
+                const adjacentToTable =
+                  manhattanDist(currTile.row, currTile.col, job.row, job.col) <= 1;
+                if (tableCell?.objectType === 'table' && tableCell.isDirty && adjacentToTable) {
+                  claimedTables.add(`${job.row},${job.col}`);
+                  const ticks = (job.ticks || 0) + 1;
+                  if (ticks < MAID_SWEEP_TICKS) {
+                    updateMaid(maid.id, currTile, 'Wiping Table', { ...job, ticks });
+                    return;
+                  }
+                  nextGrid = nextGrid.map((rCells, rIdx) =>
+                    rIdx === job.row
+                      ? rCells.map((cCell, cIdx) =>
+                          cIdx === job.col ? { ...cCell, isDirty: false } : cCell
+                        )
+                      : rCells
+                  );
+                  awardMaidClean(maid, maidStats, job.row, job.col, 'Table Wiped!');
+                  updateMaid(maid.id, currTile, 'Cleaning', null);
+                  return;
+                }
+              }
+
+              if (jobKind === 'stain' && job.stainId) {
+                const activeSweep = nextSparkles.find((stain) => stain.id === job.stainId);
+                if (activeSweep && onStain(activeSweep)) {
+                  claimedStainIds.add(activeSweep.id);
+                  const ticks = (job.ticks || 0) + 1;
+                  if (ticks < MAID_SWEEP_TICKS) {
+                    updateMaid(maid.id, currTile, 'Sweeping', {
+                      kind: 'stain',
+                      stainId: activeSweep.id,
+                      ticks,
+                    });
+                    return;
+                  }
+                  nextSparkles = nextSparkles.filter((stain) => stain.id !== activeSweep.id);
+                  awardMaidClean(maid, maidStats, activeSweep.row, activeSweep.col, 'Spotless!');
+                  updateMaid(maid.id, currTile, 'Cleaning', null);
+                  return;
+                }
+              }
+            }
+
+            // Priority 1 — Dirty Workstations (dirtLevel >= 70% or 100% blocked)
+            const dirtyWorkstations = WORKSTATION_IDS
+              .map((stationId) => ({
+                stationId,
+                dirtLevel: getDirtLevel(getStationCleanliness(nextCleanliness, stationId)),
+                applianceType: WORKSTATION_APPLIANCE[stationId],
+              }))
+              .filter(
+                (entry) =>
+                  entry.dirtLevel >= MAID_WORKSTATION_DIRT_THRESHOLD &&
+                  !claimedWorkstations.has(entry.stationId)
+              )
+              .sort((a, b) => b.dirtLevel - a.dirtLevel);
+
+            for (const dirtyWs of dirtyWorkstations) {
+              if (dirtyWs.applianceType) {
+                const stations = listApplianceStations(
+                  nextGrid,
+                  currTile.row,
+                  currTile.col,
+                  (cell) => cell.objectType === dirtyWs.applianceType
+                );
+                const targetApp = stations[0];
+                if (targetApp) {
+                  claimedWorkstations.add(dirtyWs.stationId);
+                  if (manhattanDist(currTile.row, currTile.col, targetApp.row, targetApp.col) <= 1) {
+                    updateMaid(maid.id, currTile, 'Scrubbing', {
+                      kind: 'workstation',
+                      stationId: dirtyWs.stationId,
+                      targetRow: targetApp.row,
+                      targetCol: targetApp.col,
+                      ticks: 1,
+                    });
+                    return;
+                  }
+                  if (!canStaffMoveThisTick(maid)) {
+                    updateMaid(maid.id, currTile, 'Walking to Scrub', null);
+                    return;
+                  }
+                  const step = findNextBfsStep(
+                    nextGrid,
+                    currTile.row,
+                    currTile.col,
+                    targetApp.stand.row,
+                    targetApp.stand.col
+                  );
+                  updateMaid(maid.id, { row: step.row, col: step.col }, 'Walking to Scrub', null);
+                  return;
+                }
+              }
+
+              // Unplaced workstation (e.g., Rune Altar) — scrub in place so production never deadlocks
+              claimedWorkstations.add(dirtyWs.stationId);
+              updateMaid(maid.id, currTile, 'Scrubbing', {
+                kind: 'workstation',
+                stationId: dirtyWs.stationId,
+                targetRow: null,
+                targetCol: null,
+                ticks: 1,
+              });
               return;
             }
 
+            // Priority 2 — Dirty Tables (restore seating capacity)
+            const dirtyTables = [];
+            for (let r = 0; r < GRID_SIZE; r += 1) {
+              for (let c = 0; c < GRID_SIZE; c += 1) {
+                const cell = nextGrid[r]?.[c];
+                if (cell?.objectType === 'table' && cell.isDirty && !claimedTables.has(`${r},${c}`)) {
+                  dirtyTables.push({ row: r, col: c });
+                }
+              }
+            }
+            if (dirtyTables.length > 0) {
+              const targetTable = [...dirtyTables].sort(
+                (a, b) =>
+                  manhattanDist(currTile.row, currTile.col, a.row, a.col) -
+                  manhattanDist(currTile.row, currTile.col, b.row, b.col)
+              )[0];
+              claimedTables.add(`${targetTable.row},${targetTable.col}`);
+              if (manhattanDist(currTile.row, currTile.col, targetTable.row, targetTable.col) <= 1) {
+                updateMaid(maid.id, currTile, 'Wiping Table', {
+                  kind: 'table',
+                  row: targetTable.row,
+                  col: targetTable.col,
+                  ticks: 1,
+                });
+                return;
+              }
+              if (!canStaffMoveThisTick(maid)) {
+                updateMaid(maid.id, currTile, 'Walking to Table', null);
+                return;
+              }
+              const step = findNextBfsStep(
+                nextGrid,
+                currTile.row,
+                currTile.col,
+                targetTable.row,
+                targetTable.col,
+                { stopAdjacent: true }
+              );
+              updateMaid(maid.id, { row: step.row, col: step.col }, 'Walking to Table', null);
+              return;
+            }
+
+            // Priority 3 — Floor Stains (protect room hygiene & reputation)
             const availableStains = nextSparkles.filter(
               (stain) =>
                 !claimedStainIds.has(stain.id) &&
@@ -2320,7 +2683,14 @@ export function GameProvider({ children, initialState, isAdmin = false, hasDevAc
                   return;
                 }
               }
-              updateMaid(maid.id, currTile, maid.status === 'Sweeping' ? 'Patrolling' : maid.status, null);
+              updateMaid(
+                maid.id,
+                currTile,
+                maid.status === 'Sweeping' || maid.status === 'Scrubbing' || maid.status === 'Wiping Table'
+                  ? 'Patrolling'
+                  : maid.status,
+                null
+              );
               return;
             }
 
@@ -2332,7 +2702,11 @@ export function GameProvider({ children, initialState, isAdmin = false, hasDevAc
             claimedStainIds.add(targetStain.id);
 
             if (onStain(targetStain)) {
-              updateMaid(maid.id, currTile, 'Sweeping', { stainId: targetStain.id, ticks: 1 });
+              updateMaid(maid.id, currTile, 'Sweeping', {
+                kind: 'stain',
+                stainId: targetStain.id,
+                ticks: 1,
+              });
               return;
             }
 
@@ -2375,8 +2749,23 @@ export function GameProvider({ children, initialState, isAdmin = false, hasDevAc
           }
         }
 
-        // 5b) Chef works on the tile in front of an appliance (or the nearest open
-        // side), then carries the finished batch to the tile the counter faces.
+        // Prune orphaned dine-in tickets if their customer left or was removed
+        const liveCustomerIds = new Set(nextCustomers.map((c) => c.id));
+        nextOrderTickets = nextOrderTickets.filter(
+          (t) => t.kind !== 'dine_in' || liveCustomerIds.has(t.customerId)
+        );
+        const updateTicket = (ticketId, patch) => {
+          nextOrderTickets = nextOrderTickets.map((t) =>
+            t.id === ticketId ? { ...t, ...patch } : t
+          );
+        };
+        const removeTicket = (ticketId) => {
+          nextOrderTickets = nextOrderTickets.filter((t) => t.id !== ticketId);
+        };
+
+        // 5b) Chef claims open orderTickets at Counter -> cooks at required Workstation
+        // (checking cleanliness & deducting ingredients) -> increments dirtiness ->
+        // drops finished dish on Counter as order_ready. Also handles manual appliance batches.
         const chefIsOnStand = (tile, stand) =>
           !!stand && tile.row === stand.row && tile.col === stand.col;
         const slotIsReady = (slot) => slot.recipeId && slot.completesAt && tickNow >= slot.completesAt;
@@ -2386,6 +2775,186 @@ export function GameProvider({ children, initialState, isAdmin = false, hasDevAc
 
         activeChefs.forEach((chef) => {
           const currentTile = chef.tile || { row: 1, col: 5 };
+          const chefStats = getStaffEffectiveStats(chef);
+
+          // 5b-i) Check if Chef is actively working on an orderTicket
+          let myTicket = nextOrderTickets.find(
+            (t) =>
+              t.claimedByChefId === chef.id &&
+              (t.status === 'carrying_to_counter' ||
+                t.status === 'cooking' ||
+                t.status === 'queued_for_chef')
+          );
+
+          // 5b-ii) Claim oldest unclaimed queued_for_chef ticket if Chef is free
+          if (!myTicket && (chef.carrySlots || []).length === 0) {
+            const openTicket = nextOrderTickets.find(
+              (t) => t.status === 'queued_for_chef' && !t.claimedByChefId
+            );
+            if (openTicket) {
+              updateTicket(openTicket.id, { claimedByChefId: chef.id });
+              myTicket = { ...openTicket, claimedByChefId: chef.id };
+            }
+          }
+
+          if (myTicket) {
+            const recipe = prev.recipes.find((r) => r.id === myTicket.recipeId);
+            if (!recipe) {
+              removeTicket(myTicket.id);
+            } else if (myTicket.status === 'carrying_to_counter') {
+              const counterSpots = listCounterServiceTiles(nextGrid, 'south');
+              const counterSpot =
+                counterSpots.find(
+                  (spot) =>
+                    spot.counterRow === myTicket.counterRow &&
+                    spot.counterCol === myTicket.counterCol
+                ) || counterSpots[0];
+              if (!counterSpot) {
+                moveStaffMember(chef.id, currentTile, 'Waiting for Counter');
+                return;
+              }
+              const atCounter =
+                currentTile.row === counterSpot.row && currentTile.col === counterSpot.col;
+              if (!atCounter) {
+                if (!canStaffMoveThisTick(chef)) {
+                  moveStaffMember(chef.id, currentTile, 'Delivering Order');
+                  return;
+                }
+                const step = findNextBfsStep(
+                  nextGrid,
+                  currentTile.row,
+                  currentTile.col,
+                  counterSpot.row,
+                  counterSpot.col
+                );
+                moveStaffMember(chef.id, { row: step.row, col: step.col }, 'Delivering Order');
+                return;
+              }
+              nextGrid = addCounterFood(
+                nextGrid,
+                counterSpot.counterRow,
+                counterSpot.counterCol,
+                recipe,
+                1
+              );
+              updateTicket(myTicket.id, {
+                status: 'order_ready',
+                claimedByChefId: null,
+                counterRow: counterSpot.counterRow,
+                counterCol: counterSpot.counterCol,
+              });
+              setStaffCarrySlots(chef.id, []);
+              setStaffCounterTarget(chef.id, null);
+              addStaffTips(chef.id, getStaffIncentiveAmount(chef), 'Order Ready');
+              nextStats = {
+                ...nextStats,
+                dishesStocked: (nextStats.dishesStocked || 0) + 1,
+              };
+              addPopup(
+                counterSpot.counterRow,
+                counterSpot.counterCol,
+                `Ready: ${recipe.name}!`,
+                'emerald'
+              );
+              moveStaffMember(chef.id, currentTile, 'Order Ready');
+              return;
+            } else if (myTicket.status === 'cooking') {
+              const linkedWs = APPLIANCE_WORKSTATION[myTicket.applianceType] || null;
+              if (linkedWs && getStationCleanliness(nextCleanliness, linkedWs) <= 0) {
+                updateTicket(myTicket.id, {
+                  completesAt: (myTicket.completesAt || tickNow) + SIM_TICK_MS,
+                });
+                moveStaffMember(chef.id, currentTile, 'Station Grimy');
+                return;
+              }
+              if (tickNow >= (myTicket.completesAt || 0)) {
+                if (linkedWs) {
+                  nextCleanliness = adjustCleanliness(
+                    nextCleanliness,
+                    linkedWs,
+                    -GRIME_PER_APPLIANCE_BATCH
+                  );
+                }
+                setStaffCarrySlots(chef.id, [
+                  { category: getFoodCategory(recipe), recipeId: recipe.id, quantity: 1 },
+                ]);
+                updateTicket(myTicket.id, { status: 'carrying_to_counter' });
+                moveStaffMember(chef.id, currentTile, 'Delivering Order');
+                return;
+              }
+              moveStaffMember(chef.id, currentTile, 'Cooking');
+              return;
+            } else if (myTicket.status === 'queued_for_chef') {
+              // Walk to required workstation (matching applianceType, fallback to any placed appliance)
+              const matchingStations = listApplianceStations(
+                nextGrid,
+                currentTile.row,
+                currentTile.col,
+                (cell) => cell.objectType === myTicket.applianceType
+              );
+              const fallbackStations =
+                matchingStations.length > 0
+                  ? matchingStations
+                  : listApplianceStations(nextGrid, currentTile.row, currentTile.col);
+              const targetStation = fallbackStations[0];
+              if (!targetStation) {
+                moveStaffMember(chef.id, currentTile, 'Need Appliance');
+                return;
+              }
+              if (!chefIsOnStand(currentTile, targetStation.stand)) {
+                if (!canStaffMoveThisTick(chef)) {
+                  moveStaffMember(chef.id, currentTile, 'Walking to Appliance');
+                  return;
+                }
+                const step = findNextBfsStep(
+                  nextGrid,
+                  currentTile.row,
+                  currentTile.col,
+                  targetStation.stand.row,
+                  targetStation.stand.col
+                );
+                moveStaffMember(chef.id, { row: step.row, col: step.col }, 'Walking to Appliance');
+                return;
+              }
+              const stationAppType = nextGrid[targetStation.row]?.[targetStation.col]?.objectType;
+              const linkedWs = APPLIANCE_WORKSTATION[stationAppType] || null;
+              const wsCleanliness = linkedWs
+                ? getStationCleanliness(nextCleanliness, linkedWs)
+                : 100;
+              if (linkedWs && wsCleanliness <= 0) {
+                moveStaffMember(chef.id, currentTile, 'Station Grimy');
+                return;
+              }
+              // Deduct recipe ingredients from Player Inventory
+              const ingResult = consumeRecipeIngredients(nextInventory, recipe);
+              if (!ingResult.ok) {
+                moveStaffMember(chef.id, currentTile, 'Need Ingredients');
+                return;
+              }
+              nextInventory = ingResult.inventory;
+              const speedFactor = Math.max(0.5, 1 - (chefStats.cookBonusPct || 0) / 100);
+              const cookDurationMs = Math.max(
+                2400,
+                Math.round(
+                  (recipe.durationSec || 6) *
+                    1000 *
+                    0.45 *
+                    speedFactor *
+                    getCleanlinessSpeedMultiplier(wsCleanliness)
+                )
+              );
+              updateTicket(myTicket.id, {
+                status: 'cooking',
+                applianceType: stationAppType || myTicket.applianceType,
+                applianceRow: targetStation.row,
+                applianceCol: targetStation.col,
+                completesAt: tickNow + cookDurationMs,
+              });
+              moveStaffMember(chef.id, currentTile, 'Cooking');
+              return;
+            }
+          }
+
           const carrySlots = [...(chef.carrySlots || [])];
           if (carrySlots.length > 0) {
             const counterSpots = listCounterServiceTiles(nextGrid, 'south');
@@ -2478,6 +3047,11 @@ export function GameProvider({ children, initialState, isAdmin = false, hasDevAc
               return;
             }
             const cell = nextGrid[readyStation.row][readyStation.col];
+            const linkedWs = APPLIANCE_WORKSTATION[cell.objectType] || null;
+            if (linkedWs && getStationCleanliness(nextCleanliness, linkedWs) <= 0) {
+              moveStaffMember(chef.id, currentTile, 'Station Grimy');
+              return;
+            }
             const slotIndex = cell.applianceState.slots.findIndex(slotIsReady);
             const slot = cell.applianceState.slots[slotIndex];
             const recipe = prev.recipes.find((entry) => entry.id === slot?.recipeId);
@@ -2496,6 +3070,13 @@ export function GameProvider({ children, initialState, isAdmin = false, hasDevAc
                     )
                   : gridRow
               );
+              if (linkedWs) {
+                nextCleanliness = adjustCleanliness(
+                  nextCleanliness,
+                  linkedWs,
+                  -GRIME_PER_APPLIANCE_BATCH
+                );
+              }
               setStaffCarrySlots(chef.id, [{
                 category: getFoodCategory(recipe),
                 recipeId: recipe.id,
@@ -2533,7 +3114,14 @@ export function GameProvider({ children, initialState, isAdmin = false, hasDevAc
           if (!homeStation) return;
           claimedHomeAppliances.add(`${homeStation.row},${homeStation.col}`);
           if (chefIsOnStand(currentTile, homeStation.stand)) {
-            moveStaffMember(chef.id, currentTile, cookingStation ? 'Cooking' : 'Prepping');
+            const homeCell = nextGrid[homeStation.row]?.[homeStation.col];
+            const homeWs = homeCell ? APPLIANCE_WORKSTATION[homeCell.objectType] : null;
+            const homeBlocked = homeWs && getStationCleanliness(nextCleanliness, homeWs) <= 0;
+            moveStaffMember(
+              chef.id,
+              currentTile,
+              homeBlocked ? 'Station Grimy' : cookingStation ? 'Cooking' : 'Prepping'
+            );
             return;
           }
           if (!canStaffMoveThisTick(chef)) {
@@ -2568,6 +3156,290 @@ export function GameProvider({ children, initialState, isAdmin = false, hasDevAc
               );
               return carried ? carried.quantity < perSlotLimit : waiterCarrySlots.length < carryLimit;
             };
+
+            // 5c-Ticket Pipeline:
+            //   1) Continue active 'serving' ticket -> walk to customer table -> serve
+            //   2) Continue active 'passing_order' ticket -> walk to counter -> log for chef
+            //   3) Continue active 'taking_order' ticket -> walk to table -> collect order
+            //   4) Claim an unclaimed 'order_ready' ticket -> walk to counter -> pick up dish
+            //   5) Claim an unclaimed 'waiting_to_order' ticket -> walk to table
+            const myServingTicket = nextOrderTickets.find(
+              (t) => t.claimedByWaiterId === waiter.id && t.status === 'serving'
+            );
+            const myPassingTicket = nextOrderTickets.find(
+              (t) => t.claimedByWaiterId === waiter.id && t.status === 'passing_order'
+            );
+            const myTakingTicket = nextOrderTickets.find(
+              (t) => t.claimedByWaiterId === waiter.id && t.status === 'taking_order'
+            );
+            const myPickupTicket = nextOrderTickets.find(
+              (t) => t.claimedByWaiterId === waiter.id && t.status === 'order_ready'
+            );
+
+            const pathToCustomerTable = (guest) => {
+              const seatCell = nextGrid[guest.seatRow]?.[guest.seatCol];
+              const directTableTile =
+                getAdjacentTile(guest.seatRow, guest.seatCol, seatCell?.facing) ||
+                { row: guest.seatRow, col: guest.seatCol };
+              const connectedDelivery = getConnectedTableDeliverySpots(
+                nextGrid,
+                directTableTile.row,
+                directTableTile.col
+              );
+              const bfs = findNextBfsStepToAnyTarget(
+                nextGrid,
+                waiterLiveTile.row,
+                waiterLiveTile.col,
+                connectedDelivery.spots
+              );
+              return { directTableTile, bfs };
+            };
+
+            // 1) Deliver ready dish to customer table
+            if (myServingTicket) {
+              const guest = nextCustomers.find((c) => c.id === myServingTicket.customerId);
+              const recipe = prev.recipes.find((r) => r.id === myServingTicket.recipeId);
+              if (!guest || !recipe) {
+                removeTicket(myServingTicket.id);
+              } else {
+                const { directTableTile, bfs } = pathToCustomerTable(guest);
+                if (bfs.reachable) {
+                  let arrived = bfs.distance === 0;
+                  if (!arrived && canStaffMoveThisTick(waiter)) {
+                    waiterLiveTile = { row: bfs.row, col: bfs.col };
+                    arrived = bfs.arrived;
+                  }
+                  moveStaffMember(waiter.id, waiterLiveTile, arrived ? 'Serving' : 'Walking to Table');
+                  if (arrived) {
+                    const unitPrice = recipe.unitPrice || 1;
+                    const purchase = {
+                      items: [{ recipeId: recipe.id, quantity: 1, unitPrice }],
+                      unitsBought: 1,
+                      isCombo: false,
+                      comboBonusGold: 0,
+                      totalGold: unitPrice,
+                      startedAt: tickNow,
+                    };
+                    const eatMs = 3600 + Math.floor(Math.random() * 2800);
+                    nextCustomers = nextCustomers.map((c) =>
+                      c.id === guest.id
+                        ? {
+                            ...c,
+                            state: 'eating',
+                            eatingAt: tickNow,
+                            eatingDurationMs: eatMs,
+                            purchase,
+                            thought: `Enjoying ${recipe.name}!`,
+                          }
+                        : c
+                    );
+                    removeTicket(myServingTicket.id);
+                    // Remove 1 served dish from waiter tray
+                    let removed = false;
+                    waiterCarrySlots = waiterCarrySlots
+                      .map((slot) => {
+                        if (!removed && slot.recipeId === recipe.id && slot.quantity > 0) {
+                          removed = true;
+                          return { ...slot, quantity: slot.quantity - 1 };
+                        }
+                        return slot;
+                      })
+                      .filter((slot) => slot.quantity > 0);
+                    setStaffCarrySlots(waiter.id, waiterCarrySlots);
+                    nextStats = {
+                      ...nextStats,
+                      dishesServed: (nextStats.dishesServed || 0) + 1,
+                      unitsSold: (nextStats.unitsSold || 0) + 1,
+                    };
+                    addStaffTips(waiter.id, getStaffIncentiveAmount(waiter), 'Serving');
+                    addPopup(
+                      bfs.spot?.tableRow ?? directTableTile.row,
+                      bfs.spot?.tableCol ?? directTableTile.col,
+                      `Served ${recipe.name}!`,
+                      'amber'
+                    );
+                  }
+                  setStaffCarrySlots(waiter.id, waiterCarrySlots);
+                  return;
+                }
+              }
+            }
+
+            // 2) Walk to Counter pass to log collected order ticket for Chef
+            if (myPassingTicket) {
+              const recipe = prev.recipes.find((r) => r.id === myPassingTicket.recipeId);
+              const counterSpot = findNearestCounterNorthTile(
+                nextGrid,
+                waiterLiveTile.row,
+                waiterLiveTile.col
+              );
+              if (counterSpot) {
+                const alreadyAtCounter =
+                  waiterLiveTile.row === counterSpot.row && waiterLiveTile.col === counterSpot.col;
+                let atCounter = alreadyAtCounter;
+                if (!alreadyAtCounter && canStaffMoveThisTick(waiter)) {
+                  const step = findNextBfsStep(
+                    nextGrid,
+                    waiterLiveTile.row,
+                    waiterLiveTile.col,
+                    counterSpot.row,
+                    counterSpot.col
+                  );
+                  waiterLiveTile = { row: step.row, col: step.col };
+                  atCounter =
+                    step.arrived ||
+                    (waiterLiveTile.row === counterSpot.row &&
+                      waiterLiveTile.col === counterSpot.col);
+                }
+                if (atCounter) {
+                  updateTicket(myPassingTicket.id, {
+                    status: 'queued_for_chef',
+                    claimedByWaiterId: null,
+                    counterRow: counterSpot.counterRow,
+                    counterCol: counterSpot.counterCol,
+                  });
+                  moveStaffMember(waiter.id, waiterLiveTile, 'Passing Order');
+                  if (recipe) {
+                    addPopup(
+                      counterSpot.counterRow,
+                      counterSpot.counterCol,
+                      `Ticket: ${recipe.name}`,
+                      'amber'
+                    );
+                  }
+                } else {
+                  moveStaffMember(waiter.id, waiterLiveTile, 'Passing Order');
+                }
+                setStaffCarrySlots(waiter.id, waiterCarrySlots);
+                return;
+              }
+            }
+
+            // 3) Walk to Customer Table to collect order
+            if (myTakingTicket) {
+              const guest = nextCustomers.find((c) => c.id === myTakingTicket.customerId);
+              const recipe = prev.recipes.find((r) => r.id === myTakingTicket.recipeId);
+              if (!guest || !recipe) {
+                removeTicket(myTakingTicket.id);
+              } else {
+                const { bfs } = pathToCustomerTable(guest);
+                if (bfs.reachable) {
+                  let arrived = bfs.distance === 0;
+                  if (!arrived && canStaffMoveThisTick(waiter)) {
+                    waiterLiveTile = { row: bfs.row, col: bfs.col };
+                    arrived = bfs.arrived;
+                  }
+                  if (arrived) {
+                    updateTicket(myTakingTicket.id, { status: 'passing_order' });
+                    nextCustomers = nextCustomers.map((c) =>
+                      c.id === guest.id
+                        ? { ...c, state: 'awaiting_food', thought: `Ordered ${recipe.name}…` }
+                        : c
+                    );
+                    moveStaffMember(waiter.id, waiterLiveTile, 'Taking Order');
+                  } else {
+                    moveStaffMember(waiter.id, waiterLiveTile, 'Walking to Table');
+                  }
+                  setStaffCarrySlots(waiter.id, waiterCarrySlots);
+                  return;
+                }
+              }
+            }
+
+            // 4) Pick up an order_ready dish from Counter (claimed or newly claimed)
+            let readyTicket = myPickupTicket;
+            if (!readyTicket) {
+              readyTicket = nextOrderTickets.find(
+                (t) => t.status === 'order_ready' && !t.claimedByWaiterId
+              );
+              if (readyTicket) {
+                updateTicket(readyTicket.id, { claimedByWaiterId: waiter.id });
+                readyTicket = { ...readyTicket, claimedByWaiterId: waiter.id };
+              }
+            }
+            if (readyTicket) {
+              const recipe = prev.recipes.find((r) => r.id === readyTicket.recipeId);
+              const pickupSpot =
+                (readyTicket.counterRow != null &&
+                  getCounterServiceTile(
+                    nextGrid,
+                    readyTicket.counterRow,
+                    readyTicket.counterCol,
+                    'north'
+                  )) ||
+                findNearestCounterNorthTile(nextGrid, waiterLiveTile.row, waiterLiveTile.col);
+              if (pickupSpot && recipe) {
+                const alreadyAtCounter =
+                  waiterLiveTile.row === pickupSpot.row && waiterLiveTile.col === pickupSpot.col;
+                let atCounter = alreadyAtCounter;
+                if (!alreadyAtCounter && canStaffMoveThisTick(waiter)) {
+                  const step = findNextBfsStep(
+                    nextGrid,
+                    waiterLiveTile.row,
+                    waiterLiveTile.col,
+                    pickupSpot.row,
+                    pickupSpot.col
+                  );
+                  waiterLiveTile = { row: step.row, col: step.col };
+                  atCounter =
+                    step.arrived ||
+                    (waiterLiveTile.row === pickupSpot.row &&
+                      waiterLiveTile.col === pickupSpot.col);
+                }
+                if (atCounter) {
+                  const takenRes = takeOneFromCounterFood(
+                    nextGrid,
+                    pickupSpot.counterRow,
+                    pickupSpot.counterCol,
+                    recipe.id
+                  );
+                  nextGrid = takenRes.grid;
+                  const cat = getFoodCategory(recipe);
+                  const existingSlot = waiterCarrySlots.find(
+                    (s) => s.category === cat && s.recipeId === recipe.id
+                  );
+                  if (existingSlot) {
+                    existingSlot.quantity += 1;
+                  } else {
+                    waiterCarrySlots.push({ category: cat, recipeId: recipe.id, quantity: 1 });
+                  }
+                  waiterCarrySlots = sortFoodSlots(waiterCarrySlots);
+                  updateTicket(readyTicket.id, { status: 'serving' });
+                  setStaffCarrySlots(waiter.id, waiterCarrySlots);
+                  moveStaffMember(waiter.id, waiterLiveTile, 'Picking Up Dish');
+                } else {
+                  moveStaffMember(waiter.id, waiterLiveTile, 'Walking to Counter');
+                }
+                setStaffCarrySlots(waiter.id, waiterCarrySlots);
+                return;
+              }
+            }
+
+            // 5) Claim nearest unclaimed waiting_to_order ticket
+            const waitingTickets = nextOrderTickets
+              .filter((t) => t.status === 'waiting_to_order' && !t.claimedByWaiterId)
+              .sort(
+                (a, b) =>
+                  manhattanDist(waiterLiveTile.row, waiterLiveTile.col, a.seatRow, a.seatCol) -
+                  manhattanDist(waiterLiveTile.row, waiterLiveTile.col, b.seatRow, b.seatCol)
+              );
+            if (waitingTickets.length > 0) {
+              const claimed = waitingTickets[0];
+              updateTicket(claimed.id, {
+                claimedByWaiterId: waiter.id,
+                status: 'taking_order',
+              });
+              const guest = nextCustomers.find((c) => c.id === claimed.customerId);
+              if (guest) {
+                const { bfs } = pathToCustomerTable(guest);
+                if (bfs.reachable && bfs.distance > 0 && canStaffMoveThisTick(waiter)) {
+                  waiterLiveTile = { row: bfs.row, col: bfs.col };
+                }
+              }
+              moveStaffMember(waiter.id, waiterLiveTile, 'Walking to Table');
+              setStaffCarrySlots(waiter.id, waiterCarrySlots);
+              return;
+            }
 
             const seatedGuests = nextCustomers.filter(
               (customer) => customer.state === 'seated' && !claimedGuestIds.has(customer.id)
@@ -3040,9 +3912,11 @@ export function GameProvider({ children, initialState, isAdmin = false, hasDevAc
           chefsWhim: nextChefsWhim,
           staffRoster: nextRoster,
           customers: nextCustomers,
+          orderTickets: nextOrderTickets,
           customerSpawnSeq: nextCustomerSpawnSeq,
           floatingPopups: nextPopups,
           market: nextMarket,
+          workstationCleanliness: nextCleanliness,
         };
       });
     }, 1500);
@@ -3577,6 +4451,16 @@ export function GameProvider({ children, initialState, isAdmin = false, hasDevAc
           return prev;
         }
 
+        const linkedStation = APPLIANCE_WORKSTATION[cell.objectType] || null;
+        const linkedCleanliness = linkedStation
+          ? getStationCleanliness(prev.workstationCleanliness, linkedStation)
+          : 100;
+        if (linkedStation && linkedCleanliness <= 0) {
+          playSfx('error', prev.settings);
+          pushToast(`${WORKSTATION_LABELS[linkedStation]} is filthy — scrub it before cooking!`, 'rose');
+          return prev;
+        }
+
         const nextIngredients = prev.inventory.ingredients.map((item) => {
           const used = recipe.ingredients[item.id] || 0;
           return used > 0 ? { ...item, qty: item.qty - used } : item;
@@ -3593,7 +4477,12 @@ export function GameProvider({ children, initialState, isAdmin = false, hasDevAc
         );
         const effectiveDurationMs = Math.max(
           3000,
-          Math.round(recipe.durationSec * 1000 * (1 - speedPct / 100))
+          Math.round(
+            recipe.durationSec *
+              1000 *
+              (1 - speedPct / 100) *
+              getCleanlinessSpeedMultiplier(linkedCleanliness)
+          )
         );
 
         const nextSlots = cell.applianceState.slots.map((s, idx) =>
@@ -3634,6 +4523,9 @@ export function GameProvider({ children, initialState, isAdmin = false, hasDevAc
           },
           grid: nextGrid,
           staffRoster: nextRoster,
+          workstationCleanliness: linkedStation
+            ? adjustCleanliness(prev.workstationCleanliness, linkedStation, -GRIME_PER_APPLIANCE_BATCH)
+            : prev.workstationCleanliness,
           stats: {
             ...prev.stats,
             jobsStarted: prev.stats.jobsStarted + 1,
@@ -4561,6 +5453,11 @@ export function GameProvider({ children, initialState, isAdmin = false, hasDevAc
           pushToast('Cook station unlocks at level 5.', 'amber');
           return prev;
         }
+        const wingId = stationWing === 'cook' ? 'cook' : 'bake';
+        if (getStationCleanliness(prev.workstationCleanliness, wingId) <= 0) {
+          pushToast(`${WORKSTATION_LABELS[wingId]} is filthy — scrub it before crafting!`, 'rose');
+          return prev;
+        }
         const requestedBatch = Math.max(1, Math.min(99, Math.floor(Number(batchCount) || 1)));
         if (
           !Array.isArray(ingredientIds) ||
@@ -4680,6 +5577,11 @@ export function GameProvider({ children, initialState, isAdmin = false, hasDevAc
           recipes: nextRecipes,
           cafeStock: nextCafeStock,
           firstDiscoveries: nextFirstDiscoveries,
+          workstationCleanliness: adjustCleanliness(
+            prev.workstationCleanliness,
+            wingId,
+            -getCraftGrime(safeBatch)
+          ),
           stats,
           lastCookResult: result,
         };
@@ -4693,6 +5595,10 @@ export function GameProvider({ children, initialState, isAdmin = false, hasDevAc
       setState((prev) => {
         if (prev.player.level < 3 && !prev.devUnlocksActive) {
           pushToast('Cauldron unlocks at level 3.', 'amber');
+          return prev;
+        }
+        if (getStationCleanliness(prev.workstationCleanliness, 'cauldron') <= 0) {
+          pushToast('Brew Cauldron is filthy — scrub it before brewing!', 'rose');
           return prev;
         }
         const requestedBatch = Math.max(1, Math.min(99, Math.floor(Number(batchCount) || 1)));
@@ -4747,6 +5653,11 @@ export function GameProvider({ children, initialState, isAdmin = false, hasDevAc
               ...prev.cafeStock,
               [brewRecipe.id]: (prev.cafeStock?.[brewRecipe.id] || 0) + batchQty,
             },
+            workstationCleanliness: adjustCleanliness(
+              prev.workstationCleanliness,
+              'cauldron',
+              -getCraftGrime(safeBatch)
+            ),
             firstDiscoveries: isFirstDiscovery
               ? {
                   ...(prev.firstDiscoveries || {}),
@@ -4791,6 +5702,11 @@ export function GameProvider({ children, initialState, isAdmin = false, hasDevAc
           return {
             ...prev,
             inventory: consumed,
+            workstationCleanliness: adjustCleanliness(
+              prev.workstationCleanliness,
+              'cauldron',
+              -getCraftGrime(1)
+            ),
             lastApothecaryResult: {
               id: Date.now(),
               type: 'no_discovery',
@@ -4878,6 +5794,11 @@ export function GameProvider({ children, initialState, isAdmin = false, hasDevAc
             badge: formula.output.type === 'seed' ? 'Evolved Flora Seed' : 'Rare Pantry Good',
             message: `+${safeBatch} added to ${destinationLabel}! ${formula.output.note || ''}`.trim(),
           },
+          workstationCleanliness: adjustCleanliness(
+            prev.workstationCleanliness,
+            'cauldron',
+            -getCraftGrime(safeBatch)
+          ),
           stats: { ...prev.stats, syntheses: (prev.stats.syntheses || 0) + safeBatch },
         };
       });
@@ -4890,6 +5811,10 @@ export function GameProvider({ children, initialState, isAdmin = false, hasDevAc
       setState((prev) => {
         if (prev.player.level < 7 && !prev.devUnlocksActive) {
           pushToast('Rune Altar unlocks at level 7.', 'amber');
+          return prev;
+        }
+        if (getStationCleanliness(prev.workstationCleanliness, 'rune') <= 0) {
+          pushToast('Rune Altar is filthy — scrub it before inscribing!', 'rose');
           return prev;
         }
         const requestedBatch = Math.max(1, Math.min(99, Math.floor(Number(batchCount) || 1)));
@@ -4914,6 +5839,11 @@ export function GameProvider({ children, initialState, isAdmin = false, hasDevAc
           return {
             ...prev,
             inventory: consumed,
+            workstationCleanliness: adjustCleanliness(
+              prev.workstationCleanliness,
+              'rune',
+              -getCraftGrime(1)
+            ),
             lastApothecaryResult: {
               id: Date.now(),
               type: 'no_discovery',
@@ -4997,6 +5927,11 @@ export function GameProvider({ children, initialState, isAdmin = false, hasDevAc
             badge: formula.fantasyCategory,
             message: `+${safeBatch} added to Arcane Runes! ${formula.effect} (${alreadyDiscovered ? `+${xpGain} XP, +${bonusRep} Rep` : `+${bonusGold}G, +${bonusRep} Rep`})`,
           },
+          workstationCleanliness: adjustCleanliness(
+            prev.workstationCleanliness,
+            'rune',
+            -getCraftGrime(safeBatch)
+          ),
           stats: { ...prev.stats, syntheses: (prev.stats.syntheses || 0) + safeBatch },
         };
       });
@@ -5811,6 +6746,8 @@ export function GameProvider({ children, initialState, isAdmin = false, hasDevAc
         activeMode: normalized,
         kitchenSubView: normalized === 'Bake' ? 'bake' : prev.kitchenSubView || 'bake',
         alchemySubView: normalized === 'Cauldron' ? 'cauldron' : prev.alchemySubView || 'cauldron',
+        workspaceStation:
+          normalized === 'Bake' ? 'bake' : normalized === 'Cauldron' ? 'cauldron' : prev.workspaceStation,
         customizeOpen: normalized === 'Cafe' ? prev.customizeOpen : false,
       };
     });
@@ -5827,6 +6764,7 @@ export function GameProvider({ children, initialState, isAdmin = false, hasDevAc
         ...prev,
         activeMode: 'Bake',
         kitchenSubView: subView === 'cook' ? 'cook' : 'bake',
+        workspaceStation: subView === 'cook' ? 'cook' : 'bake',
       };
     });
   }, [pushToast]);
@@ -5846,9 +6784,109 @@ export function GameProvider({ children, initialState, isAdmin = false, hasDevAc
         ...prev,
         activeMode: 'Cauldron',
         alchemySubView: subView === 'runes' ? 'runes' : 'cauldron',
+        workspaceStation: subView === 'runes' ? 'rune' : 'cauldron',
       };
     });
   }, [pushToast]);
+
+  /**
+   * Unified Workspace rail: hot-swaps Bake | Cook | Brew | Rune inside the same
+   * viewport (no scene transition). Keeps the legacy activeMode/subView fields in
+   * sync so tutorials, hotkeys and saves keep working.
+   */
+  const setWorkspaceStation = useCallback((stationId) => {
+    const id = normalizeStationId(stationId) || 'bake';
+    setState((prev) => {
+      const unlockLevel = WORKSPACE_UNLOCK_LEVELS[id] || 1;
+      if (prev.player.level < unlockLevel && !prev.devUnlocksActive) {
+        pushToast(`${WORKSTATION_LABELS[id]} unlocks at level ${unlockLevel}.`, 'amber');
+        return prev;
+      }
+      const isKitchen = id === 'bake' || id === 'cook';
+      const nextMode = isKitchen ? 'Bake' : 'Cauldron';
+      const nextKitchen = isKitchen ? id : prev.kitchenSubView || 'bake';
+      const nextAlchemy = isKitchen ? prev.alchemySubView || 'cauldron' : id === 'rune' ? 'runes' : 'cauldron';
+      if (
+        prev.activeMode === nextMode &&
+        prev.kitchenSubView === nextKitchen &&
+        prev.alchemySubView === nextAlchemy &&
+        prev.workspaceStation === id
+      ) {
+        return prev;
+      }
+      playSfx('game-mode-switch', prev.settings);
+      return {
+        ...prev,
+        activeMode: nextMode,
+        kitchenSubView: nextKitchen,
+        alchemySubView: nextAlchemy,
+        workspaceStation: id,
+        customizeOpen: false,
+      };
+    });
+  }, [pushToast]);
+
+  /** Builds grime on a workstation after it is operated. */
+  const soilWorkstation = useCallback((stationId, amount) => {
+    const id = normalizeStationId(stationId);
+    const delta = Math.max(0, Number(amount) || 0);
+    if (!id || delta <= 0) return;
+    setState((prev) => ({
+      ...prev,
+      workstationCleanliness: adjustCleanliness(prev.workstationCleanliness, id, -delta),
+    }));
+  }, []);
+
+  /** Player scrub action (Workspace meter button or café appliance modal). */
+  const scrubWorkstation = useCallback((stationId, amount = PLAYER_SCRUB_AMOUNT) => {
+    const id = normalizeStationId(stationId);
+    if (!id) return;
+    setState((prev) => {
+      const current = getStationCleanliness(prev.workstationCleanliness, id);
+      if (current >= 100) return prev;
+      playSfx('pop', prev.settings);
+      return {
+        ...prev,
+        workstationCleanliness: adjustCleanliness(
+          prev.workstationCleanliness,
+          id,
+          Math.max(1, Number(amount) || PLAYER_SCRUB_AMOUNT)
+        ),
+      };
+    });
+  }, []);
+
+  /** Manual player table wipe fallback when a table is dirty. */
+  const cleanDirtyTable = useCallback((row, col) => {
+    if (!Number.isInteger(row) || !Number.isInteger(col)) return;
+    setState((prev) => {
+      const cell = prev.grid?.[row]?.[col];
+      if (!cell || cell.objectType !== 'table' || !cell.isDirty) return prev;
+      playSfx('clean-sweep', prev.settings);
+      const nextGrid = prev.grid.map((rCells, rIdx) =>
+        rIdx === row
+          ? rCells.map((cCell, cIdx) => (cIdx === col ? { ...cCell, isDirty: false } : cCell))
+          : rCells
+      );
+      return {
+        ...prev,
+        grid: nextGrid,
+        player: applyProgression(prev.player, 8, 4, 2),
+        stats: { ...prev.stats, sparklesCleaned: (prev.stats.sparklesCleaned || 0) + 1 },
+        floatingPopups: [
+          ...(prev.floatingPopups || []).slice(-7),
+          {
+            id: `pop_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+            row,
+            col,
+            text: 'Table Wiped! +8G +2 Rep',
+            tone: 'emerald',
+            expiresAt: Date.now() + 2200,
+          },
+        ],
+      };
+    });
+  }, []);
 
   const toggleWallCutaway = useCallback(() => {
     setState((prev) => {
@@ -6190,6 +7228,10 @@ export function GameProvider({ children, initialState, isAdmin = false, hasDevAc
     discardIngredient,
     restockIngredient,
     setActiveMode,
+    setWorkspaceStation,
+    soilWorkstation,
+    scrubWorkstation,
+    cleanDirtyTable,
     setKitchenSubView,
     setAlchemySubView,
     performGardenSweep,

@@ -53,28 +53,61 @@ All 4 staff roles and all customers navigate the 12×12 isometric grid using **4
 
 ---
 
-## 4. Concise 4-Role AI State Machines
+## 4. Order-Driven Ticket Queue (`orderTickets[]`) & Staff Micro-AI
 
-All 4 roles move **1 BFS tile per `1500ms` tick** (half speed when Overworked: move only on even ticks).
+Service runs as a coordinated ticket pipeline using a central **`orderTickets[]`** queue so **no two staffers ever duplicate the same job**. All 4 roles move **1 BFS tile per `1500ms` tick** (half speed when Overworked: move only on even ticks).
 
-### 4.1 Maid (Stains → Patrol)
-1. **On claimed stain**: Sweep for **`3` ticks** (`Sweeping`) → remove stain, award `cleanGold`, `5 XP`, `max(1, round(cleanRep * petRepMult))`, add tip, spawn popup.
-2. **Else**: Claim nearest unclaimed walkable stain → BFS 1 step (`Walking`).
-3. **No stains**: Patrol open tiles when Café open (`Patrolling`), else `Idle`.
+### 4.1 Central `OrderTicket` Schema
+```dart
+class OrderTicket {
+  final String id;
+  final String customerId;
+  final int seatRow, seatCol, tableRow, tableCol;
+  final String recipeId;
+  final String requiredStation; // 'bake' | 'cook' | 'cauldron' | 'rune'
+  // Lifecycle:
+  // waiting_to_order -> taking_order -> passing_order -> open_for_chef
+  // -> cooking -> order_ready -> delivering -> served
+  String status;
+  String? claimedByWaiterId;
+  String? claimedByChefId;
+  int? counterRow, counterCol;
+  int? cookCompletesAt;
+}
+```
+- **Claim Lock Rule**: Before walking to a ticket, a staffer sets `claimedByWaiterId` / `claimedByChefId` (cleared if the staffer goes on `Resting` or the customer leaves).
 
-### 4.2 Chef (Must Work Next to Appliances → Counter South)
-- **Strict Stationing Rule**: Chef **must stay stationed next to an appliance** (`getApplianceStandTile`: front tile preferred, else nearest open adjacent side) whenever not carrying a ready batch—never roaming the dining floor.
-1. **Carrying ready batch (`carrySlots` non-empty)**: BFS to a counter **South** service tile (`Delivering Food`) → deposit via `addCounterFood`, clear tray, add tip (`Stocking Counter`), then immediately return to an appliance.
-2. **Appliance has ready slot (`now >= completesAt`)**: BFS to that appliance's stand tile → pick up batch (`batchYield`) into `carrySlots` (`Collecting Food`) and target a counter South tile.
-3. **Idle / Cooking**: BFS to an unclaimed cooking (or any) appliance's stand tile and **remain stationed right next to it** (`Cooking` / `Prepping`; `Idle` if Café closed).
+### 4.2 Waiter Micro-AI (Order Pickup · Delivery · Maintenance)
+- **Tray Capacity**: `slots = min(6, 2 + floor((lv-1)/4))`, `perSlot = min(8, 2 + floor((lv-1)/3))`; halved if Overworked.
+1. **Finish Active Ticket (`passing_order` / `delivering`)**:
+   - If `passing_order`: BFS to nearest counter **North** (front/pass) tile → log ticket for Chef (`status = 'open_for_chef'`, release `claimedByWaiterId`).
+   - If `delivering`: BFS to closest open tile adjacent to the ticket's connected table group (`getConnectedTableDeliverySpots`) → serve dish (`status = 'served'`), transition Customer to **`eating`**, award tip (`Serving`).
+2. **Pick Up Ready Dish (`order_ready`)**: Claim unclaimed `order_ready` ticket → BFS to its counter **North** tile → pick up dish (`status = 'delivering'`) → walk to Customer table.
+3. **Take Seated Customer Order (`waiting_to_order`)**: Claim unclaimed `waiting_to_order` ticket → BFS to Customer's connected table delivery spot → collect order (`status = 'taking_order'` for 1 tick → `passing_order`) → walk to Counter pass.
+4. **Maintenance Fallback (When No Active Tickets)**:
+   - Wipe nearest **dirty table** (`table.isDirty == true`, 1 tick → clean) OR scrub nearest **dirty workstation** (`cleanliness < 50%`, 2 ticks → `100%`) + earn tip.
+5. **Idle**: Patrol when Café open (`Working`), `Idle` when closed.
 
-### 4.3 Waiter (Counter North → Connected Table Delivery)
-- **Tray Capacity**: `slots = min(6, 2 + floor((lv-1)/4))` (strictly 1 recipe/slot), `perSlot = min(8, 2 + floor((lv-1)/3))`; halved if Overworked.
-1. **Carrying food + unclaimed `seated` guest exists**: BFS to the closest open tile adjacent to **any table in the guest's connected table group** (`getConnectedTableDeliverySpots`) → deliver & trigger `processCustomerPurchaseInState`, deduct tray, add tip (`Serving`).
-2. **Else loadable counter exists**: BFS to nearest counter **North** tile (`Walking to Counter`) → load food up to tray limits (`Collecting Food`).
-3. **Else**: Patrol when open (`Working`), `Idle` when closed.
+### 4.3 Chef Micro-AI (Counter Ticket → Workstation → Counter Pass)
+- **Strict Stationing Rule**: Chef **must stay stationed next to an appliance** (`getApplianceStandTile`: front tile preferred, else nearest open adjacent side) whenever not carrying a ready dish to the counter.
+1. **Carrying Finished Dish (`carryTicketId != null`)**: BFS to a counter **South** (back) tile (`Delivering Food`) → place dish on pass, set ticket `status = 'order_ready'` (`counterRow/Col` set), clear carry, add tip (`Stocking Counter`), then return to workstation.
+2. **Active Cooking (`cooking`)**: Remain stationed on the workstation's stand tile until `now >= ticket.cookCompletesAt` (duration scaled by workstation `cleanliness` tier!). On finish: increment workstation dirtiness (`cleanliness = max(0, cleanliness - 8)`), load dish into carry (`Collecting Food`).
+3. **Claim Next Open Ticket (`open_for_chef`)**:
+   - Claim oldest unclaimed `open_for_chef` ticket whose required workstation exists, has `cleanliness > 0%` (not locked), and player inventory has required ingredients.
+   - BFS to that workstation's stand tile → deduct ingredients from `PlayerInventory` → set `status = 'cooking'` and `cookCompletesAt = now + cookDurationMs * dirtinessPenaltyMult`.
+   - *(If `cleanliness == 0%`, workstation is locked and displays a coral `Scrub Required!` alert until player or staff scrubs it.)*
+4. **Idle**: Remain stationed at an unclaimed home appliance's stand tile (`Prepping` / `Idle`).
 
-### 4.4 Cashier (Strict Counter South → Multi-Tick Checkout)
-- **Strict Stationing Rule**: Must stand on the counter's **South** tile directly opposite a `paying` guest on that counter's **North** tile before `Processing`.
-1. **Stationed opposite claimed `paying` guest**: Process for **`3` ticks** (`4` if Overworked) → run checkout (Gold/Rep/XP + Combo/Variety/Harmony/Pet/Whim/Pollinator), transition guest to `leaving`, add tip (`Checking Out`).
-2. **Else**: Claim an unclaimed `paying` guest's counter South tile → BFS there (`Walking to Counter`) → start `checkoutJob`.
+### 4.4 Cashier Micro-AI (Directional Counter Opposing Side)
+- **Strict Directional Counter Rule**: For a counter at `(r, c)` with `facing`:
+  - **Customer Front Side**: `getAdjacentTile(r, c, facing)`
+  - **Cashier Opposing Side**: `getAdjacentTile(r, c, OPPOSITE_FACING[facing])` *(rotates dynamically for N / E / S / W)*.
+1. **Stationed on Opposing Tile (`isCashierPresent == true`) opposite a `awaiting_checkout` customer**:
+   - Run **`3` checkout ticks** (`4` if Overworked, status `Processing`).
+   - On completion: award Gold / XP / Rep (with Combo, Variety, Harmony, Pet, Whim, Pollinator bonuses), add tip, transition Customer to **`leaving`** (`customerOut`).
+2. **Else**: Claim an unclaimed `awaiting_checkout` customer's counter opposing tile → BFS there (`Walking to Counter`) → begin checkout.
+
+### 4.5 Maid Micro-AI (Floor Stains · Dirty Tables · Dirty Workstations)
+1. **Floor Stains**: Claim nearest unclaimed walkable stain → BFS to stain → sweep for **`3` ticks** (`Sweeping`) → remove stain, award `cleanGold`, `5 XP`, `max(1, round(cleanRep * petRepMult))`, add tip.
+2. **Dirty Tables / Dirty Workstations (`< 50%`)**: If no floor stains, BFS to nearest dirty table (1 tick wipe) or dirty workstation stand tile (2 ticks scrub → `100%`) + earn tip.
+3. **Idle**: Patrol open tiles when Café open (`Patrolling`), else `Idle`.

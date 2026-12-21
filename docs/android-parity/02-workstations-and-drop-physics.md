@@ -1,33 +1,46 @@
-# 02 — Workstations, Gravity Drop Physics & Changeable Backgrounds
+# 02 — Unified 1-Viewport Workspace, Drop Physics & Cleanliness
 
-> **Reference Web Files**: `src/components/workstations/WorkstationLayout.jsx`, `src/hooks/useWorkstation.js`, `src/data/stationThemes.js`, `src/components/workstations/stages/{Bake,Cook,Cauldron,RuneAltar}Stage.jsx`, `src/components/workstations/ui/*`, `src/index.css` (lines 768–1026).
+> **Reference Web Files**: `src/components/workstations/WorkstationLayout.jsx`, `src/hooks/useWorkstation.js`, `src/data/stationThemes.js`, `src/components/workstations/stages/{Bake,Cook,Cauldron,RuneAltar}Stage.jsx`, `src/index.css` (lines 768–1026).  
+> **Android Architecture Upgrade**: Collapses Kitchen (`Bake` / `Cook`) and Alchemy (`Brew` / `Rune`) into **one persistent Workspace Viewport** with an **In-Place Station Rail** and **Integrated Cleanliness State (0–100%)**.
 
 ---
 
-## 1. Architecture Overview (Fixing the 67px Overflow & Gameplay Gap)
+## 1. Unified 1-Viewport Workspace Architecture
 
-**Delete the current modal-box Workstation UI** that puts 4–6 empty grey rectangles inside a white card.  
-Replace it with the **Full-Bleed Interactive Workstation Shell** divided into two zones:
+**Delete the current modal-box Workstation UI AND remove separate Kitchen/Alchemy scene transitions and edge-switch arrows (`COOK >`, `RUNES >`).**  
+All 4 crafting stations live inside **one persistent `WorkspaceViewport`** accessed from a single **`Workspace`** tab in `ModeBar`:
 
 ```
 ┌─────────────────────────────────────────────────────────────────────────┐
-│ [ProfileCard]         [Station Pill] [Backdrop Picker]       [TopRight] │
+│ [ProfileCard]   [ Bake | Cook 🔒 | Brew 🔒 | Rune 🔒 ]       [TopRight] │
+│                  [Cleanliness 84% 🧽]  [Backdrop Picker]                │
 │                         [Live RecipePreviewCard]                        │
 │                                                                         │
 │     [Slot 1]          ┌──────────────────────┐         [Slot 3]  ┌────┐ │
-│                       │  ANIMATED VESSEL     │                   │S   │ │
-│  [< BAKE]             │  (Stand + Pot/Oven/  │  [COOK >]         │C P │ │
-│                       │   Cauldron/Altar +   │                   │A A │ │
+│                       │  DYNAMIC VESSEL      │                   │S   │ │
+│                       │  (Stand + Vessel +   │                   │C P │ │
+│                       │   Grime Overlay +    │                   │A A │ │
 │     [Slot 2]          │   Gravity-Dropped    │         [Slot 4]  │L N │ │
 │                       │   Ingredients + Lid) │                   │L T │ │
 │                       └──────────────────────┘                   │O R │ │
 │             [×N] [▶ Bake] [Clear] [Batch] [Recipe Book]          │P Y │ │
-│ [Index][Pantry]            [   ModeBar   ]                       └────┘ │
+│ [Index][Pantry]        [ Garden | Workspace | Café ]             └────┘ │
 └─────────────────────────────────────────────────────────────────────────┘
 ```
 
-### Mobile-Landscape Drawer Ergonomics (Zero Overflow Guarantee)
-- **Zone A (Left/Center Stage)**: Occupies `width = screenWidth - drawerWidth` (when drawer is open) or full width (when collapsed). Uses `LayoutBuilder` to scale the vessel stage proportionally to available height (`stageHeight = (availableHeight * 0.52).clamp(150, 260)`).
+### 1.1 In-Place Station Rail (`Bake | Cook | Brew | Rune`)
+- **Segmented Pill Rail** anchored at the top-center of Zone A (`height: 34dp`, `creamLight` capsule, `padding: 3dp`).
+- **Hot-Swap Behavior**: Tapping any unlocked station tab (`!isBusy`) immediately swaps in-place with **zero scene transition**:
+  1. Central vessel layers (`Stand`, `Vessel`, `Lid`/`Crystal`, `DropZone` clip & landing spots)
+  2. Dynamic orbital slot ring (`4` vs `6` slots)
+  3. Station accent palette & radial glow
+  4. Per-station saved background (`stationBackgrounds[stationId]`)
+  5. Filtered right-hand scalloped pantry/reagent drawer & category tabs
+  6. Station's live **Cleanliness Meter (0–100%)**
+- **Locked Tabs**: Stations above `player.level` (when `!devUnlocksActive`) remain visible in the rail with a muted `slot` tint and compact padlock pill (`Lv.3 🔒`, `Lv.5 🔒`, `Lv.7 🔒`). Tapping shows an amber toast (`"Brew unlocks at Lv. 3"`).
+
+### 1.2 Mobile-Landscape Drawer Ergonomics (Zero Overflow Guarantee)
+- **Zone A (Left/Center Stage)**: Occupies `width = screenWidth - drawerWidth`. Uses `LayoutBuilder` to scale the vessel stage proportionally to available height (`stageHeight = (availableHeight * 0.50).clamp(144, 250)`).
 - **Zone B (Right-Hand Scalloped Pantry Drawer)**:
   - Width: `min(260dp, screenWidth * 0.34)` on phones (`< 900dp`), `360dp` on tablets.
   - Docked `top: safeTop + 48dp`, `bottom: safeBottom + 8dp`, `right: safeRight`.
@@ -36,20 +49,44 @@ Replace it with the **Full-Bleed Interactive Workstation Shell** divided into tw
 
 ---
 
-## 2. The 4 Workstations & Exact Theme Tokens
+## 2. Config-Driven Dynamic Stage Table (`StationConfig`)
 
-| Station ID | Wing | Title / Subtitle | Slots (Min) | Unlock | Accent Primary / Secondary | Edge Switcher |
+Keep **one reusable `DynamicWorkstationStage` widget** that reads slot count, unlock level, vessel PNG paths, landing coordinates, and accent tokens from a single `STATION_CONFIGS` map:
+
+| Station ID | Rail Label | Title / Subtitle | Slots (Min) | Unlock | Accent Primary / Secondary | Material Wing |
 |---|---|---|---|---|---|---|
-| `bake` | `kitchen` | Patisserie Bakery Hearth / `Oven` | `4` (min `2`) | Lv.1 | `#C86D51` (Terracotta) / `#F5C754` (Honey) | Right edge: `COOK >` (Lv.5 lock) |
-| `cook` | `kitchen` | Hearthcraft Savory Range / `Stove` | `4` (min `2`) | Lv.5 | `#6E9464` (Sage) / `#D98245` (Copper) | Left edge: `< BAKE` |
-| `cauldron` | `alchemy` | Enchanted Cauldron / `Brews & Alchemy` | `6` (min `2`) | Lv.3 | `#5E7E62` (Moss) / `#8C6BB1` (Plum) | Right edge: `RUNES >` (Lv.7 lock) |
-| `rune` | `alchemy` | Arcane Rune Altar / `Sigil Inscription` | `4` (min `4`) | Lv.7 | `#B89B72` (Sandstone) / `#E6B84C` (Gold) | Left edge: `< CAULDRON` |
+| `bake` | `Bake` | Patisserie Bakery Hearth / `Oven` | `4` (min `2`) | Lv.1 | `#C86D51` (Terracotta) / `#F5C754` (Honey) | `kitchen` |
+| `cook` | `Cook` | Hearthcraft Savory Range / `Stove` | `4` (min `2`) | Lv.5 | `#6E9464` (Sage) / `#D98245` (Copper) | `kitchen` |
+| `cauldron` | `Brew` | Enchanted Cauldron / `Brews & Alchemy` | `6` (min `2`) | Lv.3 | `#5E7E62` (Moss) / `#8C6BB1` (Plum) | `alchemy` |
+| `rune` | `Rune` | Arcane Rune Altar / `Sigil Inscription` | `4` (min `4`) | Lv.7 | `#B89B72` (Sandstone) / `#E6B84C` (Gold) | `alchemy` |
 
 - **Slot Labels**:
   - `bake`: `['Core 1', 'Core 2', 'Extra 3', 'Extra 4']`
   - `cook`: `['Base 1', 'Base 2', 'Season 3', 'Finish 4']`
   - `cauldron`: `['Reagent 1' .. 'Reagent 6']`
   - `rune`: `['Sigil 1' .. 'Sigil 4']`
+
+---
+
+## 2.5 Integrated Cleanliness State (`0–100%` Per Workstation)
+
+Each workstation instance (`bake`, `cook`, `cauldron`, `rune` — and each placed Café appliance mapped to its station type) persists a `cleanliness` integer (`0..100`, default `100`) in `PlayerSave`.
+
+### Grime Accumulation & Tiered Penalties
+- **Accumulation**: Every completed craft/batch reduces that workstation's `cleanliness` by **`-8%` per batch** (capped at `0%`; multi-batch `×N` deducts `min(40, 8 * N)`).
+- **Cleanliness Tiers**:
+
+| Cleanliness | State | Craft / Appliance Speed | Visual Residue (Vessel & Café Floor Sprite) |
+|---|---|---|---|
+| **`70–100%`** | Clean (`sageDeep`) | `1.0×` normal speed | None |
+| **`30–69%`** | Grimy (`amberInk`) | **`1.25×` duration** (+25% slower) | Subtle translucent smudge/soot overlay (`opacity 0.45`) on vessel & isometric appliance sprite |
+| **`1–29%`** | Filthy (`coral`) | **`1.50×` duration** (+50% slower) | Heavy grime/residue overlay (`opacity 0.85`) + rising stink/soot motes + pulsing `Scrub!` badge |
+| **`0%`** | Clogged (`coral`) | **Crafting LOCKED** | Thick grime overlay + primary CTA replaced by **`🧽 Scrub Workstation`** button |
+
+### Scrubbing Mechanics (Player & Staff)
+- **Workspace HUD Meter**: Compact pill beside the `Backdrop Picker` showing a `cleanliness` progress bar + percentage (`84%`). When `< 100%`, displays a quick **`🧽 Scrub`** action pill (or tapping the dirty vessel directly scrubs it).
+- **Manual Scrub**: Tapping `Scrub` (in Workspace or on the dirty isometric Café appliance) plays `clean-sweep` SFX + soap-sparkle burst, restores `cleanliness = 100`, and awards **`+5 XP`**.
+- **Staff Auto-Scrub (Waiter / Maid)**: During Café `1500ms` ticks, when an active **Waiter** (or **Maid**) has no higher-priority customer delivery/stain job and a workstation/appliance is `< 50%` cleanliness, they walk via BFS to that appliance's stand tile, scrub for **`2` ticks**, restore `cleanliness = 100`, and earn a standard staff tip incentive.
 
 ---
 

@@ -1,9 +1,15 @@
 import { useState } from 'react';
-import { ArrowUpCircle, CheckCircle2, Clock, Plus, Sparkles } from 'lucide-react';
+import { ArrowUpCircle, CheckCircle2, Clock, Droplets, Plus, Sparkles } from 'lucide-react';
 import { PLACEABLE_CATALOG, getApplianceUpgradeCost } from '../../data/seedData';
 import { CUSTOMIZATION_THEMES, THEMED_PLACEABLE_ITEMS } from '../../data/cafeCustomizationCatalog';
 import { getApplianceAssetUrl } from '../../data/cafeAssetManifest';
 import { useGame } from '../../context/useGame';
+import {
+  APPLIANCE_WORKSTATION,
+  getCleanlinessSpeedMultiplier,
+  getCleanlinessTone,
+  getStationCleanliness,
+} from '../../utils/workstationCleanliness';
 import GameArtIcon from '../assets/GameArtIcon';
 import GameIcon from '../assets/GameIcon';
 import CozyModal from '../ui/CozyModal';
@@ -24,6 +30,7 @@ export default function ApplianceModal({ target, onClose }) {
     upgradeAppliance,
     startApplianceJob,
     collectApplianceBatch,
+    scrubWorkstation,
   } = useGame();
 
   const [pickingSlotIdx, setPickingSlotIdx] = useState(null);
@@ -61,6 +68,12 @@ export default function ApplianceModal({ target, onClose }) {
   const compatibleRecipes = state.recipes.filter(
     (r) => r.unlocked && r.appliance === cell.objectType
   );
+  const linkedStation = APPLIANCE_WORKSTATION[cell.objectType] || null;
+  const cleanliness = linkedStation
+    ? getStationCleanliness(state.workstationCleanliness, linkedStation)
+    : 100;
+  const cleanlinessTone = getCleanlinessTone(cleanliness);
+  const speedPenaltyPct = Math.round((getCleanlinessSpeedMultiplier(cleanliness) - 1) * 100);
 
   const activeSlot = pickingSlotIdx !== null ? slots[pickingSlotIdx] : null;
   const showRecipePicker = pickingSlotIdx !== null && activeSlot && !activeSlot.recipeId;
@@ -147,6 +160,49 @@ export default function ApplianceModal({ target, onClose }) {
           </span>
         )}
       </div>
+
+      {/* Integrated Cleanliness Meter */}
+      {linkedStation && (
+        <div className="cozy-well mt-3 flex flex-wrap items-center justify-between gap-3 p-3">
+          <div className="flex items-center gap-2.5">
+            <Droplets className="h-4 w-4 shrink-0" style={{ color: cleanlinessTone }} />
+            <div>
+              <div className="flex items-center gap-2 text-xs font-extrabold text-espresso">
+                <span>Cleanliness: {cleanliness}%</span>
+                {cleanliness <= 0 ? (
+                  <span className="rounded-full bg-[#FDE8E8] px-2 py-0.5 text-[10px] font-black text-[#A3453A]">
+                    Locked — Scrub to cook
+                  </span>
+                ) : speedPenaltyPct > 0 ? (
+                  <span className="rounded-full bg-[#FDF1DC] px-2 py-0.5 text-[10px] font-black text-[#8F5A1C]">
+                    +{speedPenaltyPct}% Cook Time
+                  </span>
+                ) : (
+                  <span className="rounded-full bg-sage-soft px-2 py-0.5 text-[10px] font-extrabold text-sage-deep">
+                    Sparkling
+                  </span>
+                )}
+              </div>
+              <div className="mt-1 h-2 w-40 overflow-hidden rounded-full bg-[#E8DFCE]">
+                <div
+                  className="h-full rounded-full transition-all duration-300"
+                  style={{ width: `${cleanliness}%`, backgroundColor: cleanlinessTone }}
+                />
+              </div>
+            </div>
+          </div>
+          {cleanliness < 100 && (
+            <button
+              type="button"
+              onClick={() => scrubWorkstation(linkedStation)}
+              className="cozy-pill cozy-pill-soft px-3.5 py-1.5 text-xs font-extrabold text-sage-deep"
+            >
+              <Droplets className="h-3.5 w-3.5" />
+              <span>Scrub (+25%)</span>
+            </button>
+          )}
+        </div>
+      )}
 
       {/* Cooking Slots Grid */}
       <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">

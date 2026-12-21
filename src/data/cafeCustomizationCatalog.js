@@ -4,6 +4,17 @@ import {
   getWallAssetUrl,
 } from './cafeAssetManifest';
 
+export const CAFE_BACKGROUND = {
+  id: 'bg2',
+  name: 'Meadow Terrace',
+  imageUrl: '/cafe/bg/bg2.jpeg',
+  // Pixel-locked to the 12x12 floor diamond: (16,417) -> (520,165) -> (1024,417) -> (520,669)
+  width: 2477,
+  height: 1356,
+  left: -719,
+  top: -409,
+};
+
 export const CUSTOMIZATION_THEMES = [
   {
     id: 'cozy_cartoon',

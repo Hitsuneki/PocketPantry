@@ -227,7 +227,7 @@ export const INITIAL_STAFF_ROSTER = [
     cleanGold: 12,
     cleanRep: 2,
     tile: { row: 4, col: 5 },
-    description: 'Walks the café and sweeps each crumb while standing over it.',
+    description: 'Free-roam hygiene loop: scrubs grimy workstations, wipes dirty tables, and sweeps floor stains.',
   },
   {
     id: 'staff_daisy',
@@ -257,7 +257,7 @@ export const INITIAL_STAFF_ROSTER = [
     cleanGold: 16,
     cleanRep: 3,
     tile: { row: 6, col: 4 },
-    description: 'Swiftly buffs dining rugs and yields extra cleaning Gold tips.',
+    description: 'Swiftly scrubs workstations, wipes soiled tables, and sweeps stains for extra Gold tips.',
   },
   {
     id: 'staff_bramwell',
@@ -1015,6 +1015,8 @@ export function createInitialGameState() {
       levelUpNotice: null,
     },
     activeMode: 'Cafe',
+    workstationCleanliness: { bake: 100, cook: 100, cauldron: 100, rune: 100 },
+    orderTickets: [],
     unlockedThemes: ['cozy_cartoon'],
     wallSwatch: 'parchment_wainscot',
     wallSegments: createStarterWallSegments(),

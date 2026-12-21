@@ -22,12 +22,22 @@ import {
   WALL_HEIGHT,
   WALL_SWATCHES,
 } from '../../data/seedData';
-import { CUSTOMIZATION_THEMES, THEMED_PLACEABLE_ITEMS } from '../../data/cafeCustomizationCatalog';
+import {
+  CAFE_BACKGROUND,
+  CUSTOMIZATION_THEMES,
+  THEMED_PLACEABLE_ITEMS,
+} from '../../data/cafeCustomizationCatalog';
 import { getApplianceAssetUrl, getFurnitureAssetUrl, getStainAssetUrl } from '../../data/cafeAssetManifest';
 import { useGame } from '../../context/useGame';
 import GameArtIcon from '../assets/GameArtIcon';
 import GameIcon from '../assets/GameIcon';
 import { getAdjacentTile } from '../../utils/seatingValidator';
+import {
+  APPLIANCE_WORKSTATION,
+  getCleanlinessTone,
+  getGrimeOpacity,
+  getStationCleanliness,
+} from '../../utils/workstationCleanliness';
 import {
   CustomerCritterSprite,
   FacingBadgeArrow,
@@ -75,6 +85,7 @@ export default function CafeViewport({ selectedTile, setSelectedTile }) {
     setExitMarker,
     restoreCafeLayout,
     cleanSparkle,
+    cleanDirtyTable,
     checkoutCustomer,
     toggleCafeOpen,
     toggleWallCutaway,
@@ -84,12 +95,79 @@ export default function CafeViewport({ selectedTile, setSelectedTile }) {
   } = useGame();
 
   const containerRef = useRef(null);
+  const [viewportSize, setViewportSize] = useState({ width: 1280, height: 720 });
   const [fitScale, setFitScale] = useState(0.9);
   const [userZoom, setUserZoom] = useState(1);
   const [panOffset, setPanOffset] = useState({ x: 0, y: 0 });
   const [isSpacePressed, setIsSpacePressed] = useState(false);
   const [isPanning, setIsPanning] = useState(false);
   const panStartRef = useRef(null);
+  const pinchStartRef = useRef(null);
+  const MAX_USER_ZOOM = 1.8;
+
+  // Never allow zooming out past the background image's edges
+  const minEffectiveScale = useMemo(() => {
+    const coverW = viewportSize.width / CAFE_BACKGROUND.width;
+    const coverH = viewportSize.height / CAFE_BACKGROUND.height;
+    return Math.max(0.35, coverW, coverH);
+  }, [viewportSize.width, viewportSize.height]);
+
+  const minUserZoom = useMemo(
+    () => +(minEffectiveScale / Math.max(0.1, fitScale)).toFixed(3),
+    [minEffectiveScale, fitScale]
+  );
+
+  const effectiveScale = Math.max(
+    minEffectiveScale,
+    Math.min(Math.max(minEffectiveScale * 2.2, 1.8), fitScale * userZoom)
+  );
+
+  const clampCameraTranslate = useCallback(
+    (tx, ty, scale = effectiveScale) => {
+      const bgRelLeft = CAFE_BACKGROUND.left - SCENE_W / 2;
+      const bgRelRight = CAFE_BACKGROUND.left + CAFE_BACKGROUND.width - SCENE_W / 2;
+      const bgRelTop = CAFE_BACKGROUND.top - SCENE_H / 2;
+      const bgRelBottom = CAFE_BACKGROUND.top + CAFE_BACKGROUND.height - SCENE_H / 2;
+
+      const minTx = viewportSize.width / 2 - bgRelRight * scale;
+      const maxTx = -viewportSize.width / 2 - bgRelLeft * scale;
+      const minTy = viewportSize.height / 2 - bgRelBottom * scale;
+      const maxTy = -viewportSize.height / 2 - bgRelTop * scale;
+
+      const clampedX =
+        minTx <= maxTx ? Math.max(minTx, Math.min(maxTx, tx)) : (minTx + maxTx) / 2;
+      const clampedY =
+        minTy <= maxTy ? Math.max(minTy, Math.min(maxTy, ty)) : (minTy + maxTy) / 2;
+
+      return { x: clampedX, y: clampedY };
+    },
+    [effectiveScale, viewportSize.height, viewportSize.width]
+  );
+
+  const customizeShiftX = state.customizeOpen ? -185 : 0;
+  const customizeShiftY = state.customizeOpen ? 18 : 0;
+
+  const clampPan = useCallback(
+    (panX, panY, scale = effectiveScale) => {
+      const clamped = clampCameraTranslate(
+        panX + customizeShiftX,
+        panY + customizeShiftY,
+        scale
+      );
+      return {
+        x: clamped.x - customizeShiftX,
+        y: clamped.y - customizeShiftY,
+      };
+    },
+    [clampCameraTranslate, customizeShiftX, customizeShiftY, effectiveScale]
+  );
+
+  const clampedCamera = clampCameraTranslate(
+    panOffset.x + customizeShiftX,
+    panOffset.y + customizeShiftY,
+    effectiveScale
+  );
+  const clampedUserZoom = Math.max(minUserZoom, Math.min(MAX_USER_ZOOM, userZoom));
 
   const [hoveredTile, setHoveredTile] = useState(null);
   const [openAppliance, setOpenAppliance] = useState(null);
@@ -184,6 +262,7 @@ export default function CafeViewport({ selectedTile, setSelectedTile }) {
     const el = containerRef.current;
     if (!el) return undefined;
     const updateScale = () => {
+      setViewportSize({ width: el.clientWidth || 1280, height: el.clientHeight || 720 });
       const availW = state.customizeOpen ? el.clientWidth - 380 : el.clientWidth - 110;
       const availH = el.clientHeight - (state.customizeOpen ? 190 : 130);
       const wScale = Math.max(0.35, availW / SCENE_W);
@@ -323,18 +402,28 @@ export default function CafeViewport({ selectedTile, setSelectedTile }) {
   const handleWheel = (e) => {
     e.preventDefault();
     const delta = e.deltaY < 0 ? 0.08 : -0.08;
-    setUserZoom((z) => Math.max(0.6, Math.min(1.65, +(z + delta).toFixed(2))));
+    setUserZoom((z) => {
+      const nextZ = Math.max(minUserZoom, Math.min(MAX_USER_ZOOM, +(Math.max(minUserZoom, z) + delta).toFixed(2)));
+      const nextScale = Math.max(minEffectiveScale, fitScale * nextZ);
+      setPanOffset((p) => clampPan(p.x, p.y, nextScale));
+      return nextZ;
+    });
   };
 
   const handlePointerDown = (e) => {
-    if (isSpacePressed || e.button === 1) {
+    const interactiveTarget = e.target?.closest?.('button, a, input, select, textarea, [data-no-pan]');
+    const isMiddleDrag = e.button === 1;
+    const isSpaceDrag = isSpacePressed && e.button === 0;
+    const isPlayCanvasDrag = !state.customizeOpen && e.button === 0 && !interactiveTarget;
+
+    if (isMiddleDrag || isSpaceDrag || isPlayCanvasDrag) {
       e.preventDefault();
       setIsPanning(true);
       panStartRef.current = {
         startX: e.clientX,
         startY: e.clientY,
-        origX: panOffset.x,
-        origY: panOffset.y,
+        origX: clampedCamera.x - customizeShiftX,
+        origY: clampedCamera.y - customizeShiftY,
       };
     }
   };
@@ -343,13 +432,68 @@ export default function CafeViewport({ selectedTile, setSelectedTile }) {
     if (!isPanning || !panStartRef.current) return;
     const dx = e.clientX - panStartRef.current.startX;
     const dy = e.clientY - panStartRef.current.startY;
-    setPanOffset({
-      x: Math.max(-380, Math.min(380, panStartRef.current.origX + dx)),
-      y: Math.max(-240, Math.min(240, panStartRef.current.origY + dy)),
-    });
+    setPanOffset(clampPan(panStartRef.current.origX + dx, panStartRef.current.origY + dy));
   };
 
   const handlePointerUp = () => {
+    if (isPanning) {
+      setIsPanning(false);
+      panStartRef.current = null;
+    }
+  };
+
+  const handleTouchStart = (e) => {
+    if (e.touches.length === 2) {
+      const [t1, t2] = e.touches;
+      pinchStartRef.current = {
+        dist: Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY),
+        origZoom: userZoom,
+      };
+      setIsPanning(false);
+      panStartRef.current = null;
+      return;
+    }
+    if (e.touches.length === 1 && !state.customizeOpen) {
+      const interactiveTarget = e.target?.closest?.('button, a, input, select, textarea, [data-no-pan]');
+      if (interactiveTarget) return;
+      const t = e.touches[0];
+      setIsPanning(true);
+      panStartRef.current = {
+        startX: t.clientX,
+        startY: t.clientY,
+        origX: clampedCamera.x - customizeShiftX,
+        origY: clampedCamera.y - customizeShiftY,
+      };
+    }
+  };
+
+  const handleTouchMove = (e) => {
+    if (e.touches.length === 2 && pinchStartRef.current) {
+      const [t1, t2] = e.touches;
+      const dist = Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
+      if (pinchStartRef.current.dist > 0) {
+        const nextZoom = Math.max(
+          minUserZoom,
+          Math.min(
+            MAX_USER_ZOOM,
+            +(pinchStartRef.current.origZoom * (dist / pinchStartRef.current.dist)).toFixed(2)
+          )
+        );
+        setUserZoom(nextZoom);
+        setPanOffset((p) => clampPan(p.x, p.y, Math.max(minEffectiveScale, fitScale * nextZoom)));
+      }
+      return;
+    }
+    if (e.touches.length === 1 && isPanning && panStartRef.current) {
+      const t = e.touches[0];
+      const dx = t.clientX - panStartRef.current.startX;
+      const dy = t.clientY - panStartRef.current.startY;
+      setPanOffset(clampPan(panStartRef.current.origX + dx, panStartRef.current.origY + dy));
+    }
+  };
+
+  const handleTouchEnd = () => {
+    pinchStartRef.current = null;
     if (isPanning) {
       setIsPanning(false);
       panStartRef.current = null;
@@ -589,7 +733,6 @@ export default function CafeViewport({ selectedTile, setSelectedTile }) {
     );
   }, [state.staffRoster, state.staffSlots]);
 
-  const effectiveScale = Math.max(0.45, Math.min(1.5, fitScale * userZoom));
   const floorCutaway = state.customizeOpen && autoCutaway && state.selectedTool?.tab === 'floors';
   const counterCount = (state.grid || []).flat().filter((cell) => cell.objectType === 'counter').length;
   const counterStock = useMemo(() => {
@@ -702,8 +845,11 @@ export default function CafeViewport({ selectedTile, setSelectedTile }) {
       onMouseMove={handlePointerMove}
       onMouseUp={handlePointerUp}
       onMouseLeave={handlePointerUp}
-      className={`relative flex h-full w-full items-center justify-center overflow-hidden bg-gradient-to-b from-[#F4EFE1] via-[#EEE7D6] to-[#E5DCC7] ${
-        isPanning ? 'cursor-grabbing' : isSpacePressed ? 'cursor-grab' : ''
+      onTouchStart={handleTouchStart}
+      onTouchMove={handleTouchMove}
+      onTouchEnd={handleTouchEnd}
+      className={`relative flex h-full w-full touch-none items-center justify-center overflow-hidden bg-[#EAE1CD] select-none ${
+        isPanning ? 'cursor-grabbing' : !state.customizeOpen || isSpacePressed ? 'cursor-grab' : ''
       }`}
     >
       {state.customizeOpen ? (
@@ -767,19 +913,28 @@ export default function CafeViewport({ selectedTile, setSelectedTile }) {
             <div className="flex items-center gap-1 rounded-full bg-slot px-2 py-0.5">
               <button
                 type="button"
-                onClick={() => setUserZoom((z) => Math.max(0.6, +(z - 0.1).toFixed(2)))}
-                className="rounded-full p-1 text-ink-soft hover:bg-slot-ring"
+                disabled={clampedUserZoom <= minUserZoom + 0.005}
+                onClick={() => {
+                  const nextZ = Math.max(minUserZoom, +(clampedUserZoom - 0.1).toFixed(2));
+                  setUserZoom(nextZ);
+                  setPanOffset((p) => clampPan(p.x, p.y, Math.max(minEffectiveScale, fitScale * nextZ)));
+                }}
+                className="rounded-full p-1 text-ink-soft hover:bg-slot-ring disabled:opacity-40"
                 aria-label="Zoom out"
               >
                 <ZoomOut className="h-3.5 w-3.5" />
               </button>
               <span className="text-[11px] font-extrabold tabular-nums text-espresso">
-                {Math.round(userZoom * 100)}%
+                {Math.round(clampedUserZoom * 100)}%
               </span>
               <button
                 type="button"
-                onClick={() => setUserZoom((z) => Math.min(1.65, +(z + 0.1).toFixed(2)))}
-                className="rounded-full p-1 text-ink-soft hover:bg-slot-ring"
+                disabled={clampedUserZoom >= MAX_USER_ZOOM - 0.005}
+                onClick={() => {
+                  const nextZ = Math.min(MAX_USER_ZOOM, +(clampedUserZoom + 0.1).toFixed(2));
+                  setUserZoom(nextZ);
+                }}
+                className="rounded-full p-1 text-ink-soft hover:bg-slot-ring disabled:opacity-40"
                 aria-label="Zoom in"
               >
                 <ZoomIn className="h-3.5 w-3.5" />
@@ -886,28 +1041,40 @@ export default function CafeViewport({ selectedTile, setSelectedTile }) {
               <GameIcon name="utility-visibility" className="h-3.5 w-3.5" />
               <span>Wall Cutaway</span>
             </button>
-            <div className="cozy-float hidden items-center gap-1 rounded-full px-2 py-1 sm:flex">
+            <div className="cozy-float flex items-center gap-1 rounded-full px-2 py-1">
               <button
                 type="button"
-                onClick={() => setUserZoom((z) => Math.max(0.6, +(z - 0.1).toFixed(2)))}
-                className="rounded-full p-1 text-ink-soft hover:bg-slot"
+                disabled={clampedUserZoom <= minUserZoom + 0.005}
+                onClick={() => {
+                  const nextZ = Math.max(minUserZoom, +(clampedUserZoom - 0.1).toFixed(2));
+                  setUserZoom(nextZ);
+                  setPanOffset((p) => clampPan(p.x, p.y, Math.max(minEffectiveScale, fitScale * nextZ)));
+                }}
+                className="rounded-full p-1 text-ink-soft hover:bg-slot disabled:opacity-40"
                 aria-label="Zoom out"
               >
                 <ZoomOut className="h-3.5 w-3.5" />
               </button>
+              <span className="hidden text-[10px] font-extrabold tabular-nums text-espresso sm:inline">
+                {Math.round(clampedUserZoom * 100)}%
+              </span>
               <button
                 type="button"
-                onClick={() => setUserZoom((z) => Math.min(1.65, +(z + 0.1).toFixed(2)))}
-                className="rounded-full p-1 text-ink-soft hover:bg-slot"
+                disabled={clampedUserZoom >= MAX_USER_ZOOM - 0.005}
+                onClick={() => {
+                  const nextZ = Math.min(MAX_USER_ZOOM, +(clampedUserZoom + 0.1).toFixed(2));
+                  setUserZoom(nextZ);
+                }}
+                className="rounded-full p-1 text-ink-soft hover:bg-slot disabled:opacity-40"
                 aria-label="Zoom in"
               >
                 <ZoomIn className="h-3.5 w-3.5" />
               </button>
-              {(userZoom !== 1 || panOffset.x !== 0 || panOffset.y !== 0) && (
+              {(Math.abs(clampedUserZoom - Math.max(minUserZoom, 1)) > 0.01 || panOffset.x !== 0 || panOffset.y !== 0) && (
                 <button
                   type="button"
                   onClick={() => {
-                    setUserZoom(1);
+                    setUserZoom(Math.max(minUserZoom, 1));
                     setPanOffset({ x: 0, y: 0 });
                   }}
                   title="Reset camera zoom & pan"
@@ -930,9 +1097,23 @@ export default function CafeViewport({ selectedTile, setSelectedTile }) {
         style={{
           width: `${SCENE_W}px`,
           height: `${SCENE_H}px`,
-          transform: `translate(${panOffset.x + (state.customizeOpen ? -185 : 0)}px, ${panOffset.y + (state.customizeOpen ? 18 : 0)}px) scale(${effectiveScale})`,
+          transform: `translate(${clampedCamera.x}px, ${clampedCamera.y}px) scale(${effectiveScale})`,
         }}
       >
+        {/* 0. Zoomable & Pannable Café Backdrop aligned to the 12x12 wooden platform */}
+        <img
+          src={CAFE_BACKGROUND.imageUrl}
+          alt={CAFE_BACKGROUND.name}
+          draggable="false"
+          className="pointer-events-none absolute -z-10 max-w-none select-none"
+          style={{
+            left: `${CAFE_BACKGROUND.left}px`,
+            top: `${CAFE_BACKGROUND.top}px`,
+            width: `${CAFE_BACKGROUND.width}px`,
+            height: `${CAFE_BACKGROUND.height}px`,
+          }}
+        />
+
         {/* 1. 7x12 Back Walls */}
         <div
           className={`transition-opacity duration-200 ${
@@ -1285,6 +1466,12 @@ export default function CafeViewport({ selectedTile, setSelectedTile }) {
               cookingSlots.length > 0
                 ? Math.min(...cookingSlots.map((s) => Math.max(0, s.completesAt - now)))
                 : null;
+            const linkedStation = isAppliance ? APPLIANCE_WORKSTATION[cell.objectType] : null;
+            const appCleanliness = linkedStation
+              ? getStationCleanliness(state.workstationCleanliness, linkedStation)
+              : 100;
+            const appGrimeOpacity = linkedStation ? getGrimeOpacity(appCleanliness) : 0;
+            const appCleanTone = linkedStation ? getCleanlinessTone(appCleanliness) : null;
 
             return (
               <div
@@ -1300,7 +1487,7 @@ export default function CafeViewport({ selectedTile, setSelectedTile }) {
                 }}
               >
                 <div
-                  className={`transition-transform ${isSelected ? 'scale-105' : ''}`}
+                  className={`relative transition-transform ${isSelected ? 'scale-105' : ''}`}
                   style={{ filter: objectAssetUrl ? undefined : objectThemeFilter || undefined }}
                 >
                   <IsoObjectSprite
@@ -1310,6 +1497,31 @@ export default function CafeViewport({ selectedTile, setSelectedTile }) {
                     isReady={readyCount > 0}
                     assetUrl={objectAssetUrl}
                   />
+                  {cell.objectType === 'table' && cell.isDirty && (
+                    <svg
+                      aria-hidden="true"
+                      viewBox="0 0 80 80"
+                      className="pointer-events-none absolute inset-0 h-full w-full"
+                    >
+                      <ellipse cx="40" cy="40" rx="14" ry="7" fill="#654935" opacity="0.45" />
+                      <circle cx="34" cy="38" r="3" fill="#E8DFCE" stroke="#5A402D" strokeWidth="1" />
+                      <circle cx="46" cy="42" r="2.5" fill="#C86D51" opacity="0.8" />
+                      <circle cx="41" cy="36" r="1.8" fill="#4A3525" opacity="0.7" />
+                    </svg>
+                  )}
+                  {appGrimeOpacity > 0 && (
+                    <svg
+                      aria-hidden="true"
+                      viewBox="0 0 80 80"
+                      className="pointer-events-none absolute inset-0 h-full w-full transition-opacity duration-300"
+                      style={{ opacity: appGrimeOpacity }}
+                    >
+                      <ellipse cx="32" cy="48" rx="14" ry="8" fill="#4A3525" opacity="0.65" />
+                      <ellipse cx="50" cy="42" rx="11" ry="7" fill="#5A402D" opacity="0.58" />
+                      <circle cx="40" cy="56" r="5" fill="#4A3525" opacity="0.62" />
+                      <circle cx="28" cy="36" r="3.5" fill="#5A402D" opacity="0.5" />
+                    </svg>
+                  )}
                 </div>
 
                 {/* Compact non-overlapping base hitbox for Play Mode appliance interaction */}
@@ -1328,6 +1540,18 @@ export default function CafeViewport({ selectedTile, setSelectedTile }) {
                   <div className="pointer-events-none absolute left-1/2 top-[44px] -translate-x-1/2">
                     <FacingBadgeArrow facing={cell.facing} type={cell.objectType} />
                   </div>
+                )}
+
+                {/* Dirty Table Indicator + Manual Wipe Fallback */}
+                {!state.customizeOpen && cell.objectType === 'table' && cell.isDirty && (
+                  <button
+                    type="button"
+                    onClick={() => cleanDirtyTable(row, col)}
+                    title="Dirty table — Maid will wipe it, or tap to wipe now (+8G & +2 Rep)"
+                    className="pointer-events-auto absolute -top-2 left-1/2 -translate-x-1/2 cursor-pointer whitespace-nowrap rounded-full bg-coral px-2.5 py-0.5 text-[9px] font-black text-white shadow-sm transition hover:scale-105"
+                  >
+                    Dirty Table · Wipe
+                  </button>
                 )}
 
                 {/* Invalid Chair "Needs Table" Coral Badge */}
@@ -1366,6 +1590,14 @@ export default function CafeViewport({ selectedTile, setSelectedTile }) {
                 {isAppliance && readyCount === 0 && soonestMs !== null && (
                   <div className="cozy-float pointer-events-none absolute -top-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full px-2.5 py-0.5 text-[10px] font-extrabold tabular-nums text-amber-ink">
                     {Math.ceil(soonestMs / 1000)}s
+                  </div>
+                )}
+                {!state.customizeOpen && linkedStation && appCleanliness < 60 && readyCount === 0 && soonestMs === null && (
+                  <div
+                    className="pointer-events-none absolute -top-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full px-2 py-0.5 text-[9px] font-black text-white shadow-sm"
+                    style={{ backgroundColor: appCleanTone }}
+                  >
+                    {appCleanliness <= 0 ? 'Filthy! Scrub' : `Grimy ${appCleanliness}%`}
                   </div>
                 )}
               </div>
@@ -1508,14 +1740,30 @@ export default function CafeViewport({ selectedTile, setSelectedTile }) {
               >
                 <CustomerCritterSprite
                   critterId={cust.critterId}
-                  isSeated={cust.state === 'seated' || cust.state === 'eating'}
+                  isSeated={
+                    cust.state === 'seated' ||
+                    cust.state === 'waiting_to_order' ||
+                    cust.state === 'awaiting_food' ||
+                    cust.state === 'eating'
+                  }
                 />
               </button>
 
-              {/* Browsing Bubble */}
-              {cust.state === 'seated' && (
-                <div className="cozy-float pointer-events-none absolute -top-7 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full px-2.5 py-0.5 text-[10px] font-extrabold text-espresso">
-                  {cust.thought || 'Browsing…'}
+              {/* Order / Waiting Bubble */}
+              {(cust.state === 'seated' ||
+                cust.state === 'waiting_to_order' ||
+                cust.state === 'awaiting_food') && (
+                <div className="cozy-float pointer-events-none absolute -top-7 left-1/2 flex -translate-x-1/2 items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-0.5 text-[10px] font-extrabold text-espresso">
+                  {recipe && (
+                    <GameArtIcon type="recipe" id={recipe.id} className="h-3.5 w-3.5 shrink-0" />
+                  )}
+                  <span>
+                    {cust.state === 'waiting_to_order'
+                      ? `Order: ${recipe?.name || 'Menu'}`
+                      : cust.state === 'awaiting_food'
+                        ? `Waiting…`
+                        : cust.thought || 'Browsing…'}
+                  </span>
                 </div>
               )}
 

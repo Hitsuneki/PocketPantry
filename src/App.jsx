@@ -10,10 +10,7 @@ import ModeBar from './components/hud/ModeBar';
 import CafeViewport from './components/cafe/CafeViewport';
 import CustomizeDrawer from './components/cafe/CustomizeDrawer';
 import ForageView from './components/stations/ForageView';
-import BakeView from './components/stations/BakeView';
-import CookView from './components/stations/CookView';
-import CauldronView from './components/stations/CauldronView';
-import RuneAltarView from './components/stations/RuneAltarView';
+import WorkstationLayout from './components/workstations/WorkstationLayout';
 import StaffModal from './components/hud/StaffModal';
 import MarketModal from './components/hud/MarketModal';
 import AuthScreen from './components/auth/AuthScreen';
@@ -139,6 +136,15 @@ function MasterGameShell({ onLogout, isAdmin = false, hasDevAccess = false }) {
   const seenLevelNoticeRef = useRef(null);
 
   const isCafeMode = state.activeMode === 'Cafe';
+  const isWorkspaceMode = state.activeMode === 'Bake' || state.activeMode === 'Cauldron';
+  const activeWorkspaceStation =
+    state.activeMode === 'Cauldron'
+      ? state.alchemySubView === 'runes'
+        ? 'rune'
+        : 'cauldron'
+      : state.kitchenSubView === 'cook'
+        ? 'cook'
+        : 'bake';
   const isCustomizing = isCafeMode && state.customizeOpen;
 
   useEffect(() => {
@@ -207,10 +213,7 @@ function MasterGameShell({ onLogout, isAdmin = false, hasDevAccess = false }) {
           <CafeViewport selectedTile={selectedCafeTile} setSelectedTile={setSelectedCafeTile} />
         )}
         {state.activeMode === 'Garden' && <ForageView />}
-        {state.activeMode === 'Bake' &&
-          (state.kitchenSubView === 'cook' ? <CookView /> : <BakeView />)}
-        {state.activeMode === 'Cauldron' &&
-          (state.alchemySubView === 'runes' ? <RuneAltarView /> : <CauldronView />)}
+        {isWorkspaceMode && <WorkstationLayout stationId={activeWorkspaceStation} />}
       </main>
 
       {/* Persistent Master HUD Shell */}
