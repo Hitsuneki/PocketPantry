@@ -63,7 +63,6 @@ export function useWorkstation(stationId) {
     setKitchenSubView,
     setAlchemySubView,
     updateSettings,
-    pushToast,
   } = useGame();
 
   const {
@@ -175,9 +174,12 @@ export function useWorkstation(stationId) {
     [slots, materials]
   );
 
+  const isStationLocked =
+    state.player.level < theme.unlockLevel && !state.devUnlocksActive;
+
   const addMaterial = useCallback(
     (itemId) => {
-      if (isBusy) return;
+      if (isBusy || isStationLocked) return;
       const item = materials.find((entry) => entry.id === itemId);
       if (!item || (slottedCounts[itemId] || 0) >= item.qty) return;
       const openIndex = slots.findIndex((slot) => slot === null);
@@ -193,7 +195,7 @@ export function useWorkstation(stationId) {
       setBatchCount(1);
       setLastPoppedSlot({ index: openIndex, stamp: Date.now() });
     },
-    [isBusy, materials, slottedCounts, slots, state.settings]
+    [isBusy, isStationLocked, materials, slottedCounts, slots, state.settings]
   );
 
   const removeSlot = useCallback(
@@ -359,8 +361,6 @@ export function useWorkstation(stationId) {
     return undefined;
   }, [tutorialActive, tutorialStep?.id, theme.id, hasReadyBakeMatch, setDynamicTarget]);
 
-  const isStationLocked =
-    state.player.level < theme.unlockLevel && !state.devUnlocksActive;
   const neededCount = Math.max(0, theme.minRequired - slottedIds.length);
   const canCraft = !isBusy && !isStationLocked && slottedIds.length >= theme.minRequired;
 
@@ -518,7 +518,7 @@ export function useWorkstation(stationId) {
 
   const loadDiscoveredFormula = useCallback(
     (formula, desiredBatch = 1) => {
-      if (isBusy || !formula?.inputs?.length) return;
+      if (isBusy || isStationLocked || !formula?.inputs?.length) return;
       const padded = Array.from(
         { length: theme.slotCount },
         (_, idx) => formula.inputs[idx] || null
@@ -529,7 +529,7 @@ export function useWorkstation(stationId) {
       setBatchCount(Math.max(1, Math.min(formula.maxBatches || 1, desiredBatch)));
       setLastPoppedSlot({ index: Math.max(0, formula.inputs.length - 1), stamp: Date.now() });
     },
-    [isBusy, state.settings, theme.slotCount]
+    [isBusy, isStationLocked, state.settings, theme.slotCount]
   );
 
   // Normalize crafting result from GameContext
@@ -739,30 +739,19 @@ export function useWorkstation(stationId) {
     }
   }, [clearApothecaryResult, clearCookResult, isKitchen, notifyAction, result, theme.id]);
 
-  // Edge arrow navigation
+  // Edge arrow navigation (always allowed to preview locked stations so tutorial flow continues)
   const isEdgeTargetLocked =
     state.player.level < (theme.edgeArrow.unlockLevel || 1) && !state.devUnlocksActive;
 
   const handleEdgeNavigate = useCallback(() => {
     if (isBusy) return;
-    const { wing, targetSubView, lockedMessage } = theme.edgeArrow;
+    const { wing, targetSubView } = theme.edgeArrow;
     if (wing === 'kitchen') {
-      if (isEdgeTargetLocked && lockedMessage) {
-        pushToast(lockedMessage, 'amber');
-        return;
-      }
       setKitchenSubView(targetSubView);
     } else {
       setAlchemySubView(targetSubView);
     }
-  }, [
-    isBusy,
-    isEdgeTargetLocked,
-    pushToast,
-    setAlchemySubView,
-    setKitchenSubView,
-    theme.edgeArrow,
-  ]);
+  }, [isBusy, setAlchemySubView, setKitchenSubView, theme.edgeArrow]);
 
   const loadingMessage =
     revealing && theme.id === 'cook'

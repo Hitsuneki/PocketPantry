@@ -5885,10 +5885,6 @@ export function GameProvider({ children, initialState, isAdmin = false, hasDevAc
   const setActiveMode = useCallback((mode) => {
     const normalized = normalizeActiveMode(mode);
     setState((prev) => {
-      if (normalized === 'Cauldron' && prev.player.level < 3 && !prev.devUnlocksActive) {
-        pushToast('Cauldron unlocks at level 3.', 'amber');
-        return prev;
-      }
       if (normalized !== prev.activeMode) playSfx('game-mode-switch', prev.settings);
       return {
         ...prev,
@@ -5898,14 +5894,10 @@ export function GameProvider({ children, initialState, isAdmin = false, hasDevAc
         customizeOpen: normalized === 'Cafe' ? prev.customizeOpen : false,
       };
     });
-  }, [pushToast]);
+  }, []);
 
   const setKitchenSubView = useCallback((subView) => {
     setState((prev) => {
-      if (subView === 'cook' && prev.player.level < 5 && !prev.devUnlocksActive) {
-        pushToast('Cook station unlocks at level 5.', 'amber');
-        return prev;
-      }
       playSfx('game-mode-switch', prev.settings);
       return {
         ...prev,
@@ -5913,18 +5905,10 @@ export function GameProvider({ children, initialState, isAdmin = false, hasDevAc
         kitchenSubView: subView === 'cook' ? 'cook' : 'bake',
       };
     });
-  }, [pushToast]);
+  }, []);
 
   const setAlchemySubView = useCallback((subView) => {
     setState((prev) => {
-      if (subView === 'runes' && prev.player.level < 7 && !prev.devUnlocksActive) {
-        pushToast('Rune Altar unlocks at level 7.', 'amber');
-        return prev;
-      }
-      if (subView === 'cauldron' && prev.player.level < 3 && !prev.devUnlocksActive) {
-        pushToast('Cauldron unlocks at level 3.', 'amber');
-        return prev;
-      }
       playSfx('game-mode-switch', prev.settings);
       return {
         ...prev,
@@ -5932,7 +5916,7 @@ export function GameProvider({ children, initialState, isAdmin = false, hasDevAc
         alchemySubView: subView === 'runes' ? 'runes' : 'cauldron',
       };
     });
-  }, [pushToast]);
+  }, []);
 
   const toggleWallCutaway = useCallback(() => {
     setState((prev) => {
