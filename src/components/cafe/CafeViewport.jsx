@@ -1105,6 +1105,7 @@ export default function CafeViewport({ selectedTile, setSelectedTile }) {
           src={CAFE_BACKGROUND.imageUrl}
           alt={CAFE_BACKGROUND.name}
           draggable="false"
+          decoding="async"
           className="pointer-events-none absolute -z-10 max-w-none select-none"
           style={{
             left: `${CAFE_BACKGROUND.left}px`,

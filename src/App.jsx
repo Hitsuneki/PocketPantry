@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { Sparkles, X } from 'lucide-react';
 import { GameProvider, clearLegacyGameState, migrateSavedState } from './context/GameContext';
 import { useGame } from './context/useGame';
@@ -8,22 +8,24 @@ import TasksWidget from './components/hud/TasksWidget';
 import BottomLeft from './components/hud/BottomLeft';
 import ModeBar from './components/hud/ModeBar';
 import CafeViewport from './components/cafe/CafeViewport';
-import CustomizeDrawer from './components/cafe/CustomizeDrawer';
-import ForageView from './components/stations/ForageView';
-import WorkstationLayout from './components/workstations/WorkstationLayout';
-import StaffModal from './components/hud/StaffModal';
-import MarketModal from './components/hud/MarketModal';
 import AuthScreen from './components/auth/AuthScreen';
 import { getCurrentSessionUser, loadGameData } from './services/gameApi';
 import { isSupabaseConfigured, supabase } from './services/supabaseClient';
 import { createInitialGameState } from './data/seedData';
-import DevCheatPanel from './components/dev/DevCheatPanel';
 import GameIcon from './components/assets/GameIcon';
 import CritterDialogueBox from './components/ui/CritterDialogueBox';
 import { TutorialProvider } from './context/TutorialContext';
 import { useTutorial } from './context/useTutorial';
 import TutorialOverlay from './components/tutorial/TutorialOverlay';
 import { playSfx } from './utils/soundFx';
+
+// Lazy-load secondary views & modals to keep initial JS heap small on 2 GB RAM devices
+const CustomizeDrawer = lazy(() => import('./components/cafe/CustomizeDrawer'));
+const ForageView = lazy(() => import('./components/stations/ForageView'));
+const WorkstationLayout = lazy(() => import('./components/workstations/WorkstationLayout'));
+const StaffModal = lazy(() => import('./components/hud/StaffModal'));
+const MarketModal = lazy(() => import('./components/hud/MarketModal'));
+const DevCheatPanel = lazy(() => import('./components/dev/DevCheatPanel'));
 
 const MODE_SHORTCUTS = {
   '1': 'Garden',
@@ -147,6 +149,19 @@ function MasterGameShell({ onLogout, isAdmin = false, hasDevAccess = false }) {
         : 'bake';
   const isCustomizing = isCafeMode && state.customizeOpen;
 
+  // Sync Lite / Low-RAM Mode to <html> (auto-enables on <= 2 GB RAM devices unless toggled off)
+  useEffect(() => {
+    const autoLowRam =
+      typeof navigator !== 'undefined' &&
+      typeof navigator.deviceMemory === 'number' &&
+      navigator.deviceMemory <= 2;
+    const isLite =
+      typeof state.settings?.lowRamMode === 'boolean'
+        ? state.settings.lowRamMode
+        : autoLowRam;
+    document.documentElement.dataset.lite = isLite ? 'true' : 'false';
+  }, [state.settings?.lowRamMode]);
+
   useEffect(() => {
     const notice = state.player.levelUpNotice;
     if (!notice?.id || notice.id === seenLevelNoticeRef.current) return;
@@ -209,16 +224,22 @@ function MasterGameShell({ onLogout, isAdmin = false, hasDevAccess = false }) {
     <div className="relative h-screen w-screen overflow-hidden bg-cream text-espresso">
       {/* Main Viewport Layer */}
       <main className="h-full w-full overflow-hidden">
-        {state.activeMode === 'Cafe' && (
-          <CafeViewport selectedTile={selectedCafeTile} setSelectedTile={setSelectedCafeTile} />
-        )}
-        {state.activeMode === 'Garden' && <ForageView />}
-        {isWorkspaceMode && <WorkstationLayout stationId={activeWorkspaceStation} />}
+        <Suspense fallback={null}>
+          {state.activeMode === 'Cafe' && (
+            <CafeViewport selectedTile={selectedCafeTile} setSelectedTile={setSelectedCafeTile} />
+          )}
+          {state.activeMode === 'Garden' && <ForageView />}
+          {isWorkspaceMode && <WorkstationLayout stationId={activeWorkspaceStation} />}
+        </Suspense>
       </main>
 
       {/* Persistent Master HUD Shell */}
       <div className="pointer-events-none fixed inset-0 z-30">
-        {import.meta.env.DEV && (isAdmin || hasDevAccess) && <DevCheatPanel />}
+        {import.meta.env.DEV && (isAdmin || hasDevAccess) && (
+          <Suspense fallback={null}>
+            <DevCheatPanel />
+          </Suspense>
+        )}
 
         {/* Top-Left: Profile Card */}
         {!isCustomizing && (
@@ -278,7 +299,9 @@ function MasterGameShell({ onLogout, isAdmin = false, hasDevAccess = false }) {
 
         {/* Right-Hand Scalloped Customize Drawer */}
         {isCustomizing && (
-          <CustomizeDrawer onItemSelected={() => setSelectedCafeTile(null)} />
+          <Suspense fallback={null}>
+            <CustomizeDrawer onItemSelected={() => setSelectedCafeTile(null)} />
+          </Suspense>
         )}
 
         <LevelUpCongrats
@@ -291,10 +314,14 @@ function MasterGameShell({ onLogout, isAdmin = false, hasDevAccess = false }) {
 
         {/* Market & Staff Modals */}
         {!isCustomizing && utilityModal === 'market' && (
-          <MarketModal onClose={() => setUtilityModal(null)} />
+          <Suspense fallback={null}>
+            <MarketModal onClose={() => setUtilityModal(null)} />
+          </Suspense>
         )}
         {!isCustomizing && utilityModal === 'staff' && (
-          <StaffModal onClose={() => setUtilityModal(null)} />
+          <Suspense fallback={null}>
+            <StaffModal onClose={() => setUtilityModal(null)} />
+          </Suspense>
         )}
 
         {/* Rounded Critter Dialogue Card */}

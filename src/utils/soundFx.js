@@ -22,6 +22,35 @@ const FILE_SFX = {
 };
 
 let audioCtx = null;
+const MAX_SFX_POOL = 6;
+const sfxPool = new Map(); // url -> HTMLAudioElement (bounded LRU pool)
+
+function playPooledAudio(url, volume) {
+  let audio = sfxPool.get(url);
+  if (audio) {
+    // Refresh LRU order
+    sfxPool.delete(url);
+    sfxPool.set(url, audio);
+    audio.pause();
+    audio.currentTime = 0;
+  } else {
+    if (sfxPool.size >= MAX_SFX_POOL) {
+      const oldestKey = sfxPool.keys().next().value;
+      const oldestAudio = sfxPool.get(oldestKey);
+      if (oldestAudio) {
+        oldestAudio.pause();
+        oldestAudio.removeAttribute('src');
+        oldestAudio.load();
+      }
+      sfxPool.delete(oldestKey);
+    }
+    audio = new Audio(url);
+    audio.preload = 'none';
+    sfxPool.set(url, audio);
+  }
+  audio.volume = volume;
+  audio.play().catch(() => {});
+}
 
 function getAudioContext() {
   if (typeof window === 'undefined') return null;
@@ -43,9 +72,7 @@ export function playSfx(type, settings) {
   const volume = Math.min(1, (settings.sfxVolume ?? 75) / 100);
   const file = FILE_SFX[type];
   if (file && typeof Audio !== 'undefined') {
-    const audio = new Audio(`/audio/sfx/${encodeURIComponent(file)}`);
-    audio.volume = volume;
-    audio.play().catch(() => {});
+    playPooledAudio(`/audio/sfx/${encodeURIComponent(file)}`, volume);
     return;
   }
 

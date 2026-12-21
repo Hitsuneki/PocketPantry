@@ -451,7 +451,7 @@ export default function GardenViewport() {
                     y={y}
                     tile={tile}
                     userId={1}
-                    now={now}
+                    now={Math.floor(now / 15000) * 15000}
                     inTotemAura={inTotemAura}
                     activeTotemRune={activeTotemRune}
                     isAoEHighlighted={aoeHighlightKeys.has(key)}

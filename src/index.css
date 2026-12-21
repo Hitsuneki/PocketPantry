@@ -1033,3 +1033,29 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+/* ──────────────────────────────────────────────────────────────
+   Lite / Low-RAM Mode (2 GB RAM devices):
+   Eliminates expensive backdrop-blur GPU surfaces, heavy shadows,
+   and decorative idle animations while preserving full gameplay.
+   ────────────────────────────────────────────────────────────── */
+html[data-lite='true'] *,
+html[data-lite='true'] *::before,
+html[data-lite='true'] *::after {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+html[data-lite='true'] .animate-bounce,
+html[data-lite='true'] .animate-pulse,
+html[data-lite='true'] .animate-slow-spin,
+html[data-lite='true'] .animate-steam-drift,
+html[data-lite='true'] .animate-wing-flutter {
+  animation: none !important;
+}
+
+html[data-lite='true'] .cozy-float,
+html[data-lite='true'] .cozy-card,
+html[data-lite='true'] .cozy-sheet {
+  box-shadow: 0 2px 6px rgba(62, 49, 38, 0.14) !important;
+}

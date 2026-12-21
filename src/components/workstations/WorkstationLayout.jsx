@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { Suspense, lazy, useState } from 'react';
 import {
   BookOpen,
   Croissant,
@@ -15,7 +15,6 @@ import {
 } from 'lucide-react';
 import { useWorkstation } from '../../hooks/useWorkstation';
 import GameArtIcon from '../assets/GameArtIcon';
-import IndexModal from '../stations/IndexModal';
 import BakeStage from './stages/BakeStage';
 import CookStage from './stages/CookStage';
 import CauldronStage from './stages/CauldronStage';
@@ -28,7 +27,9 @@ import CraftingLoader from './ui/CraftingLoader';
 import ResultRevealCard from './ui/ResultRevealCard';
 import BackgroundPicker from './ui/BackgroundPicker';
 import BatchCraftControl from './ui/BatchCraftControl';
-import DiscoveredBatchModal from './ui/DiscoveredBatchModal';
+
+const IndexModal = lazy(() => import('../stations/IndexModal'));
+const DiscoveredBatchModal = lazy(() => import('./ui/DiscoveredBatchModal'));
 
 const ARC_4 = [
   { x: -278, y: -92 },
@@ -651,23 +652,31 @@ export default function WorkstationLayout({ stationId }) {
       <ResultRevealCard result={result} accent={accent} onClose={dismissResult} />
 
       {/* Quick-Peek Recipe Book Modal */}
-      <IndexModal
-        open={indexOpen}
-        onClose={() => setIndexOpen(false)}
-        initialTypeId={recipeBookStartType}
-      />
+      {indexOpen && (
+        <Suspense fallback={null}>
+          <IndexModal
+            open
+            onClose={() => setIndexOpen(false)}
+            initialTypeId={recipeBookStartType}
+          />
+        </Suspense>
+      )}
 
       {/* Batch Craft Modal for Already-Discovered Items */}
-      <DiscoveredBatchModal
-        open={batchModalOpen}
-        onClose={() => setBatchModalOpen(false)}
-        stationTitle={theme.title}
-        actionLabel={theme.actionLabel}
-        accent={accent}
-        formulas={discoveredFormulas}
-        onLoadFormula={loadDiscoveredFormula}
-        onBatchCraft={(inputs, count) => startCraft(inputs, count)}
-      />
+      {batchModalOpen && (
+        <Suspense fallback={null}>
+          <DiscoveredBatchModal
+            open
+            onClose={() => setBatchModalOpen(false)}
+            stationTitle={theme.title}
+            actionLabel={theme.actionLabel}
+            accent={accent}
+            formulas={discoveredFormulas}
+            onLoadFormula={loadDiscoveredFormula}
+            onBatchCraft={(inputs, count) => startCraft(inputs, count)}
+          />
+        </Suspense>
+      )}
     </section>
   );
 }

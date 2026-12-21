@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react';
+import { Suspense, lazy, useEffect, useState } from 'react';
 import {
   BookOpen,
+  Gauge,
   Pause,
   Play,
   RotateCcw,
@@ -15,8 +16,9 @@ import { useGame } from '../../context/useGame';
 import { useTutorial } from '../../context/useTutorial';
 import { deleteMyAccountRpc, signOutAccount } from '../../services/gameApi';
 import CozyModal from '../ui/CozyModal';
-import MailModal from '../modals/MailModal';
 import { playSfx } from '../../utils/soundFx';
+
+const MailModal = lazy(() => import('../modals/MailModal'));
 
 export default function TopRightBar({ onOpenMarket, onOpenStaff, onLogout, customizationMode = false }) {
   const {
@@ -160,7 +162,11 @@ export default function TopRightBar({ onOpenMarket, onOpenStaff, onLogout, custo
       </div>
 
       {/* Full-Screen Star-Patterned Postbox */}
-      <MailModal open={openPanel === 'mail'} onClose={() => setOpenPanel(null)} />
+      {openPanel === 'mail' && (
+        <Suspense fallback={null}>
+          <MailModal open onClose={() => setOpenPanel(null)} />
+        </Suspense>
+      )}
 
       {/* Settings Modal */}
       <CozyModal
@@ -172,6 +178,30 @@ export default function TopRightBar({ onOpenMarket, onOpenStaff, onLogout, custo
         size="sm"
       >
         <div className="space-y-3.5">
+          {/* Lite / Low-RAM Performance Mode */}
+          <div className="cozy-card flex items-center justify-between gap-3 p-4">
+            <div className="flex items-center gap-2.5 font-bold text-espresso">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-sage-soft text-sage-deep">
+                <Gauge className="h-4 w-4" />
+              </span>
+              <div>
+                <p className="text-sm font-extrabold leading-tight">Lite Mode (Low-RAM)</p>
+                <p className="text-[11px] font-bold text-taupe">
+                  Disables blur &amp; extra animations for 2 GB devices
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => updateSettings({ lowRamMode: !state.settings?.lowRamMode })}
+              className={`cozy-pill shrink-0 px-3.5 py-1.5 text-xs ${
+                state.settings?.lowRamMode ? 'cozy-pill-sage' : 'cozy-pill-soft'
+              }`}
+            >
+              {state.settings?.lowRamMode ? 'ON' : 'OFF'}
+            </button>
+          </div>
+
           {/* Onboarding Tutorial Replay */}
           <div className="cozy-card flex items-center justify-between gap-3 p-4">
             <div className="flex items-center gap-2.5 font-bold text-espresso">

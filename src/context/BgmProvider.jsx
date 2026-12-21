@@ -313,7 +313,7 @@ export function BgmProvider({ children }) {
   useEffect(() => {
     if (!playlist.length) return undefined
     const audio = new Audio(playlist[0].url)
-    audio.preload = 'auto'
+    audio.preload = 'metadata'
     audio.volume = 0
     audioRef.current = audio
 

@@ -1,9 +1,10 @@
-import { useMemo, useState } from 'react';
+import { Suspense, lazy, useMemo, useState } from 'react';
 import { ChevronDown, ChevronUp, Minus, Plus, Trash2 } from 'lucide-react';
 import { useGame } from '../../context/useGame';
 import { useTutorial } from '../../context/useTutorial';
-import IndexModal from '../stations/IndexModal';
 import GameIcon from '../assets/GameIcon';
+
+const IndexModal = lazy(() => import('../stations/IndexModal'));
 import GameArtIcon from '../assets/GameArtIcon';
 import CozyScallopedDrawer, {
   CozyDetailRow,
@@ -761,13 +762,17 @@ export default function BottomLeft() {
         </CozyScallopedDrawer>
       )}
 
-      <IndexModal
-        open={modal === 'index'}
-        onClose={() => {
-          setModal(null);
-          notifyAction('index:closed');
-        }}
-      />
+      {modal === 'index' && (
+        <Suspense fallback={null}>
+          <IndexModal
+            open
+            onClose={() => {
+              setModal(null);
+              notifyAction('index:closed');
+            }}
+          />
+        </Suspense>
+      )}
     </>
   );
 }
