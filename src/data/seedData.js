@@ -1063,6 +1063,7 @@ export function createInitialGameState() {
     lastApothecaryResult: null,
     sparkles: [],
     recentCafeSales: [],
+    activityLog: [],
     tasks: structuredClone(INITIAL_TASKS),
     mail: structuredClone(INITIAL_MAIL),
     stats: {

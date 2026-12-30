@@ -16,7 +16,7 @@ const AUTH_TABS = [
   { id: 'register', label: 'Open New Café', icon: UserPlus },
 ];
 
-export default function AuthScreen({ onAuthenticated }) {
+export default function AuthScreen({ onAuthenticated, onPlayAsGuest }) {
   const [mode, setMode] = useState('login');
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -218,6 +218,26 @@ export default function AuthScreen({ onAuthenticated }) {
           >
             {loading ? 'Opening the café...' : mode === 'login' ? 'Sign In' : 'Open New Café'}
           </button>
+
+          {onPlayAsGuest && (
+            <>
+              <div className="flex items-center gap-3 pt-1" aria-hidden="true">
+                <span className="h-px flex-1 bg-taupe/30" />
+                <span className="text-[11px] font-extrabold uppercase tracking-wide text-taupe">or</span>
+                <span className="h-px flex-1 bg-taupe/30" />
+              </div>
+              <button
+                type="button"
+                onClick={onPlayAsGuest}
+                className="cozy-pill cozy-pill-soft w-full py-3 text-sm"
+              >
+                Play as Guest
+              </button>
+              <p className="text-center text-[11px] font-semibold text-taupe">
+                No account needed — guest progress is saved only in this browser.
+              </p>
+            </>
+          )}
         </form>
       </section>
     </main>

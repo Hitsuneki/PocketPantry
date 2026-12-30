@@ -11,6 +11,7 @@ import CafeViewport from './components/cafe/CafeViewport';
 import AuthScreen from './components/auth/AuthScreen';
 import { getCurrentSessionUser, loadGameData } from './services/gameApi';
 import { isSupabaseConfigured, supabase } from './services/supabaseClient';
+import { disableGuestMode, enableGuestMode, isGuestFlagSet, loadGuestTutorial } from './services/guestMode';
 import { createInitialGameState } from './data/seedData';
 import GameIcon from './components/assets/GameIcon';
 import CritterDialogueBox from './components/ui/CritterDialogueBox';
@@ -213,12 +214,21 @@ function MasterGameShell({ onLogout, isAdmin = false, hasDevAccess = false }) {
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
       const targetMode = MODE_SHORTCUTS[event.key];
       if (targetMode) {
+        // Pressing 4 during the tutorial's Brew step: Cauldron is level-locked,
+        // so count the attempt as the visit instead of soft-locking the step.
+        if (
+          targetMode === 'Cauldron' &&
+          state.player.level < 3 &&
+          !state.devUnlocksActive
+        ) {
+          notifyAction('mode:Cauldron');
+        }
         setActiveMode(targetMode);
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [isCustomizing, utilityModal, activeDialogue, levelCongrats, setActiveMode]);
+  }, [isCustomizing, utilityModal, activeDialogue, levelCongrats, notifyAction, setActiveMode, state.devUnlocksActive, state.player.level]);
 
   return (
     <div className="relative h-screen w-screen overflow-hidden bg-cream text-espresso">
@@ -358,6 +368,20 @@ function MasterGameShell({ onLogout, isAdmin = false, hasDevAccess = false }) {
             </div>
           </div>
         )}
+        {/* Recent café activity: explains background gold/XP gains in any mode */}
+        {!isCustomizing && (state.activityLog?.length || 0) > 0 && (
+          <div className="pointer-events-none absolute bottom-24 left-4 flex max-w-[280px] flex-col gap-1">
+            {state.activityLog.slice(-3).map((entry) => (
+              <div
+                key={entry.id}
+                className="rounded-full bg-espresso/70 px-3 py-1 text-[11px] font-bold text-cream-light shadow-[0_6px_16px_-10px_rgb(62_49_38/0.6)]"
+              >
+                {entry.text}
+              </div>
+            ))}
+          </div>
+        )}
+
         {/* Onboarding Tutorial Spotlight & Dialogue Overlay */}
         <TutorialOverlay />
       </div>
@@ -466,10 +490,25 @@ export default function App() {
 
   const checkSession = () => loadAuthenticatedSession({ resetState: true });
 
+  // Guest / demo mode: full game, progress saved only in this browser.
+  const startGuestSession = () => {
+    enableGuestMode();
+    setAuthUser({ id: 'guest', username: 'Guest', cafeName: 'Guest Café' });
+    setInitialGameState(null); // GameProvider loads/seeds the local save
+    setInitialTutorial(loadGuestTutorial());
+    setAuthError('');
+    setAuthState('authenticated');
+  };
+
   useEffect(() => {
     let active = true;
     Promise.resolve().then(() => {
-      if (active) loadAuthenticatedSession({ resetState: false });
+      if (!active) return;
+      if (isGuestFlagSet() || !isSupabaseConfigured) {
+        startGuestSession();
+      } else {
+        loadAuthenticatedSession({ resetState: false });
+      }
     });
     if (!supabase) {
       return () => {
@@ -507,7 +546,7 @@ export default function App() {
     );
   }
   if (authState === 'unauthenticated') {
-    return <AuthScreen onAuthenticated={checkSession} />;
+    return <AuthScreen onAuthenticated={checkSession} onPlayAsGuest={startGuestSession} />;
   }
   if (authState === 'load-error') {
     return (
@@ -539,7 +578,11 @@ export default function App() {
           isAdmin={isAdmin}
           hasDevAccess={hasDevAccess}
           onLogout={() => {
-            clearLegacyGameState();
+            if (authUser?.id === 'guest') {
+              disableGuestMode(); // keep the local guest save on this device
+            } else {
+              clearLegacyGameState();
+            }
             setAuthUser(null);
             setInitialTutorial(null);
             setInitialGameState(null);

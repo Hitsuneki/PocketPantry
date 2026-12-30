@@ -21,6 +21,15 @@ npm run dev
 
 Open the local URL printed by Vite (usually `http://localhost:5173`). React changes hot-reload while the dev server is running.
 
+### Guest / demo mode (no account, no Supabase)
+
+Click **Play as Guest** on the sign-in screen to play the full game with
+progress saved only in your browser's localStorage — no account and no
+Supabase project needed. If `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY`
+are not set at all, the game starts in guest mode automatically, so a
+fresh deployment is playable out of the box. Signing in later starts from
+your account save; guest progress stays on the device.
+
 ### Background music
 
 Put `.mp3` tracks in `public/audio/bgm/`; Vite discovers and sorts them into the playlist on startup. Adding or removing a track while the dev server is running refreshes the page. After the first click or key press, music starts if enabled. Use **Settings → Cozy Ambience** to change volume, pause or resume, skip tracks, and toggle shuffle; these preferences are saved in the browser.
