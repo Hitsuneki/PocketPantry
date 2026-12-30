@@ -792,9 +792,21 @@ export function useWorkstation(stationId) {
   const selectStation = useCallback(
     (targetId) => {
       if (isBusy || targetId === theme.id) return;
+      // Tutorial steps 9-11 ask the player to peek at Cook/Brew/Rune, which are
+      // level-locked for a new player. Clicking a locked station must still count
+      // as visiting it, otherwise the tutorial soft-locks (only Skip escapes).
+      const tab = stationTabs.find((t) => t.id === targetId);
+      if (tab?.locked) {
+        const tutorialEvent = {
+          cook: 'kitchen:cook',
+          cauldron: 'mode:Cauldron',
+          rune: 'alchemy:runes',
+        }[targetId];
+        if (tutorialEvent) notifyAction(tutorialEvent);
+      }
       setWorkspaceStation(targetId);
     },
-    [isBusy, setWorkspaceStation, theme.id]
+    [isBusy, notifyAction, setWorkspaceStation, stationTabs, theme.id]
   );
 
   const scrubStation = useCallback(() => {

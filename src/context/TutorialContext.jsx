@@ -161,6 +161,19 @@ export function TutorialProvider({ initialTutorial, children }) {
 
   const goToRequiredMode = useCallback(() => {
     if (!currentStep) return;
+    // Steps 9-11 preview level-locked stations (Cook Lv.5, Brew Lv.3, Rune
+    // Lv.7). "Take Me There" can never enter them for a new player, so count
+    // the attempt as the visit instead of soft-locking the tutorial.
+    const level = state.player?.level || 1;
+    const lockedPreview =
+      !state.devUnlocksActive &&
+      ((currentStep.id === 'visit_cook' && level < 5) ||
+        (currentStep.id === 'nav_cauldron' && level < 3) ||
+        (currentStep.id === 'visit_runes' && level < 7));
+    if (lockedPreview && currentStep.expectedEvent) {
+      notifyAction(currentStep.expectedEvent);
+      return;
+    }
     if (state.customizeOpen && currentStep.id !== 'cafe_customize') {
       toggleCustomize(false);
     }
@@ -176,8 +189,11 @@ export function TutorialProvider({ initialTutorial, children }) {
     }
   }, [
     currentStep,
+    notifyAction,
     state.activeMode,
     state.customizeOpen,
+    state.devUnlocksActive,
+    state.player?.level,
     setActiveMode,
     setKitchenSubView,
     setAlchemySubView,

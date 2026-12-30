@@ -75,6 +75,15 @@ const WORKSPACE_UNLOCK_LEVELS = { bake: 1, cook: 5, cauldron: 3, rune: 7 };
 const PRIORITY_CUSTOMER_ORDER = ['fox', 'doe', 'oguri_cap']; // Still In Love -> Admire Vega -> Oguri Cap
 const PASSIVE_CAFE_INCOME_GOLD_PER_MINUTE = 50;
 const PASSIVE_CAFE_INCOME_INTERVAL_MS = 60_000;
+
+// Recent café activity feed (transient, not persisted): explains background
+// gold/XP/rep gains from passive income and staff-run sales in any mode.
+function appendActivityLog(log, text, at = Date.now()) {
+  return [
+    ...(Array.isArray(log) ? log : []),
+    { id: `act_${at}_${Math.random().toString(36).slice(2, 6)}`, at, text },
+  ].slice(-30);
+}
 const STORAGE_KEY = 'pocket_pantry_milestone1_v1';
 const WILD_FORAGE_COOLDOWN_MS = 60_000;
 const HARVEST_CROPS = Object.fromEntries(
@@ -555,6 +564,11 @@ export function migrateSavedState(parsed) {
     recentCafeSales: Array.isArray(parsed.recentCafeSales)
       ? parsed.recentCafeSales.filter((recipeId) => typeof recipeId === 'string').slice(-20)
       : initial.recentCafeSales || [],
+    activityLog: Array.isArray(parsed.activityLog)
+      ? parsed.activityLog
+          .filter((entry) => entry && typeof entry.text === 'string')
+          .slice(-30)
+      : [],
     selectedTool: migrateSelectedTool(parsed.selectedTool, initial.selectedTool),
     inventory: {
       ...initial.inventory,
@@ -1661,6 +1675,7 @@ function getPersistentGameState(state) {
     orderTickets: [],
     customerSpawnSeq: 0,
     floatingPopups: [],
+    activityLog: [],
     lastCookResult: null,
     lastApothecaryResult: null,
   };
@@ -1775,7 +1790,7 @@ export function GameProvider({ children, initialState, isAdmin = false, hasDevAc
   useEffect(() => {
     if (initialState) return;
     try {
-      const toSave = { ...state, floatingPopups: [] };
+      const toSave = { ...state, floatingPopups: [], activityLog: [] };
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(toSave));
     } catch {
       // Ignore storage quota errors in restricted environments
@@ -1842,17 +1857,21 @@ export function GameProvider({ children, initialState, isAdmin = false, hasDevAc
       if (earnedMinutes === 0) return;
 
       passiveCafeIncomeElapsedMsRef.current -= earnedMinutes * PASSIVE_CAFE_INCOME_INTERVAL_MS;
+      const passiveGold = earnedMinutes * PASSIVE_CAFE_INCOME_GOLD_PER_MINUTE;
+      // Passive income used to land silently, so gold jumped with no explanation.
+      pushToast(`Café income +${passiveGold}G`, 'emerald');
       setState((prev) => ({
         ...prev,
+        activityLog: appendActivityLog(prev.activityLog, `Café income +${passiveGold}G`, nowTs),
         player: {
           ...prev.player,
-          gold: prev.player.gold + earnedMinutes * PASSIVE_CAFE_INCOME_GOLD_PER_MINUTE,
+          gold: prev.player.gold + passiveGold,
         },
       }));
     }, 1000);
 
     return () => clearInterval(interval);
-  }, [state.cafeOpen]);
+  }, [pushToast, state.cafeOpen]);
 
   // Unified Café Simulation & Market Restock Tick (every 1.5s)
   useEffect(() => {
@@ -1867,6 +1886,7 @@ export function GameProvider({ children, initialState, isAdmin = false, hasDevAc
         let nextStats = prev.stats;
         let nextCafeStock = prev.cafeStock || {};
         let nextCafeSales = prev.recentCafeSales || [];
+        let nextActivityLog = prev.activityLog || [];
         let nextGardenTiles = prev.gardenTiles || {};
         let nextRoster = prev.staffRoster;
         let nextCustomers = [...(prev.customers || [])];
@@ -3751,6 +3771,12 @@ export function GameProvider({ children, initialState, isAdmin = false, hasDevAc
                     : `+${earnedGold}G · ${purchase.units} treats`,
                   'emerald'
                 );
+                // The popup above is only visible in Café mode; log every staff
+                // sale and toast it when the player is elsewhere so background
+                // gold/XP/rep gains are never unexplained.
+                const saleText = `+${earnedGold}G — ${purchase.units} treat${purchase.units === 1 ? '' : 's'} sold to ${jobGuest.name} (+${earnedXp} XP, +${earnedRep} Rep)`;
+                nextActivityLog = appendActivityLog(nextActivityLog, saleText, tickNow);
+                if (prev.activeMode !== 'Cafe') pushToast(saleText, 'emerald');
                 if (whimTrack.trioBonusRep > 0) {
                   addPopup(
                     station.counterRow,
@@ -3904,6 +3930,7 @@ export function GameProvider({ children, initialState, isAdmin = false, hasDevAc
           player: nextPlayer,
           grid: nextGrid,
           recentCafeSales: nextCafeSales,
+          activityLog: nextActivityLog,
           inventory: nextInventory,
           sparkles: nextSparkles,
           stats: nextStats,
@@ -3922,7 +3949,7 @@ export function GameProvider({ children, initialState, isAdmin = false, hasDevAc
     }, 1500);
 
     return () => clearInterval(simInterval);
-  }, []);
+  }, [pushToast]);
 
   const seating = useMemo(() => evaluateCafeSeating(state.grid), [state.grid]);
 
@@ -5020,6 +5047,11 @@ export function GameProvider({ children, initialState, isAdmin = false, hasDevAc
           ...prev,
           player: applyProgression(prev.player, earnedGold, earnedXp, earnedRep),
           recentCafeSales: varietyRep.recentCafeSales,
+          activityLog: appendActivityLog(
+            prev.activityLog,
+            `+${earnedGold}G — ${purchase.units} treat${purchase.units === 1 ? '' : 's'} sold to ${guest.name} (+${earnedXp} XP, +${earnedRep} Rep)`,
+            checkoutTime
+          ),
           chefsWhim: whimTrack.chefsWhim,
           customers: prev.exitPos
             ? prev.customers.map((c) =>
